@@ -72,7 +72,7 @@
     "howler": "^2.2.4",
     "html-docx-js-typescript": "^0.1.5",
     "katex": "^0.16.27",
-    "lucide-react": "^0.294.0",
+    "lucide-react": "^1.89.0",
     "marked": "^16.4.2",
     "natural": "^8.1.0",
     "neo4j-driver": "^6.0.0",
