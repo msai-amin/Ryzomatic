@@ -6,6 +6,10 @@ struct Project: Codable, Identifiable, Equatable {
         case full = "Full text", excluded = "Full text excluded", included = "Included"
     }
     struct Decision: Codable, Equatable {
+        var firstVote: Stage?
+        var secondVote: Stage?
+        var grades: [String:String]?
+        var disputed: Bool { firstVote != nil && secondVote != nil && firstVote != secondVote }
         var stage = Stage.pending
         var reason = ""
         var design = "Quantitative"
@@ -17,6 +21,7 @@ struct Project: Codable, Identifiable, Equatable {
     }
     struct Version: Codable, Identifiable, Equatable {
         var id = UUID()
+        var origin: String?
         var date = Date()
         let text: String
     }
@@ -28,6 +33,12 @@ struct Project: Codable, Identifiable, Equatable {
     }
     var id = UUID()
     var title = "Untitled project"
+    var framework: String?
+    var protocolFields: [String:String]?
+    var frameworkLabels: [String] {
+        framework == "SPIDER" ? ["Sample","Phenomenon of interest","Design","Evaluation","Research type"] :
+            ["Population","Intervention","Comparator","Outcome"]
+    }
     var question = ""
     var inclusion = "", exclusion = ""
     var records: [UUID:Decision] = [:]
@@ -37,9 +48,9 @@ struct Project: Codable, Identifiable, Equatable {
     var review: UUID?
     var roles: [String:String] = [:]
 
-    mutating func snapshot() {
+    mutating func snapshot(origin: String = "Manual snapshot") {
         guard versions.last?.text != manuscript else { return }
-        versions.append(Version(text: manuscript))
+        versions.append(Version(origin: origin, text: manuscript))
     }
     var active: Set<UUID> { Set(records.filter { $0.value.stage == .included }.keys) }
     var flow: [String] {
@@ -75,6 +86,16 @@ struct Project: Codable, Identifiable, Equatable {
             }.joined(separator: "; ")
             let row = [study?.citation ?? b.title, d.stage.rawValue, d.reason, d.design + ": " + d.checks.sorted().joined(separator: ", "), evidence]
             lines.append("| " + row.map(cell).joined(separator: " | ") + " |")
+        }
+        lines += ["", "## Protocol · " + (framework ?? "PICO")]
+        for label in frameworkLabels { lines.append("- \(label): " + (protocolFields?[label] ?? "Not recorded")) }
+        lines.append("Disagreements: \(records.values.filter(\.disputed).count)")
+        for b in books {
+            guard let d = records[b.id] else { continue }
+            lines += ["", "### " + b.title, "Reviewer A: " + (d.firstVote?.rawValue ?? "Pending"),
+                      "Reviewer B: " + (d.secondVote?.rawValue ?? "Pending"),
+                      "Final stage: " + d.stage.rawValue + " · " + d.reason]
+            for (field,value) in (d.grades ?? [:]).sorted(by: { $0.key < $1.key }) { lines.append("- " + field + ": " + value) }
         }
         return lines.joined(separator: "\n")
     }

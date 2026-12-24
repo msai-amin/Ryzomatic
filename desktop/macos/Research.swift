@@ -171,6 +171,31 @@ actor Research {
         recent[key] = result
         return result
     }
+    func expanded(_ query: String, within ids: Set<UUID>) throws -> [Evidence] {
+        guard ids.isSubset(of: Set(data.keys)) else { throw LocalError("Finish indexing before searching the library.") }
+        let focus = Finding.keywords(query).sorted().joined(separator: " ")
+        let variations = [query, focus] + Finding.parts(query).filter { $0 != query }
+        var scores: [String:Double] = [:]
+        var best: [String:Hit] = [:]
+        var seen = Set<String>()
+        for variant in variations where !variant.isEmpty && seen.insert(variant).inserted {
+            try Task.checkCancellation()
+            for (rank, hit) in search(variant, within: ids).prefix(48).enumerated() {
+                scores[hit.id, default: 0] += 1 / Double(12 + rank)
+                if best[hit.id] == nil { best[hit.id] = hit }
+            }
+        }
+        let ranked = scores.keys.sorted { scores[$0]! > scores[$1]! }
+        return ranked.prefix(24).compactMap { key in
+            guard let h = best[key], let rows = data[h.book] else { return nil }
+            let samePage = rows.filter { $0.page == h.page }
+            guard let i = samePage.firstIndex(where: { $0.text == h.excerpt }) else { return nil }
+            // Preserve exact source characters; expand to adjacent chunks on the same page.
+            let range = max(0, i-1)..<min(samePage.count, i+2)
+            return Evidence(book: h.book, page: h.page, quote: samePage[range].map(\.text).joined(), scanned: h.scanned)
+        }
+    }
+
     func retrieve(_ question: String, within allowed: Set<UUID>) throws -> [Evidence] {
         guard allowed.isSubset(of: Set(data.keys)) else {
             throw LocalError("Some sources are not indexed yet. Wait for indexing or narrow the scope.")

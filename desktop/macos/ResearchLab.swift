@@ -114,6 +114,11 @@ struct ResearchLab: View {
     private func advance(_ all: Bool) {
         work("Starting") {
             guard var run = lab.run else { return }
+            let fingerprints = try await engine.fingerprints(books, library: library)
+            if let old = run.documents, old != fingerprints { throw LocalError("Library changed. Start a new plan or replay the archived passages.") }
+            run.documents = fingerprints
+            run.titles = Dictionary(uniqueKeysWithValues: books.map { ($0.id.uuidString, $0.title) })
+            run.libraryHash = try Maintenance.hash(library.index)
             repeat {
                 try Task.checkCancellation()
                 if ProcessInfo.processInfo.thermalState == .critical { throw LocalError("Thermal limit reached. Resume after cooling.") }
@@ -153,7 +158,24 @@ struct ResearchLab: View {
                         Button("Approve next") { advance(false) }
                         Button(run.findings.isEmpty ? "Run all" : "Resume") { advance(true) }.buttonStyle(.borderedProminent)
                     }
-                    Button("Report…") { save(run.report(books), "Research report.md") }
+                    Menu("Evidence") {
+                        Button("Report…") { save(run.report(books), "Research report.md") }
+                        Button("Export session JSON…") {
+                            do {
+                                let encoder = JSONEncoder()
+                                encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+                                save(String(decoding: try encoder.encode(run), as: UTF8.self), "Research evidence.json")
+                            } catch { self.error = error.localizedDescription }
+                        }
+                        Button("Replay recorded inputs") {
+                            work("Replaying recorded passages") {
+                                let copy = try await run.replay(client)
+                                try Task.checkCancellation()
+                                lab.reports.insert(run, at: 0)
+                                lab.run = copy
+                            }
+                        }.disabled(run.traces?.count != run.findings.count)
+                    }.fixedSize()
                     Button { lab.run = nil } label: { Image(systemName: "trash") }.help("Delete current plan and findings")
                 }
                 ProgressView(value: Double(run.findings.count), total: Double(run.steps.count))
@@ -224,12 +246,15 @@ struct ResearchLab: View {
                         work("Reading passage") {
                             let prompt = mode + ". Use only the passage. Flag missing evidence. For quizzes ask first, then assess a submitted answer."
                             let input = String(e.quote.prefix(3800)) + "\nPrior: " + response.prefix(800) + "\nReader: " + followup.prefix(500)
-                            response = try await client.assist(prompt, input: String(input), model: model)
+                            if Ollama.strict {
+                                let hit = try await client.extract(model: model, question: followup.isEmpty ? mode : followup, scope: "Deep reading", candidates: [e])
+                                response = hit.answer
+                            } else { response = try await client.assist(prompt, input: String(input), model: model) }
                         }
                     }.disabled(current == nil)
                     ScrollView {
                         VStack(alignment: .leading) {
-                            if !response.isEmpty { Text("AI interpretation").bold(); Text(response).textSelection(.enabled) }
+                            if !response.isEmpty { Text(Ollama.strict ? "Strict extraction" : "AI interpretation").bold(); Text(response).textSelection(.enabled) }
                             if let current { evidence(current) } else { Text("No indexed text on this page.") }
                         }
                     }

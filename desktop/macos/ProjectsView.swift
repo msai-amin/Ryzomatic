@@ -107,6 +107,7 @@ struct ProjectsView: View {
                     Button(replace ? "Accept replacement" : "Append to manuscript") {
                         project.snapshot()
                         project.manuscript = replace ? suggestion : project.manuscript + "\n\n" + suggestion
+                        project.snapshot(origin: "AI-assisted · accepted by reviewer")
                         suggestion = ""
                     }.buttonStyle(.borderedProminent)
                 }
@@ -184,12 +185,14 @@ struct ProjectsView: View {
             Pages(view: pdf).frame(minWidth: 320)
             ScrollView {
                 VStack(alignment: .leading, spacing: 9) {
+                    ProtocolForm(project: $project)
                     Text("Eligibility").font(.headline)
                     TextField("Inclusion criteria", text: $project.inclusion, axis: .vertical)
                     TextField("Exclusion criteria", text: $project.exclusion, axis: .vertical)
                     if let b = book, let record = Binding($project.records[b.id]) {
                         Text(b.title).bold().lineLimit(2)
-                        Picker("Stage", selection: record.stage) {
+                        StudyAssessment(decision: record).id(b.id)
+                        Picker("Final stage", selection: record.stage) {
                             ForEach(Project.Stage.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                         }.onChange(of: record.stage.wrappedValue) { project.insights = [] }
                         TextField("Reason / notes", text: record.reason, axis: .vertical)
@@ -252,6 +255,13 @@ struct ProjectsView: View {
             HStack {
                 Text("\(selected.count) included · exploratory signals, not established gaps").foregroundStyle(.secondary)
                 Spacer()
+                Button("Compare methods") {
+                    run("Reviewing designs and assumptions") {
+                        let studies = try await engine.extractStudies(project.question, books: selected, papers: papers)
+                        project.insights = Integrity.reason(studies)
+                        if project.insights.isEmpty { error = "No comparable evidence identified." }
+                    }
+                }.disabled(selected.count < 2)
                 Button("Analyze gaps") { generate("Gaps") }.disabled(selected.count < 2).buttonStyle(.borderedProminent)
             }
             if project.insights.isEmpty {
@@ -263,12 +273,12 @@ struct ProjectsView: View {
     private var verification: some View {
         VStack {
             HStack {
-                Text("Paragraph-level checks · textual overlap is not proof").foregroundStyle(.secondary)
+                Text("Sentence checks · textual overlap is not proof").foregroundStyle(.secondary)
                 Spacer()
                 Button("Save report…") {
                     let rows = audit.map { item in
                         "## " + item.title + "\n\n" + item.text + "\n\n" + item.sources.map { e in
-                            "> p. \(e.page + 1): \(e.quote)"
+                            "> \(books.first { $0.id == e.book }?.title ?? e.book.uuidString), p. \(e.page + 1): \(e.quote)"
                         }.joined(separator: "\n")
                     }
                     save(Data(rows.joined(separator: "\n\n").utf8), "Citation report.md")
@@ -370,7 +380,7 @@ struct ProjectsView: View {
     private var history: some View {
         HStack {
             List(project.versions.reversed()) { version in
-                Button(version.date.formatted(date: .abbreviated, time: .standard)) { compare = version }
+                Button((version.origin ?? "Legacy") + "\n" + version.date.formatted(date: .abbreviated, time: .standard)) { compare = version }
             }.frame(width: 200)
             if let compare {
                 VStack {
@@ -406,6 +416,12 @@ struct ProjectsView: View {
             let inventory = try await client.inventory()
             func model(_ role: String) throws -> String {
                 try Project.choose(role, preferences: project.roles, inventory: inventory, available: UInt64(Project.availableMemory))
+            }
+            if Ollama.strict && action == "Gaps" {
+                let studies = try await engine.extractStudies(project.question, books: selected, papers: papers)
+                project.insights = Integrity.reason(studies)
+                if project.insights.isEmpty { error = "Insufficient evidence for comparison." }
+                return
             }
             if action == "Gaps" || action == "Outline" {
                 let topic = project.question.isEmpty && action == "Outline" ? review?.question ?? "" : project.question

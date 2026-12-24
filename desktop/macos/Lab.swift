@@ -15,7 +15,21 @@ struct Lab: Codable, Equatable {
         var to: String
         var label: String
     }
+    struct Trace: Codable, Equatable {
+        let query: String
+        let date: Date
+        let model: String
+        let digest: String?
+        let strict: Bool
+        let options: [String:Double]
+        let candidates: [Evidence]
+        let profile: ModelProfile?
+    }
     struct Run: Codable, Equatable {
+        var traces: [Trace]?
+        var documents: [String:String]?
+        var titles: [String:String]?
+        var libraryHash: String?
         let question: String
         var steps: [String]
         var findings: [Finding] = []
@@ -34,12 +48,32 @@ struct Lab: Codable, Equatable {
                 var seen = Set<Evidence>()
                 pool = findings.flatMap(\.sources).filter { seen.insert($0).inserted }
             } else {
-                pool = try await engine.retrieve(task, within: ids)
+                pool = try await client.ranked(task, engine: engine, ids: ids)
             }
-            let ranked = try await client.rerank(task, pool: pool)
+            let ranked = final ? try await client.rerank(task, pool: pool) : pool
+            let strict = Ollama.strict
+            let digest = try await client.inventory().first { $0.name == model }?.digest
             let result = try await client.grounded(model: model, question: task, scope: "Research Lab", candidates: ranked)
             try Task.checkCancellation()
+            let options = strict ? Ollama.extractOptions : client.tuning?.options ?? ["temperature":0, "num_predict":600]
+            traces = (traces ?? []) + [Trace(query: task, date: Date(), model: model, digest: digest, strict: strict, options: options, candidates: ranked, profile: client.tuning)]
             findings.append(result)
+        }
+        func replay(_ client: Ollama) async throws -> Run {
+            guard let traces, !traces.isEmpty, traces.count == findings.count else { throw LocalError("This run predates complete evidence recording.") }
+            var copy = self
+            copy.findings = []
+            let installed = try await client.inventory()
+            for t in traces {
+                try Task.checkCancellation()
+                guard t.strict == Ollama.strict, let m = installed.first(where: { $0.name == t.model }), m.digest == t.digest else {
+                    throw LocalError("Replay requires the recorded model version and strict mode setting.")
+                }
+                let session = Ollama(bundled: client.bundled, tuning: t.profile)
+                let answer = try await session.grounded(model: t.model, question: t.query, scope: "Replay", candidates: t.candidates)
+                copy.findings.append(answer)
+            }
+            return copy
         }
         func report(_ books: [Book]) -> String {
             var rows = ["# " + question, "\(findings.count)/\(steps.count) steps · AI draft, verify interpretations"]
@@ -67,7 +101,10 @@ struct Lab: Codable, Equatable {
     mutating func forget(_ id: UUID) {
         links.removeAll { $0.from == Knowledge.document(id) || $0.to == Knowledge.document(id) }
         notes.removeAll { $0.source?.book == id }
-        func uses(_ r: Run) -> Bool { r.findings.contains { $0.sources.contains { $0.book == id } } }
+        func uses(_ r: Run) -> Bool {
+            r.findings.contains { $0.sources.contains { $0.book == id } } ||
+            r.traces?.contains { $0.candidates.contains { $0.book == id } } == true
+        }
         if let r = run, uses(r) { run = nil }
         reports.removeAll(where: uses)
     }

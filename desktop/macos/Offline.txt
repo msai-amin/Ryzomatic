@@ -1,4 +1,8 @@
-Ryzomatic 0.9.1 Offline | Apple Silicon | Built with Llama
+Ryzomatic 0.9.2 Offline | Apple Silicon | Built with Llama
+
+Release candidate. Strict Academic Mode is optional. Exact excerpts can still be irrelevant or incorrect answers. Verify all interpretations and citations. Research session JSON contains private passages.
+
+Reranking: cross-encoder/ms-marco-MiniLM-L6-v2 (Apache 2.0), ONNX conversion Xenova/ms-marco-MiniLM-L-6-v2 revision a09144355adeed5f58c8ed011d209bf8ee5a1fec, Hugging Face tokenizers 0.21.4. See Ranker/LICENSE.
 
 Quit other Ryzomatic editions before installation. Drag the app to Applications. Both editions default to the existing library. Open Settings (Command-comma) to export a verified library or restore into a new copy. Automatic snapshots keep three launches on different days. Backups include document copies and private notes; store them securely.
 

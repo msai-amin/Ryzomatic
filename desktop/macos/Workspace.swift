@@ -25,6 +25,7 @@ struct Finding: Codable, Identifiable, Equatable {
     let scope: String
     let answer: String
     let sources: [Evidence]
+    var direct: Bool?
 
     struct Draft: Decodable {
         let answer: String
@@ -36,6 +37,7 @@ struct Finding: Codable, Identifiable, Equatable {
             .filter { $0.count > 2 || $0.contains(where: \.isNumber) }.map(String.init)).subtracting(stop)
     }
     static func precision(_ answer: String, _ quotes: [String]) -> Bool {
+        if Integrity.issues(answer, quotes.joined(separator: " ")).contains(where: { $0.hasPrefix("Unmatched numbers") }) { return false }
         func normalized(_ s: String) -> String { s.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
         func numbers(_ s: String) -> Set<String> {
             Set(s.matches(of: #/[−+-]?\d+(?:[.,]\d+)?%?/#).map { String($0.output) })
@@ -51,6 +53,7 @@ struct Finding: Codable, Identifiable, Equatable {
     }
     var indicator: String {
         if sources.isEmpty { return "Insufficient evidence" }
+        if direct == true { return "Direct excerpt · check relevance" }
         if answer.contains("Closest passages:") { return "Unverified · suggested passages only" }
         let signs = Set(sources.map { Project.direction($0.quote) })
         if signs.contains(-1) && signs.contains(1) { return "Possible conflict · compare passages" }
@@ -97,7 +100,7 @@ extension Ollama {
         var results: [Finding] = []
         for part in Finding.parts(question) {
             try Task.checkCancellation()
-            let candidates = try await engine.retrieve(part, within: ids)
+            let candidates = try await ranked(part, engine: engine, ids: ids)
             let finding = try await grounded(model: model, question: part, scope: scope, candidates: candidates)
             results.append(finding)
         }
@@ -114,6 +117,7 @@ extension Ollama {
         return Finding(question: question, scope: scope, answer: text, sources: sources)
     }
     func grounded(model: String, question: String, scope: String, candidates: [Evidence]) async throws -> Finding {
+        if Self.strict { return try await extract(model: model, question: question, scope: scope, candidates: candidates) }
         var unique: Set<String> = []
         let candidates = candidates.filter {
             unique.insert($0.quote.split(whereSeparator: \.isWhitespace).joined(separator: " ")).inserted

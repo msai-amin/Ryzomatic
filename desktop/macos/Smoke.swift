@@ -72,6 +72,27 @@ import AVFoundation
         }
         precondition(resumed.report(books).contains("4/4"))
         let sources = resumed.findings.flatMap(\.sources)
+        resumed.documents = try await engine.fingerprints(books, library: library)
+        let payload = try JSONEncoder().encode(resumed)
+        let evidencePackage = try JSONDecoder().decode(Lab.Run.self, from: payload)
+        guard evidencePackage == resumed, let traces = evidencePackage.traces,
+              traces.count == 4, traces.allSatisfy({ $0.digest != nil }) else { throw LocalError("Session recovery failed") }
+        let replay = try await evidencePackage.replay(client)
+        guard replay.traces == traces, replay.findings.count == 4 else { throw LocalError("Replay incomplete") }
+        print("METRIC session recovery 4/4 steps; \(traces.flatMap(\.candidates).count) candidate passages retained; replay passed")
+        let previous = Ollama.strict
+        UserDefaults.standard.set(true, forKey: "strictAcademic")
+        defer { UserDefaults.standard.set(previous, forKey: "strictAcademic") }
+        let strict = try await client.grounded(model: "llama3.2:1b", question: "What improved recall?", scope: "Strict", candidates: [text])
+        guard strict.answer == Ollama.refusal || (strict.sources == [text] && text.quote.contains(strict.answer)) else {
+            throw LocalError("Strict mode returned text without evidence")
+        }
+        do {
+            _ = try await client.assist("Write an unsourced claim", input: "", model: "llama3.2:1b")
+            throw CocoaError(.validationMissingMandatoryProperty)
+        } catch is LocalError {}
+        UserDefaults.standard.set(previous, forKey: "strictAcademic")
+        print("Strict extraction and free-form guard passed")
         guard !sources.isEmpty else { throw LocalError("No evidence returned by agent") }
         for source in sources {
             let rows = await engine.passages(source.book)
@@ -379,6 +400,10 @@ import AVFoundation
         defer { try? FileManager.default.removeItem(at: root) }
         let empty = try library.load()
         precondition(empty.isEmpty)
+        if CommandLine.arguments.contains("--endurance") {
+            try await Acceptance.endurance(library)
+            return
+        }
         if CommandLine.arguments.contains("--acceptance") {
             try await Acceptance.fixtures(root)
             return

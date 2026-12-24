@@ -32,6 +32,7 @@ struct Reader: View {
     @State private var lease = LibraryLease()
     @State private var care = false
     @AppStorage("onboard091") private var onboard = false
+    @AppStorage("strictAcademic") private var strict = false
     @AppStorage("dailyCopies") private var daily = true
     @AppStorage("lowImpact") private var lowImpact = true
     @AppStorage("sidebarVisible") private var sidebar = true
@@ -654,6 +655,7 @@ struct Reader: View {
                 if !connected && !starting {
                     Button("Start Ollama") { Task { await start() } }.disabled(starting)
                 }
+                Toggle("Strict Academic Mode", isOn: $strict).disabled(task != nil)
                 Picker("Sources", selection: $chatScope) {
                     Text("Whole library").tag("library")
                     Text("Current document").tag("document")
@@ -1009,6 +1011,26 @@ struct Reader: View {
         if bundled && process?.isRunning != true { connected = false; models = []; return }
         let prompt = question
         chatError = ""
+        if strict && chatScope == "passage", let i = index {
+            let chosen = pdf.currentSelection
+            guard selection.isEmpty || chosen?.pages.count == 1 else {
+                chatError = "Select text from one page to preserve the page citation."
+                return
+            }
+            let targetPage = selection.isEmpty ? page : chosen?.pages.first.flatMap { pdf.document?.index(for: $0) } ?? page
+            let evidence = Evidence(book: books[i].id, page: targetPage, quote: source, scanned: selection.isEmpty && recognized != nil)
+            task = Task {
+                defer { task = nil }
+                do {
+                    let result = try await ollama.extract(model: model, question: prompt, scope: scope, candidates: [evidence])
+                    try Task.checkCancellation()
+                    desk.findings.append(result)
+                    chatScope = "document"
+                    question = ""
+                } catch { if !Task.isCancelled { chatError = error.localizedDescription } }
+            }
+            return
+        }
         if chatScope != "passage" {
             let target = researchScope
             task = Task {

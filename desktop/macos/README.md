@@ -1,4 +1,4 @@
-# Ryzomatic for macOS 0.9.1
+# Ryzomatic for macOS 0.9.2
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
@@ -11,6 +11,33 @@ From the repository root:
 
 The app is ad-hoc signed for the build machine, not notarized for distribution.
 Quit the app before replacing an installed copy.
+
+## 0.9.2 release candidate
+
+Read [the evaluation](ACCEPTANCE-0.9.2.md) before relying on generated text.
+Retrieval and refusal targets were missed. Strict Academic Mode is an opt-in
+control in Settings > Device and Ask. The answer must be copied from a supplied
+passage, otherwise the app abstains. An exact span can still answer the wrong
+question. The mode blocks free-form writing and discussion generation, uses
+extractive reviews and does not retroactively verify old outputs.
+
+Ask and the research agent combine native lexical and semantic ranking with
+query variants, neighboring page chunks and a bundled ONNX cross-encoder. The
+external-server path uses native ranking without the bundled cross-encoder.
+The agent's Evidence menu exports its run and replays recorded inputs against
+the same installed model digest and mode. The JSON includes sensitive source
+passages, hashes and parameters, not full PDFs. Replaying can produce new text.
+Changing the source library requires a new run. Old runs without traces can
+still be read but cannot reconstruct original inputs.
+
+Projects > Screen includes PICO/SPIDER, separate A/B decisions, risk-of-bias
+and certainty prompts, with final adjudication and exported worksheets. These
+are local reviewer slots, not authenticated or blinded accounts. Compare
+methods in Gaps and check individual sentences in Verify. Causal language,
+significance, source concentration, metadata, quotation, terminology and
+overlap checks are English heuristics, not proof or plagiarism determinations.
+History distinguishes manual snapshots from accepted AI-assisted edits, not
+keystroke-level authorship. Edited AI suggestions are still AI-assisted.
 
 ## Release 0.9.1
 
@@ -43,7 +70,7 @@ On Apple Silicon, run `bash desktop/macos/offline-dmg.sh` from the repository ro
 The build host needs Homebrew Ollama, uv, jq, the standard llama3.2:1b model
 (ollama pull llama3.2:1b) and the environment from setup-piper.sh. The script
 fetches Ollama, Kokoro ONNX and the voice bank, verifies the runtime and
-model digests, and creates .build/Ryzomatic-0.9.1-Standard-arm64-offline.dmg.
+model digests, and creates .build/Ryzomatic-0.9.2-Standard-arm64-offline.dmg.
 For Research Pro, also run `ollama pull qwen3:8b`, then build with
 `bash desktop/macos/offline-dmg.sh Research-Pro`. The Pro image includes both
 models and their license files. Standard and Research Pro have distinct application names and
@@ -64,7 +91,7 @@ To exercise a mounted image from this directory, use a fresh test directory:
 
     testdir=$(mktemp -d)
     ln -s "/Volumes/Ryzomatic Standard/Ryzomatic Standard.app/Contents/Resources/Offline" "$testdir/Offline"
-    swiftc Maintenance.swift Acceptance.swift Models.swift Knowledge.swift Citations.swift Workspace.swift Lab.swift GraphTools.swift Extraction.swift Discussion.swift Project.swift Intelligence.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o "$testdir/smoke"
+    swiftc Academic.swift Integrity.swift Ranking.swift Maintenance.swift Acceptance.swift Models.swift Knowledge.swift Citations.swift Workspace.swift Lab.swift GraphTools.swift Extraction.swift Discussion.swift Project.swift Intelligence.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o "$testdir/smoke"
     env PATH=/usr/bin:/bin "$testdir/smoke" --offline
 
 This runs muted multi-page Kokoro playback, checks selection boundaries,
@@ -402,7 +429,7 @@ upgrading; avoid running different app versions against it simultaneously.
 
 After building, from this directory:
 
-    swiftc Maintenance.swift Acceptance.swift Models.swift Knowledge.swift Citations.swift Workspace.swift Lab.swift GraphTools.swift Extraction.swift Discussion.swift Project.swift Intelligence.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o .build/smoke
+    swiftc Academic.swift Integrity.swift Ranking.swift Maintenance.swift Acceptance.swift Models.swift Knowledge.swift Citations.swift Workspace.swift Lab.swift GraphTools.swift Extraction.swift Discussion.swift Project.swift Intelligence.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o .build/smoke
     .build/smoke
     .build/smoke llama3.2:1b
 

@@ -2,10 +2,63 @@ import AppKit
 import Metal
 
 enum Acceptance {
+    static func endurance(_ library: Library) async throws {
+        let engine = Research()
+        let paths = ["../../docs/architecture/SMART_READER_DATABASE_GUIDE.pdf",
+                     "../../tests/fixtures/corpus/sentinel-gap-3p.pdf",
+                     "../../tests/fixtures/corpus/sentinel-5p.pdf",
+                     "../../tests/fixtures/corpus/sentinel-30p.pdf"]
+        var pages = 0
+        for path in paths {
+            let source = URL(fileURLWithPath: path)
+            let book = Book(name: source.lastPathComponent, ext: "pdf")
+            try FileManager.default.copyItem(at: source, to: library.file(book))
+            let count = try library.read(book).pageCount
+            let start = ContinuousClock.now
+            _ = try await engine.index(book, in: library)
+            let rows = await engine.passages(book.id)
+            try require(!rows.isEmpty, "PDF not indexed: " + path)
+            print("METRIC PDF", book.title, count, rows.count, start.duration(to: .now))
+            pages += count
+        }
+        let start = ContinuousClock.now
+        var iterations = 0
+        var peak = 0
+        while start.duration(to: .now) < .seconds(90) {
+            _ = await engine.search("reader database \(iterations % 101)")
+            peak = max(peak, ProcessInfo.processInfo.thermalState.rawValue)
+            iterations += 1
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        var stats = rusage()
+        getrusage(RUSAGE_SELF, &stats)
+        print("METRIC 90s stress", pages, "pages", iterations, "searches, peak thermal", peak, "max RSS", stats.ru_maxrss)
+    }
     static func require(_ ok: Bool, _ message: String) throws {
         if !ok { throw LocalError(message) }
     }
     static func fixtures(_ base: URL) async throws {
+        var quotes = 0, numbers = 0, falseAlerts = 0
+        for i in 1...500 {
+            let source = "The trial observed \(i) participants with \(i+1).2 mg and \(i+2)% change; p = 0.03."
+            let edited = source.replacingOccurrences(of: "observed", with: "enrolled")
+            if Integrity.issues("“\(edited)”", source).contains(where: { $0.hasPrefix("Quotation") }) { quotes += 1 }
+            let altered = [source.replacingOccurrences(of: " mg", with: " g"),
+                source.replacingOccurrences(of: ".2 mg", with: ".3 mg"),
+                source.replacingOccurrences(of: "0.03", with: "0.30"),
+                source.replacingOccurrences(of: "\(i) participants", with: "\(i+7) participants"),
+                source.replacingOccurrences(of: "\(i+2)%", with: "\(i+3)%")][i % 5]
+            if Integrity.issues(altered, source).contains(where: { $0.hasPrefix("Unmatched") }) { numbers += 1 }
+            if !Integrity.issues("“\(source)”", source).isEmpty { falseAlerts += 1 }
+        }
+        print("METRIC changed quotes \(quotes)/500 numbers \(numbers)/500 control alerts \(falseAlerts)/500")
+        try require(quotes >= 495 && numbers >= 490 && falseAlerts == 0, "Integrity fixture targets missed")
+        try require(Integrity.sentences("First claim. Second claim. [@Key, p. 2]").count == 2, "Citation sentence split failed")
+        try require(Integrity.issues("Smoking causes changes.", "Survey found a correlation.").contains(where: { $0.contains("Causal") }), "Causal flag missing")
+        var decision = Project.Decision()
+        decision.firstVote = .included
+        decision.secondVote = .excluded
+        try require(decision.disputed, "Reviewer disagreement missing")
         let root = base.appendingPathComponent("Acceptance")
         let library = Library(root: root)
         let lease = LibraryLease()
