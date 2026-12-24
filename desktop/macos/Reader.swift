@@ -28,6 +28,14 @@ struct Reader: View {
     private let library = Library(root: URL.applicationSupportDirectory.appendingPathComponent("Ryzomatic"))
     private let ollama = Ollama()
     @StateObject private var speech = Speech()
+    @State private var research = Research()
+    @State private var scans: [UUID:[Int:String]] = [:]
+    @State private var progress = ""
+    @State private var revision = 0
+    @State private var graph = false
+    @State private var exploring = false
+    @State private var showOCR = false
+    @State private var scanning = false
     @State private var pdf = PDFView()
     @State private var books: [Book] = []
     @State private var selected: UUID?
@@ -49,11 +57,12 @@ struct Reader: View {
     @State private var removing = false
     @State private var chatError = ""
     @AppStorage("model") private var model = ""
-    @AppStorage("voice") private var voice = ""
+    @AppStorage("voice") private var voice = Speech.installed ? Speech.piperID : ""
     @AppStorage("rate") private var rate = 1.0
     @AppStorage("lastBook") private var lastBook = ""
     private var index: Int? { books.firstIndex { $0.id == selected } }
-    private var source: String { selection.isEmpty ? passage : selection }
+    private var recognized: String? { selected.flatMap { scans[$0]?[page] } }
+    private var source: String { selection.isEmpty ? (recognized ?? passage) : selection }
     private var scope: String { selection.isEmpty ? "Page \(page + 1)" : "Selection" }
     private var tint: Color { Color(red: 0.12, green: 0.49, blue: 0.41) }
 
@@ -77,6 +86,26 @@ struct Reader: View {
             await refresh()
         }
         .onChange(of: selected) { openBook() }
+        .task(id: books.map(\.id)) { await indexLibrary() }
+        .onChange(of: speech.failure) {
+            if let error = speech.failure { problem = error; speech.failure = nil }
+        }
+        .sheet(isPresented: $exploring) {
+            if let id = selected ?? books.first?.id {
+                Explore(engine: research, books: books, progress: progress, revision: revision,
+                        navigate: jump, graph: graph, focus: id)
+            }
+        }
+        .sheet(isPresented: $showOCR) {
+            VStack {
+                HStack {
+                    Text("Recognized text · Page \(page + 1)").bold()
+                    Spacer()
+                    Button("Done") { showOCR = false }.keyboardShortcut(.cancelAction)
+                }
+                ScrollView { Text(recognized ?? "").textSelection(.enabled).lineSpacing(4) }
+            }.padding().frame(width: 560, height: 440)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .PDFViewPageChanged, object: pdf)) { _ in
             guard let doc = pdf.document, let current = pdf.currentPage, let i = index else { return }
             let n = doc.index(for: current)
@@ -89,6 +118,7 @@ struct Reader: View {
             selection = pdf.currentSelection?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+            speech.stop()
             if process?.isRunning == true { process?.terminate() }
         }
         .alert("Ryzomatic", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
@@ -108,7 +138,16 @@ struct Reader: View {
                 Label("Import document", systemImage: "plus").frame(maxWidth: .infinity)
             }.buttonStyle(.borderedProminent).controlSize(.large).padding(.horizontal)
                 .keyboardShortcut("o").disabled(!ready)
-            TextField("Search library", text: $query).textFieldStyle(.roundedBorder).padding(.horizontal)
+            HStack {
+                Button { graph = false; exploring = true } label: {
+                    Label("Search", systemImage: "magnifyingglass")
+                }.keyboardShortcut("f", modifiers: [.command, .shift])
+                Button { graph = true; exploring = true } label: {
+                    Label("Graph", systemImage: "point.3.connected.trianglepath.dotted")
+                }
+            }.controlSize(.small).disabled(books.isEmpty).padding(.horizontal)
+            if !progress.isEmpty { Text(progress).font(.caption).foregroundStyle(.secondary).padding(.horizontal) }
+            TextField("Filter titles", text: $query).textFieldStyle(.roundedBorder).padding(.horizontal)
             List(selection: $selected) {
                 Section("On this Mac") {
                     ForEach(books.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }) { book in
@@ -133,6 +172,10 @@ struct Reader: View {
                 Text(count > 0 ? "\(page + 1) / \(count)" : "No document").monospacedDigit()
                 Button { pdf.goToNextPage(nil) } label: { Image(systemName: "chevron.right") }.disabled(page + 1 >= count)
                 Spacer()
+                Button { scanPage() } label: {
+                    Image(systemName: recognized == nil ? "text.viewfinder" : "doc.text.viewfinder")
+                }.disabled(scanning || count == 0).help(recognized == nil ? "Recognize page offline" : "Show recognized text")
+                if scanning { ProgressView().controlSize(.small) }
                 Button { pdf.zoomOut(nil) } label: { Image(systemName: "minus.magnifyingglass") }.help("Zoom out")
                 Button { pdf.autoScales = true } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }.help("Fit")
                 Button { pdf.zoomIn(nil) } label: { Image(systemName: "plus.magnifyingglass") }.help("Zoom in")
@@ -153,10 +196,14 @@ struct Reader: View {
                     else { speech.read(source, voice: voice, rate: rate) }
                 } label: {
                     Image(systemName: speech.active && !speech.paused ? "pause.fill" : "play.fill")
-                }.disabled(!speech.active && source.isEmpty).help("Read selection or page aloud")
+                }.disabled(speech.preparing || (!speech.active && source.isEmpty)).help("Read selection or page aloud")
+                if speech.preparing { ProgressView().controlSize(.small) }
                 Button { speech.stop() } label: { Image(systemName: "stop.fill") }.disabled(!speech.active).help("Stop")
                 Picker("Voice", selection: $voice) {
                     Text("System voice").tag("")
+                    if Speech.installed || voice == Speech.piperID {
+                        Text("Piper · Lessac Neural (US)").tag(Speech.piperID)
+                    }
                     ForEach(speech.voices, id: \.identifier) { v in Text("\(v.name) · \(v.language)").tag(v.identifier) }
                 }.labelsHidden().disabled(speech.active)
                 Picker("Speed", selection: $rate) {
@@ -246,6 +293,47 @@ struct Reader: View {
         }
     }
 
+    private func indexLibrary() async {
+        var failed = 0
+        for (offset, book) in books.enumerated() where scans[book.id] == nil {
+            guard !Task.isCancelled else { return }
+            progress = "Indexing \(offset + 1) of \(books.count)"
+            do {
+                let result = try await research.index(book, in: library)
+                guard !Task.isCancelled, books.contains(where: { $0.id == book.id }) else { return }
+                scans[book.id] = result
+                revision += 1
+            } catch {
+                if Task.isCancelled { return }
+                failed += 1
+                problem = "\(book.name): \(error.localizedDescription)"
+            }
+        }
+        progress = failed == 0 ? "" : "\(failed) not indexed"
+    }
+    private func scanPage() {
+        guard let i = index else { return }
+        if recognized != nil { showOCR = true; return }
+        let book = books[i], n = page
+        scanning = true
+        Task {
+            defer { scanning = false }
+            do {
+                let result = try await research.index(book, in: library, rescan: n)
+                guard books.contains(where: { $0.id == book.id }) else { return }
+                scans[book.id] = result
+                revision += 1
+                if selected == book.id && page == n { showOCR = true }
+            } catch { problem = error.localizedDescription }
+        }
+    }
+    private func jump(_ id: UUID, _ n: Int) {
+        guard let i = books.firstIndex(where: { $0.id == id }) else { return }
+        query = ""
+        books[i].page = n
+        save()
+        if selected == id { openBook() } else { selected = id }
+    }
     private func save() {
         guard ready else { return }
         do { try library.save(books) } catch { problem = error.localizedDescription }
@@ -277,6 +365,11 @@ struct Reader: View {
             let rest = books.filter { $0.id != book.id }
             try library.save(rest)
             books = rest
+            scans[book.id] = nil
+            Task {
+                do { try await research.remove(book.id, in: library); revision += 1 }
+                catch { problem = error.localizedDescription }
+            }
             selected = rest.first?.id
             try FileManager.default.removeItem(at: library.file(book))
         } catch { problem = error.localizedDescription }

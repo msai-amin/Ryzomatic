@@ -1,4 +1,4 @@
-# Ryzomatic for macOS
+# Ryzomatic for macOS 0.2.0
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
@@ -17,7 +17,33 @@ Quit the app before replacing an installed copy.
 Use Command-O for unlocked PDFs, UTF-8 text or Markdown (displayed as text).
 Select text or use the current page. The playback bar reads that passage using
 a macOS voice. Set the voice and rate before starting. The speaker beside an
-answer reads the answer. Scanned pages need a text layer; there is no OCR.
+answer reads the answer.
+
+For local neural speech, install uv and run `bash desktop/macos/setup-piper.sh`
+from the repository root. This downloads Python, Piper and the US English
+Lessac medium voice once. Restart the app and select Piper in the voice menu.
+The runtime and weights live under ~/Library/Application Support/Ryzomatic/Piper,
+outside the app bundle. Speech is rendered locally before playback; longer
+passages take longer to start. The temporary WAV is removed after rendering.
+
+## Library research
+
+Search (Command-Shift-F) ranks passages across imported documents using
+Apple's local English sentence embeddings and keywords. If the English model
+is unavailable, only keyword matching is used. Select a result to open its
+page. Results show the best passage per page, up to 100 pages. Notes and
+chat are not indexed.
+
+Graph connects documents by shared terms and embedding similarity. Select
+a neighbor to recenter the graph. These links suggest related reading, not
+verified citations or factual relationships.
+
+On import or first launch, Vision recognizes pages without selectable text
+offline. The viewfinder button runs OCR on a page with incomplete text or
+displays a cached scan. Recognized text feeds search, page chat and speech,
+without modifying the PDF. Check scans against the original for OCR errors.
+Wait for indexing to finish for complete results. Unencrypted text and
+vectors are cached in per-document .research.plist files beside the library.
 
 ## Local chat
 
@@ -40,7 +66,7 @@ copy and associated records, not the original. No sync with the web app.
 
 After building, from this directory:
 
-    swiftc Local.swift Smoke.swift -o .build/smoke
+    swiftc Local.swift Research.swift Smoke.swift -o .build/smoke
     .build/smoke
     .build/smoke llama3.2:1b
 

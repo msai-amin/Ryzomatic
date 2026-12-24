@@ -1,0 +1,171 @@
+import Accelerate
+import NaturalLanguage
+import PDFKit
+import Vision
+
+struct Passage: Codable, Sendable {
+    let page: Int
+    let text: String
+    let vector: [Float]
+    let scanned: Bool
+}
+
+struct Hit: Identifiable {
+    let book: UUID
+    let page: Int
+    let excerpt: String
+    let score: Float
+    let scanned: Bool
+    var id: String { "\(book):\(page)" }
+}
+
+struct Connection: Identifiable {
+    let id: UUID
+    let score: Float
+    let terms: [String]
+}
+
+actor Research {
+    private lazy var embedding = NLEmbedding.sentenceEmbedding(for: .english)
+    private var data: [UUID: [Passage]] = [:]
+    private var summaries: [UUID: (vector: [Float], terms: Set<String>)] = [:]
+    var semantic: Bool { embedding != nil }
+
+    private func normalized(_ values: [Float]) -> [Float] {
+        guard !values.isEmpty else { return [] }
+        let length = sqrt(vDSP.dot(values, values))
+        return length > 0 ? vDSP.divide(values, length) : []
+    }
+    private func encode(_ text: String) -> [Float] {
+        guard let v = embedding?.vector(for: text) else { return [] }
+        return normalized(v.map(Float.init))
+    }
+    private func similarity(_ a: [Float], _ b: [Float]) -> Float {
+        a.isEmpty || a.count != b.count ? 0 : vDSP.dot(a, b)
+    }
+    private func words(_ text: String) -> Set<String> {
+        Set(text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init))
+    }
+    private func cache(_ library: Library, _ id: UUID) -> URL {
+        library.root.appendingPathComponent("\(id).research.plist")
+    }
+    private struct Archive: Codable {
+        let revision: Int
+        let passages: [Passage]
+    }
+    static func recognize(_ page: PDFPage) throws -> String {
+        let box = page.bounds(for: .cropBox)
+        let factor = 2600 / max(1, box.width, box.height)
+        let image = page.thumbnail(of: CGSize(width: box.width * factor, height: box.height * factor), for: .cropBox)
+        guard let pixels = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+            throw LocalError("Unable to render the scanned page.")
+        }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.automaticallyDetectsLanguage = true
+        request.usesLanguageCorrection = true
+        try VNImageRequestHandler(cgImage: pixels).perform([request])
+        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+    }
+    private func chunks(_ text: String) -> [String] {
+        var result: [String] = []
+        var rest = text[...]
+        while !rest.isEmpty {
+            let prefix = rest.prefix(360)
+            var end = prefix.endIndex
+            if end != rest.endIndex, let space = prefix.dropFirst(200).lastIndex(where: \.isWhitespace) {
+                end = rest.index(after: space)
+            }
+            result.append(String(rest[..<end]))
+            rest = rest[end...]
+        }
+        return result
+    }
+    private func summarize(_ rows: [Passage], id: UUID) {
+        var sum: [Float] = []
+        var frequency: [String:Int] = [:]
+        let ignore: Set<String> = ["their","there","these","those","which","would","should","could","where","other","about","after","before","because","between","being","through","using","under","while","first","within","without","figure","table"]
+        for row in rows {
+            if !row.vector.isEmpty { sum = sum.isEmpty ? row.vector : vDSP.add(sum, row.vector) }
+            for word in words(row.text) where word.count >= 5 && !ignore.contains(word) {
+                frequency[word, default: 0] += 1
+            }
+        }
+        let ranked = frequency.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }
+        summaries[id] = (normalized(sum), Set(ranked.prefix(60).map(\.key)))
+        data[id] = rows
+    }
+    func index(_ book: Book, in library: Library, rescan: Int? = nil) throws -> [Int:String] {
+        try Task.checkCancellation()
+        let file = cache(library, book.id)
+        let revision = embedding?.revision ?? -1
+        var rows = data[book.id]
+        if rows == nil, let bytes = try? Data(contentsOf: file),
+           let archive = try? PropertyListDecoder().decode(Archive.self, from: bytes), archive.revision == revision {
+            rows = archive.passages
+        }
+        if rows == nil || rescan != nil {
+            let doc = try library.read(book)
+            let full = rows == nil
+            var fresh = (rows ?? []).filter { $0.page != rescan }
+            for n in 0..<doc.pageCount where full || n == rescan {
+                try Task.checkCancellation()
+                try autoreleasepool {
+                    guard let page = doc.page(at: n) else { return }
+                    let native = page.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    let scan = native.isEmpty || n == rescan
+                    let text = scan ? try Self.recognize(page) : native
+                    if n == rescan && text.isEmpty { throw LocalError("No text recognized on page \(n + 1).") }
+                    for chunk in chunks(text) {
+                        try Task.checkCancellation()
+                        fresh.append(Passage(page: n, text: chunk, vector: encode(chunk), scanned: scan))
+                    }
+                }
+            }
+            try Task.checkCancellation()
+            try PropertyListEncoder().encode(Archive(revision: revision, passages: fresh)).write(to: file, options: .atomic)
+            rows = fresh
+        }
+        let passages = rows ?? []
+        if data[book.id] == nil || rescan != nil { summarize(passages, id: book.id) }
+        var scans: [Int:String] = [:]
+        for row in passages where row.scanned { scans[row.page, default: ""] += row.text }
+        return scans
+    }
+    func remove(_ id: UUID, in library: Library) throws {
+        data[id] = nil
+        summaries[id] = nil
+        let file = cache(library, id)
+        if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+    }
+    func search(_ query: String) -> [Hit] {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return [] }
+        let vector = encode(text)
+        let tokens = words(text)
+        var hits: [String:Hit] = [:]
+        for (id, rows) in data {
+            for row in rows {
+                if Task.isCancelled { return [] }
+                let exact = row.text.localizedCaseInsensitiveContains(text)
+                let overlap = Float(tokens.intersection(words(row.text)).count) / Float(max(tokens.count, 1))
+                let score = similarity(vector, row.vector) + 0.3 * overlap + (exact ? 0.5 : 0)
+                guard score > 0.12 else { continue }
+                let hit = Hit(book: id, page: row.page, excerpt: row.text, score: score, scanned: row.scanned)
+                if hits[hit.id]?.score ?? 0 < score { hits[hit.id] = hit }
+            }
+        }
+        return Array(hits.values.sorted { $0.score > $1.score }.prefix(100))
+    }
+    func links(_ id: UUID) -> [Connection] {
+        guard let center = summaries[id] else { return [] }
+        return summaries.compactMap { other, item -> Connection? in
+            guard other != id else { return nil }
+            let terms = center.terms.intersection(item.terms).sorted()
+            let cosine = similarity(center.vector, item.vector)
+            guard !terms.isEmpty || cosine >= 0.4 else { return nil }
+            return Connection(id: other, score: cosine + min(0.3, Float(terms.count) * 0.04),
+                              terms: Array(terms.prefix(3)))
+        }.sorted { $0.score > $1.score }
+    }
+}

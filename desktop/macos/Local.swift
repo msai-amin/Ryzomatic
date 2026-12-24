@@ -132,7 +132,64 @@ final class Ollama: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
 }
 
 @MainActor
-final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
+final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
+    static let piperID = "piper:en_US-lessac-medium"
+    static let piperRoot = URL.applicationSupportDirectory.appendingPathComponent("Ryzomatic/Piper")
+    static let python = piperRoot.appendingPathComponent("runtime/bin/python")
+    static let weights = piperRoot.appendingPathComponent("en_US-lessac-medium.onnx")
+    static var installed: Bool {
+        FileManager.default.isExecutableFile(atPath: python.path) &&
+        FileManager.default.fileExists(atPath: weights.path) &&
+        FileManager.default.fileExists(atPath: weights.path + ".json")
+    }
+    private var process: Process?
+    private var player: AVAudioPlayer?
+    @Published var preparing = false
+    @Published var failure: String?
+
+    private func neural(_ text: String, rate: Double) throws {
+        guard Self.installed else { throw LocalError("Run setup-piper.sh to install the neural voice.") }
+        let worker = Process()
+        worker.executableURL = Self.python
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".wav")
+        worker.arguments = ["-I", "-m", "piper", "-m", Self.weights.path, "-f", output.path, "--length-scale", String(1 / rate)]
+        let input = Pipe()
+        worker.standardInput = input
+        // Stop can close the pipe while a long passage is still being written.
+        signal(SIGPIPE, SIG_IGN)
+        try worker.run()
+        process = worker
+        preparing = true
+        active = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            try? input.fileHandleForWriting.write(contentsOf: Data(text.utf8))
+            try? input.fileHandleForWriting.close()
+        }
+        Task {
+            let audio = await Task.detached(priority: .userInitiated) {
+                defer { try? FileManager.default.removeItem(at: output) }
+                worker.waitUntilExit()
+                return worker.terminationStatus == 0 ? (try? Data(contentsOf: output)) ?? Data() : Data()
+            }.value
+            guard process === worker else { return }
+            process = nil
+            preparing = false
+            do {
+                let sound = try AVAudioPlayer(data: audio)
+                player = sound
+                sound.delegate = self
+                guard sound.play() else { throw LocalError("Could not start audio playback.") }
+            } catch {
+                stop()
+                failure = "Piper playback failed. Check the local voice installation."
+            }
+        }
+    }
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor in
+            if self.player === player { stop() }
+        }
+    }
     let synth = AVSpeechSynthesizer()
     let voices = AVSpeechSynthesisVoice.speechVoices().sorted { $0.name < $1.name }
     @Published var active = false
@@ -144,6 +201,11 @@ final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     }
     func read(_ text: String, voice: String, rate: Double) {
         stop()
+        if voice == Self.piperID {
+            do { try neural(text, rate: rate) }
+            catch { failure = error.localizedDescription }
+            return
+        }
         let line = AVSpeechUtterance(string: text)
         line.voice = AVSpeechSynthesisVoice(identifier: voice) ?? AVSpeechSynthesisVoice(language: nil)
         line.rate = Float(rate) * AVSpeechUtteranceDefaultSpeechRate
@@ -152,6 +214,11 @@ final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         synth.speak(line)
     }
     func toggle() {
+        if let player {
+            if paused { paused = !player.play() }
+            else { player.pause(); paused = true }
+            return
+        }
         if paused { paused = !synth.continueSpeaking() }
         else { paused = synth.pauseSpeaking(at: .immediate) }
     }
@@ -159,6 +226,11 @@ final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         speechSynthesizer(synthesizer, didFinish: utterance)
     }
     func stop() {
+        if process?.isRunning == true { process?.terminate() }
+        process = nil
+        preparing = false
+        player?.stop()
+        player = nil
         current = nil
         synth.stopSpeaking(at: .immediate)
         active = false
