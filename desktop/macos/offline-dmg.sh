@@ -4,6 +4,16 @@ set -euo pipefail
 cd "$(dirname "$0")"
 test "$(uname -m)" = arm64
 mkdir -p .build
+release=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+asset() {
+    if [[ ! -f ".build/$1" ]]; then
+        curl -fLsS "$release/$1" -o ".build/$1.partial"
+        mv ".build/$1.partial" ".build/$1"
+    fi
+    test "$(shasum -a 256 ".build/$1" | cut -d' ' -f1)" = "$2"
+}
+asset kokoro-v1.0.onnx 7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5
+asset voices-v1.0.bin bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d
 archive=.build/ollama-darwin.tgz
 if [[ ! -f "$archive" ]]; then
     curl -fLsS https://github.com/ollama/ollama/releases/download/v0.40.25/ollama-darwin.tgz -o "$archive"
@@ -24,6 +34,13 @@ cp "$py/bin/python3.12" "$runtime/bin/python"
 cp "$py/lib/libpython3.12.dylib" "$runtime/lib/"
 rsync -a --exclude=__pycache__ --exclude=site-packages "$py/lib/python3.12/" "$stdlib/"
 rsync -a --exclude=__pycache__ --exclude='_virtualenv.*' "$piper/runtime/lib/python3.12/site-packages/" "$stdlib/site-packages/"
+uv pip install --python "$piper/runtime/bin/python" --target .build/kokoro-deps --only-binary :all: kokoro-onnx==0.5.0
+rsync -a --exclude=__pycache__ --exclude=/bin .build/kokoro-deps/ "$stdlib/site-packages/"
+cp .build/kokoro-v1.0.onnx .build/voices-v1.0.bin "$root/"
+if [[ ! -s .build/Apache-2.0.txt ]]; then
+    curl -fsSL https://www.apache.org/licenses/LICENSE-2.0.txt -o .build/Apache-2.0.txt
+fi
+cp .build/Apache-2.0.txt "$root/Kokoro-Apache-License.txt"
 cp "$piper"/en_US-lessac-medium.onnx{,.json} "$root/Piper/"
 env -i PATH=/usr/bin:/bin "$runtime/bin/python" -I -B -c 'from piper import PiperVoice; import sys; PiperVoice.load(sys.argv[1])' "$root/Piper/en_US-lessac-medium.onnx"
 tar xzf "$archive" -C "$root/Ollama"
@@ -47,4 +64,5 @@ cp Offline.txt "$stage/Read Me.txt"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 printf 'Staged %s\n' "$stage"
-hdiutil create -volname "Ryzomatic Offline" -srcfolder "$stage" -fs HFS+ -format UDZO .build/Ryzomatic-0.2.0-arm64-offline.dmg
+version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Info.plist)
+hdiutil create -volname "Ryzomatic Offline" -srcfolder "$stage" -fs HFS+ -format UDZO ".build/Ryzomatic-$version-arm64-offline.dmg"

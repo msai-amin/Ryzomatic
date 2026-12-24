@@ -1,14 +1,18 @@
-Ryzomatic 0.2.0 Offline | Apple Silicon | Built with Llama
+Ryzomatic 0.3.0 Offline | Apple Silicon | Built with Llama
 
 Quit any earlier version, drag Ryzomatic to Applications, and open the copy.
-Choose Built-in for local chat. Select Piper in the voice menu for local
-neural speech. No separate model, interpreter or server install is needed.
+Choose Built-in for local chat. Select Kokoro or Piper in the voice menu.
+The infinity button continues across pages. A selection plays on its own.
+No separate model, interpreter or server install is needed.
 External Ollama remains optional. This local build is not notarized.
 
 Llama 3.2 is licensed under the Llama 3.2 Community License, Copyright © Meta Platforms, Inc. All Rights Reserved.
 See Llama-License.txt and Llama-Use-Policy.txt in Contents/Resources/Offline.
 
 Bundled components for local use:
+Kokoro-82M (Apache 2.0): https://huggingface.co/hexgrad/Kokoro-82M
+Kokoro ONNX 0.5.0 and v1.0 voices: https://github.com/thewh1teagle/kokoro-onnx
+eSpeak NG: https://github.com/espeak-ng/espeak-ng
 Ollama 0.40.25: https://github.com/ollama/ollama
 Piper 1.4.1: https://github.com/OHF-Voice/piper1-gpl
 Lessac medium: https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/lessac/medium/MODEL_CARD

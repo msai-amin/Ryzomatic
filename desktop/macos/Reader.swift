@@ -58,7 +58,8 @@ struct Reader: View {
     @State private var removing = false
     @State private var chatError = ""
     @AppStorage("model") private var model = ""
-    @AppStorage("voice") private var voice = Speech.installed ? Speech.piperID : ""
+    @AppStorage("voice") private var voice = Speech.defaultVoice
+    @AppStorage("continuousNarration") private var continuous = true
     @AppStorage("rate") private var rate = 1.0
     @AppStorage("lastBook") private var lastBook = ""
     private var index: Int? { books.firstIndex { $0.id == selected } }
@@ -81,6 +82,7 @@ struct Reader: View {
         .task {
             do {
                 books = try library.load()
+                if voice.hasPrefix("kokoro:") && !Speech.kokoro { voice = Speech.defaultVoice }
                 ready = true
                 selected = books.first(where: { $0.id.uuidString == lastBook })?.id ?? books.first?.id
             } catch { problem = "Library could not be opened: \(error.localizedDescription)" }
@@ -190,28 +192,58 @@ struct Reader: View {
                     .background(.background)
                 }
             }
+            if let caption = speech.caption {
+                Text(caption).textSelection(.enabled).padding(8).frame(maxWidth: .infinity)
+                    .background(Color.yellow.opacity(0.2))
+            }
             Divider()
-            HStack {
+            HStack(spacing: 6) {
                 Button {
                     if speech.active { speech.toggle() }
-                    else { speech.read(source, voice: voice, rate: rate) }
+                    else { narrate() }
                 } label: {
-                    Image(systemName: speech.active && !speech.paused ? "pause.fill" : "play.fill")
-                }.disabled(speech.preparing || (!speech.active && source.isEmpty)).help("Read selection or page aloud")
-                if speech.preparing { ProgressView().controlSize(.small) }
+                    if speech.preparing && !speech.paused { ProgressView().controlSize(.small).frame(width: 14) }
+                    else { Image(systemName: speech.active && !speech.paused ? "pause.fill" : "play.fill").frame(width: 14) }
+                }.disabled(!speech.active && count == 0).help(speech.active ? (speech.paused ? "Resume" : "Pause") : "Read aloud")
                 Button { speech.stop() } label: { Image(systemName: "stop.fill") }.disabled(!speech.active).help("Stop")
+                Toggle(isOn: $continuous) { Image(systemName: "infinity") }
+                    .toggleStyle(.button).disabled(speech.active || !selection.isEmpty)
+                    .help(continuous ? "Continuous reading on" : "Read this page only")
                 Picker("Voice", selection: $voice) {
+                    if Speech.kokoro {
+                        Section("Kokoro") {
+                            ForEach(Speech.english, id: \.self) { id in
+                                Text("Kokoro · \(id.dropFirst(3).capitalized) (\(id.first == "a" ? "US" : "UK"))")
+                                    .tag("kokoro:" + id)
+                            }
+                        }
+                    }
                     Text("System voice").tag("")
                     if Speech.installed || voice == Speech.piperID {
                         Text("Piper · Lessac Neural (US)").tag(Speech.piperID)
                     }
                     ForEach(speech.voices, id: \.identifier) { v in Text("\(v.name) · \(v.language)").tag(v.identifier) }
-                }.labelsHidden().disabled(speech.active)
+                }.labelsHidden().frame(minWidth: 96, maxWidth: .infinity).disabled(speech.active)
                 Picker("Speed", selection: $rate) {
                     ForEach([0.75, 1, 1.25, 1.5, 2], id: \.self) { speed in Text("\(speed.formatted())x").tag(speed) }
                 }.labelsHidden().frame(width: 75).disabled(speech.active)
             }.padding(12)
         }
+    }
+
+    private func narrate() {
+        guard let document = pdf.document, let i = index else { return }
+        let book = books[i]
+        let reader = Narration(document: document, page: page,
+            selection: selection.isEmpty ? nil : pdf.currentSelection, continuous: continuous) { n in
+                if let cached = scans[book.id] { return cached[n] }
+                if document.page(at: n)?.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false {
+                    return nil
+                }
+                return try await research.index(book, in: library)[n]
+            }
+        speech.stream(voice: voice, rate: rate, next: { try await reader.next() },
+                      highlight: { reader.highlight($0, in: pdf) }, clear: { pdf.highlightedSelections = [] })
     }
 
     private var inspector: some View {

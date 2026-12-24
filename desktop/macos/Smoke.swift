@@ -3,6 +3,48 @@ import AppKit
 import PDFKit
 
 @main struct Smoke {
+    @MainActor static func narration(_ doc: PDFDocument) async throws {
+        let view = PDFView(frame: NSRect(x: 0, y: 0, width: 500, height: 500))
+        view.document = doc
+        let first = doc.page(at: 0)!
+        let word = (first.string! as NSString).range(of: "Lisbon")
+        let selected = Narration(document: doc, page: 0, selection: first.selection(for: word),
+                                 continuous: true, ocr: { _ in nil })
+        let single = try await selected.next()
+        let end = try await selected.next()
+        precondition(single?.text == "Lisbon" && end == nil)
+        let reader = Narration(document: doc, page: 0, selection: nil, continuous: true, ocr: { _ in nil })
+        let speech = Speech()
+        speech.volume = 0
+        var seen: [Int] = []
+        speech.stream(voice: "kokoro:af_heart", rate: 1, next: { try await reader.next() },
+            highlight: { line in
+                reader.highlight(line, in: view)
+                precondition(view.highlightedSelections?.first?.string?.contains("Lisbon") == true)
+                seen.append(line.page)
+            }, clear: { view.highlightedSelections = [] })
+        var paused = false
+        for _ in 0..<600 where speech.active {
+            try await Task.sleep(for: .milliseconds(50))
+            if !paused && seen.count == 1 {
+                speech.toggle()
+                precondition(speech.paused)
+                try await Task.sleep(for: .milliseconds(150))
+                speech.toggle()
+                paused = true
+            }
+        }
+        if let error = speech.failure { throw LocalError(error) }
+        precondition(!speech.active && paused && seen == [0, 1] && view.highlightedSelections?.first == nil)
+        print("Kokoro stream, selection, pause, highlights and page transitions passed.")
+        for id in ["bm_george", "piper"] {
+            let worker = try VoiceWorker(python: Speech.python, weights: Speech.weights, voice: id, rate: 1.25)
+            defer { worker.stop() }
+            let data = try await worker.render("A second voice.")
+            precondition(data.starts(with: "RIFF".utf8) && data.count > 1000)
+            print("\(id): \(data.count) bytes.")
+        }
+    }
     @MainActor static func main() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -54,6 +96,11 @@ import PDFKit
         let speech = Speech()
         print("Library, text, PDF and model filters passed. Voices: \(speech.voices.count)")
         precondition(!speech.voices.isEmpty)
+        if CommandLine.arguments.contains("--offline") || CommandLine.arguments.contains("--narration") {
+            document.insert(restored.page(at: 0)!, at: 1)
+            try await narration(document)
+            if CommandLine.arguments.contains("--narration") { return }
+        }
         if let name = CommandLine.arguments.dropFirst().first {
             let bundled = name == "--offline"
             let client = Ollama(bundled: bundled)

@@ -182,103 +182,128 @@ final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVA
         FileManager.default.fileExists(atPath: weights.path) &&
         FileManager.default.fileExists(atPath: weights.path + ".json")
     }
-    private var process: Process?
-    private var player: AVAudioPlayer?
-    @Published var preparing = false
-    @Published var failure: String?
-
-    private func neural(_ text: String, rate: Double) throws {
-        guard Self.installed else { throw LocalError("Run setup-piper.sh to install the neural voice.") }
-        let worker = Process()
-        worker.executableURL = Self.python
-        let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".wav")
-        worker.arguments = ["-I", "-B", "-m", "piper", "-m", Self.weights.path, "-f", output.path, "--length-scale", String(1 / rate)]
-        let input = Pipe()
-        worker.standardInput = input
-        // Stop can close the pipe while a long passage is still being written.
-        signal(SIGPIPE, SIG_IGN)
-        try worker.run()
-        process = worker
-        preparing = true
-        active = true
-        DispatchQueue.global(qos: .userInitiated).async {
-            try? input.fileHandleForWriting.write(contentsOf: Data(text.utf8))
-            try? input.fileHandleForWriting.close()
-        }
-        Task {
-            let audio = await Task.detached(priority: .userInitiated) {
-                defer { try? FileManager.default.removeItem(at: output) }
-                worker.waitUntilExit()
-                return worker.terminationStatus == 0 ? (try? Data(contentsOf: output)) ?? Data() : Data()
-            }.value
-            guard process === worker else { return }
-            process = nil
-            preparing = false
-            do {
-                let sound = try AVAudioPlayer(data: audio)
-                player = sound
-                sound.delegate = self
-                guard sound.play() else { throw LocalError("Could not start audio playback.") }
-            } catch {
-                stop()
-                failure = "Piper playback failed. Check the local voice installation."
-            }
-        }
+    static var kokoro: Bool {
+        installed && FileManager.default.fileExists(atPath: Offline.root.appendingPathComponent("kokoro-v1.0.onnx").path)
     }
-    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        Task { @MainActor in
-            if self.player === player { stop() }
-        }
-    }
-    let synth = AVSpeechSynthesizer()
+    static let english = [
+        "af_heart","af_alloy","af_aoede","af_bella","af_jessica","af_kore","af_nicole","af_nova","af_river","af_sarah","af_sky",
+        "am_adam","am_echo","am_eric","am_fenrir","am_liam","am_michael","am_onyx","am_puck","am_santa",
+        "bf_alice","bf_emma","bf_isabella","bf_lily","bm_daniel","bm_fable","bm_george","bm_lewis"
+    ]
+    static var defaultVoice: String { kokoro ? "kokoro:af_heart" : installed ? piperID : "" }
     let voices = AVSpeechSynthesisVoice.speechVoices().sorted { $0.name < $1.name }
-    @Published var active = false
-    @Published var paused = false
+    private let synth = AVSpeechSynthesizer()
+    private var worker: VoiceWorker?
+    private var player: AVAudioPlayer?
     private var current: AVSpeechUtterance?
+    private var task: Task<Void, Never>?
+    private var finish: (() -> Void)?
+    var volume: Float = 1
+    @Published var active = false
+    @Published var preparing = false
+    @Published var paused = false
+    @Published var failure: String?
+    @Published var caption: String?
+
     override init() {
         super.init()
         synth.delegate = self
     }
     func read(_ text: String, voice: String, rate: Double) {
+        var lines = Narration.sentences(text)[...]
+        stream(voice: voice, rate: rate, next: { lines.popFirst() })
+    }
+    func stream(voice: String, rate: Double, next: @escaping () async throws -> Sentence?,
+                highlight: @escaping (Sentence) -> Void = { _ in }, clear: @escaping () -> Void = {}) {
         stop()
-        if voice == Self.piperID {
-            do { try neural(text, rate: rate) }
-            catch { failure = error.localizedDescription }
-            return
-        }
-        let line = AVSpeechUtterance(string: text)
-        line.voice = AVSpeechSynthesisVoice(identifier: voice) ?? AVSpeechSynthesisVoice(language: nil)
-        line.rate = Float(rate) * AVSpeechUtteranceDefaultSpeechRate
-        current = line
         active = true
-        synth.speak(line)
+        preparing = true
+        finish = clear
+        task = Task {
+            do {
+                try Task.checkCancellation()
+                if voice.hasPrefix("kokoro:") || voice == Self.piperID {
+                    worker = try VoiceWorker(python: Self.python, weights: Self.weights,
+                        voice: voice == Self.piperID ? "piper" : String(voice.dropFirst(7)), rate: rate)
+                }
+                // One sentence plays while the worker prepares the following one.
+                while !Task.isCancelled, let line = try await next() {
+                    try Task.checkCancellation()
+                    let audio = try await worker?.render(line.text)
+                    try Task.checkCancellation()
+                    if let audio, audio.count <= 44 { continue }
+                    try await waitForPlayback()
+                    try Task.checkCancellation()
+                    if let audio {
+                        let sound = try AVAudioPlayer(data: audio)
+                        sound.delegate = self
+                        sound.volume = volume
+                        player = sound
+                        guard sound.play() else { throw LocalError("Audio output unavailable.") }
+                    } else {
+                        let utterance = AVSpeechUtterance(string: line.text)
+                        utterance.voice = AVSpeechSynthesisVoice(identifier: voice) ?? AVSpeechSynthesisVoice(language: nil)
+                        utterance.rate = Float(rate) * AVSpeechUtteranceDefaultSpeechRate
+                        current = utterance
+                        synth.speak(utterance)
+                    }
+                    preparing = false
+                    caption = line.scanned ? line.text : nil
+                    highlight(line)
+                }
+                try await waitForPlayback()
+                if !Task.isCancelled { stop() }
+            } catch {
+                guard !Task.isCancelled else { return }
+                stop()
+                failure = error.localizedDescription
+            }
+        }
+    }
+    private func waitForPlayback() async throws {
+        while player != nil || current != nil || paused {
+            try await Task.sleep(for: .milliseconds(20))
+        }
     }
     func toggle() {
         if let player {
             if paused { paused = !player.play() }
             else { player.pause(); paused = true }
-            return
-        }
-        if paused { paused = !synth.continueSpeaking() }
-        else { paused = synth.pauseSpeaking(at: .immediate) }
-    }
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
-        speechSynthesizer(synthesizer, didFinish: utterance)
+        } else if current != nil {
+            if paused { paused = !synth.continueSpeaking() }
+            else { paused = synth.pauseSpeaking(at: .immediate) }
+        } else { paused.toggle() }
     }
     func stop() {
-        if process?.isRunning == true { process?.terminate() }
-        process = nil
-        preparing = false
+        task?.cancel()
+        task = nil
+        worker?.stop()
+        worker = nil
         player?.stop()
         player = nil
         current = nil
         synth.stopSpeaking(at: .immediate)
+        finish?()
+        finish = nil
+        caption = nil
+        preparing = false
         active = false
         paused = false
     }
+    nonisolated func audioPlayerDidFinishPlaying(_ sound: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor in
+            guard player === sound else { return }
+            player = nil
+            preparing = true
+            if !flag { stop(); failure = "Speech playback interrupted." }
+        }
+    }
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        speechSynthesizer(synthesizer, didFinish: utterance)
+    }
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
         Task { @MainActor in
-            if current === utterance { active = false; paused = false; current = nil }
+            if current === utterance { current = nil; preparing = true }
         }
     }
 }

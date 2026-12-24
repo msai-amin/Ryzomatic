@@ -1,4 +1,4 @@
-# Ryzomatic for macOS 0.2.0
+# Ryzomatic for macOS 0.3.0
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
@@ -15,16 +15,16 @@ Quit the app before replacing an installed copy.
 ## Offline ARM64 edition
 
 On Apple Silicon, run `bash desktop/macos/offline-dmg.sh` from the repository root.
-The build host needs Homebrew Ollama, jq, the standard llama3.2:1b model
+The build host needs Homebrew Ollama, uv, jq, the standard llama3.2:1b model
 (ollama pull llama3.2:1b) and the environment from setup-piper.sh. The script
-fetches the pinned universal Ollama release on first build, verifies its digest
-and the model layers, and creates .build/Ryzomatic-0.2.0-arm64-offline.dmg.
+fetches Ollama, Kokoro ONNX and the voice bank, verifies the runtime and
+model digests, and creates .build/Ryzomatic-0.3.0-arm64-offline.dmg.
 Move any existing image aside first. See Offline.txt for notices. This is for
 local use, not a notarized public release.
 
 The offline edition starts its own loopback server with cloud disabled. It
 copies the bundled model to ~/Library/Application Support/Ryzomatic/Server
-on first launch to keep metadata writes outside the app. Allow about 3.4 GiB
+on first launch to keep metadata writes outside the app. Allow about 4 GiB
 for the installed app and model, excluding the DMG. Select External Ollama
 for an independently running server on port 11434. Piper uses the included
 Python interpreter and Lessac voice. The separate setup steps below are for
@@ -34,25 +34,32 @@ To exercise a mounted image from this directory, use a fresh test directory:
 
     testdir=$(mktemp -d)
     ln -s "/Volumes/Ryzomatic Offline/Ryzomatic.app/Contents/Resources/Offline" "$testdir/Offline"
-    swiftc Local.swift Research.swift Smoke.swift -o "$testdir/smoke"
+    swiftc Local.swift Narration.swift Research.swift Smoke.swift -o "$testdir/smoke"
     env PATH=/usr/bin:/bin "$testdir/smoke" --offline
 
-This initializes the app's server data, synthesizes a temporary WAV without
-playing it and asks the bundled Llama model a passage question.
+This runs muted multi-page Kokoro playback, checks selection boundaries,
+highlights and pause/resume, renders Piper speech, initializes the app's
+server data and asks the bundled Llama model a passage question.
 
 ## Reading and speech
 
 Use Command-O for unlocked PDFs, UTF-8 text or Markdown (displayed as text).
-Select text or use the current page. The playback bar reads that passage using
-a macOS voice. Set the voice and rate before starting. The speaker beside an
-answer reads the answer.
+Select text to read just that passage. Otherwise playback starts on the current
+page. The infinity toggle continues onto subsequent pages. The reader follows
+the active sentence with a PDF highlight or a caption for OCR text. The
+speaker beside an answer reads the answer independently.
+
+The offline DMG includes 28 English Kokoro voices (US and UK), Piper Lessac
+and access to macOS voices. Set the voice and rate before starting. Neural
+playback keeps one model process alive per session, streaming one sentence
+at a time with one sentence of lookahead. Long sentences are split into
+shorter spans. Audio stays in memory.
 
 For local neural speech, install uv and run `bash desktop/macos/setup-piper.sh`
 from the repository root. This downloads Python, Piper and the US English
 Lessac medium voice once. Restart the app and select Piper in the voice menu.
 The runtime and weights live under ~/Library/Application Support/Ryzomatic/Piper,
-outside the app bundle. Speech is rendered locally before playback; longer
-passages take longer to start. The temporary WAV is removed after rendering.
+outside the standard app bundle. The offline DMG needs no setup.
 
 ## Library research
 
@@ -94,7 +101,7 @@ copy and associated records, not the original. No sync with the web app.
 
 After building, from this directory:
 
-    swiftc Local.swift Research.swift Smoke.swift -o .build/smoke
+    swiftc Local.swift Narration.swift Research.swift Smoke.swift -o .build/smoke
     .build/smoke
     .build/smoke llama3.2:1b
 

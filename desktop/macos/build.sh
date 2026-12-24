@@ -4,7 +4,9 @@ cd "$(dirname "$0")"
 app="$PWD/.build/Ryzomatic.app"
 icons="$PWD/.build/AppIcon.iconset"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$icons"
-swiftc -target "$(uname -m)-apple-macosx14.0" -O Local.swift Research.swift Explore.swift Reader.swift -o "$app/Contents/MacOS/Ryzomatic"
+swiftc -target "$(uname -m)-apple-macosx14.0" -O Local.swift Narration.swift Research.swift Explore.swift Reader.swift -o "$app/Contents/MacOS/Ryzomatic"
+mkdir -p "$app/Contents/Resources/Offline"
+cp narrate.py "$app/Contents/Resources/Offline/"
 cp Info.plist "$app/Contents/"
 sips -p 640 640 --padColor FFFFFF ../../public/logo-512.png --out .build/base.png >/dev/null
 for size in 16 32 128 256 512; do
