@@ -49,6 +49,7 @@ struct Reader: View {
     @State private var chatScope = "library"
     @State private var editingMark: Highlight?
     @State private var palette = false
+    @State private var showingLab = false
     @State private var showingProjects = false
     @State private var showingStudio = false
     @State private var showingReferences = false
@@ -150,6 +151,11 @@ struct Reader: View {
         .sheet(isPresented: $managingModels, onDismiss: { Task { await refresh() } }) {
             ModelManager(client: ollama, active: $model, profiles: $profiles)
         }
+        .sheet(isPresented: $showingLab) {
+            ResearchLab(library: library, books: books, lab: Binding(get: { desk.lab ?? Lab() }, set: { desk.lab = $0 }),
+                engine: research, client: ollama, model: connected ? model : "", dictionary: words, reveal: reveal,
+                source: selected, page: page)
+        }
         .sheet(isPresented: $showingProjects) {
             ProjectsView(library: library, books: books, desk: $desk, engine: research, client: ollama, models: models)
         }
@@ -195,7 +201,7 @@ struct Reader: View {
         }
         .sheet(isPresented: $exploring) {
             if let id = selected ?? books.first?.id {
-                Explore(engine: research, books: books, progress: progress, revision: revision,
+                Explore(desk: $desk, engine: research, books: books, progress: progress, revision: revision,
                         navigate: jump, papers: desk.references ?? [], reveal: reveal, graph: graph, focus: id)
             }
         }
@@ -245,6 +251,8 @@ struct Reader: View {
                 .help("Model manager").keyboardShortcut("m", modifiers: [.command, .shift])
                 .disabled(starting || task != nil)
             if Offline.available {
+                Button { showingLab = true } label: { Label("Research Lab", systemImage: "books.vertical") }
+                    .keyboardShortcut("j", modifiers: [.command, .shift]).help("Research Lab").disabled(!ready || task != nil)
                 Button { showingProjects = true } label: { Label("Projects", systemImage: "folder.badge.plus") }
                     .keyboardShortcut("p", modifiers: [.command, .shift])
                     .help("Research projects").disabled(!ready || task != nil)
@@ -312,6 +320,7 @@ struct Reader: View {
     }
     private func runCommand(_ command: DeskCommand) {
         switch command {
+        case .lab: if ready && task == nil { showingLab = true }
         case .projects: if ready && task == nil { showingProjects = true }
         case .reviews: if ready && task == nil { showingStudio = true }
         case .models: manageModels()

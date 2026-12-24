@@ -2,12 +2,12 @@ import AVFoundation
 
 // The bundled worker emits mono, signed 16-bit PCM in a standard WAV header.
 // Encode each sentence immediately rather than retaining a book of PCM in RAM.
-private actor AACWriter {
+actor AACWriter {
     let url: URL
     private var file: AVAudioFile?
     init(url: URL) { self.url = url }
 
-    func append(_ wav: Data) throws {
+    func append(_ wav: Data, pause: Double = 0.18) throws {
         guard wav.count > 44, wav.count.isMultiple(of: 2),
               wav[36..<40].elementsEqual("data".utf8),
               wav[22] == 1, wav[34] == 16 else { throw LocalError("Invalid narration audio.") }
@@ -19,7 +19,7 @@ private actor AACWriter {
             ])
         }
         let frames = (wav.count - 44) / 2
-        let length = AVAudioFrameCount(frames + Int(rate * 0.18))
+        let length = AVAudioFrameCount(frames + Int(rate * pause))
         guard let file, file.processingFormat.sampleRate == rate,
               let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: length),
               let samples = buffer.floatChannelData?[0] else { throw LocalError("Unexpected speech format.") }

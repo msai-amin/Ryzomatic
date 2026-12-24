@@ -75,18 +75,19 @@ struct ListeningMark: Codable, Hashable, Identifiable {
 struct Pronunciations {
     private let entries: [String:String]
     private let pattern: NSRegularExpression?
-    init(_ entries: [String:String] = [:]) {
-        self.entries = entries
+    init(_ entries: [String:String] = [:], ignoreCase: Bool = false) {
+        self.entries = ignoreCase ? Dictionary(entries.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { first, _ in first }) : entries
         let terms = entries.keys.filter { !$0.isEmpty }.sorted { $0.count > $1.count }
             .map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
-        pattern = terms.isEmpty ? nil : try? NSRegularExpression(pattern: #"(?<![\p{L}\p{M}\p{N}_])(?:"# + terms + #")(?![\p{L}\p{M}\p{N}_])"#)
+        pattern = terms.isEmpty ? nil : try? NSRegularExpression(pattern: #"(?<![\p{L}\p{M}\p{N}_])(?:"# + terms + #")(?![\p{L}\p{M}\p{N}_])"#, options: ignoreCase ? .caseInsensitive : [])
     }
     func apply(_ source: String) -> String {
         guard let pattern else { return source }
         let result = NSMutableString(string: source)
         // Replace right to left, once: pronunciation hints cannot trigger other rules.
         for match in pattern.matches(in: source, range: NSRange(location: 0, length: result.length)).reversed() {
-            if let value = entries[result.substring(with: match.range)] {
+            let key = result.substring(with: match.range)
+            if let value = entries[pattern.options.contains(.caseInsensitive) ? key.lowercased() : key] {
                 result.replaceCharacters(in: match.range, with: value)
             }
         }

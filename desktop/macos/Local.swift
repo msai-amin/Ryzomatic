@@ -33,11 +33,11 @@ struct Library {
     }
     func load() throws -> [Book] {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        guard FileManager.default.fileExists(atPath: index.path) else { return [] }
-        return try JSONDecoder().decode([Book].self, from: Data(contentsOf: index))
+
+        return try Recovery.read([Book].self, at: index) ?? []
     }
     func save(_ books: [Book]) throws {
-        try JSONEncoder().encode(books).write(to: index, options: .atomic)
+        try Recovery.write(books, at: index)
     }
     func read(_ book: Book) throws -> PDFDocument {
         let url = file(book)
@@ -89,7 +89,28 @@ enum Offline {
         let models = home.appendingPathComponent(pro ? "pro-a3de86cd1c13" : "llama3.2-1b-74701a8c")
         try await Task.detached(priority: .userInitiated) {
             let fm = FileManager.default
-            guard !fm.fileExists(atPath: models.path) else { return }
+            // Publish the MiniLM manifest only after all its blobs exist on upgrade.
+            if fm.fileExists(atPath: models.path) {
+                let base = root.appendingPathComponent("models")
+                let path = "manifests/registry.ollama.ai/library/all-minilm/22m"
+                let target = models.appendingPathComponent(path)
+                guard !fm.fileExists(atPath: target.path) else { return }
+                let manifest = try Data(contentsOf: base.appendingPathComponent(path))
+                struct Blob: Decodable { let digest: String }
+                struct Manifest: Decodable { let layers: [Blob]; let config: Blob }
+                let info = try JSONDecoder().decode(Manifest.self, from: manifest)
+                for blob in info.layers + [info.config] {
+                    guard blob.digest.wholeMatch(of: #/sha256:[a-f0-9]{64}/#) != nil else { throw LocalError("Bad model digest") }
+                    let name = "blobs/" + blob.digest.replacingOccurrences(of: ":", with: "-")
+                    let destination = models.appendingPathComponent(name)
+                    if !fm.fileExists(atPath: destination.path) {
+                        try Data(contentsOf: base.appendingPathComponent(name)).write(to: destination, options: .atomic)
+                    }
+                }
+                try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try manifest.write(to: target, options: .atomic)
+                return
+            }
             let staging = home.appendingPathComponent(UUID().uuidString)
             defer { try? fm.removeItem(at: staging) }
             try fm.copyItem(at: root.appendingPathComponent("models"), to: staging)

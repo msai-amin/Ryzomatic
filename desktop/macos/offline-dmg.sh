@@ -21,6 +21,7 @@ fi
 test "$(shasum -a 256 "$archive" | cut -d' ' -f1)" = 156f23311c9c6fe4c103f9f8dcbb9333856993d670991ab77205cfe23eadd988
 edition=${1:-Standard}
 case "$edition" in Standard|Research-Pro) ;; *) exit 2 ;; esac
+bash embedding.sh
 bash build.sh
 stage=$(mktemp -d "$PWD/.build/offline.XXXXXX")
 app="$stage/Ryzomatic.app"
@@ -76,11 +77,16 @@ if [[ "$edition" == Research-Pro ]]; then
     copy_model qwen3/8b a3de86cd1c132c822487ededd47a324c50491393e6565cd14bafa40d0b8e686f
     cp "$dest"/blobs/sha256-d18a5cc71b84* "$root/Qwen3-License.txt"
 fi
+rsync -a .build/minilm/ "$dest/"
+cp "$dest"/blobs/sha256-c71d239df917* "$root/MiniLM-License.txt"
 cp "$dest"/blobs/sha256-fcc5a6* "$root/Llama-License.txt"
 cp "$dest"/blobs/sha256-a70ff7* "$root/Llama-Use-Policy.txt"
 cp Offline.txt "$root/Notice.txt"
 printf '\nEdition: %s\n' "$edition" >> "$root/Notice.txt"
 cp "$root/Notice.txt" "$stage/Read Me.txt"
+for asset in Ollama/ollama Piper/runtime/bin/python kokoro-v1.0.onnx voices-v1.0.bin narrate.py MiniLM-License.txt models/manifests/registry.ollama.ai/library/all-minilm/22m; do
+    test -s "$root/$asset"
+done
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 printf 'Staged %s\n' "$stage"

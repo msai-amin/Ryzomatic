@@ -1,4 +1,4 @@
-# Ryzomatic for macOS 0.8.0
+# Ryzomatic for macOS 0.9.0
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
@@ -18,7 +18,7 @@ On Apple Silicon, run `bash desktop/macos/offline-dmg.sh` from the repository ro
 The build host needs Homebrew Ollama, uv, jq, the standard llama3.2:1b model
 (ollama pull llama3.2:1b) and the environment from setup-piper.sh. The script
 fetches Ollama, Kokoro ONNX and the voice bank, verifies the runtime and
-model digests, and creates .build/Ryzomatic-0.8.0-Standard-arm64-offline.dmg.
+model digests, and creates .build/Ryzomatic-0.9.0-Standard-arm64-offline.dmg.
 For Research Pro, also run `ollama pull qwen3:8b`, then build with
 `bash desktop/macos/offline-dmg.sh Research-Pro`. The Pro image includes both
 models and their license files. Both editions install as Ryzomatic.app and
@@ -39,7 +39,7 @@ To exercise a mounted image from this directory, use a fresh test directory:
 
     testdir=$(mktemp -d)
     ln -s "/Volumes/Ryzomatic Offline/Ryzomatic.app/Contents/Resources/Offline" "$testdir/Offline"
-    swiftc Models.swift Knowledge.swift Citations.swift Workspace.swift Project.swift Intelligence.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o "$testdir/smoke"
+    swiftc Models.swift Knowledge.swift Citations.swift Workspace.swift Lab.swift GraphTools.swift Extraction.swift Discussion.swift Project.swift Intelligence.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o "$testdir/smoke"
     env PATH=/usr/bin:/bin "$testdir/smoke" --offline
 
 This runs muted multi-page Kokoro playback, checks selection boundaries,
@@ -183,6 +183,52 @@ separate entries for each range. Marks filters by document, color or text,
 including tags, and exports visible results to Markdown. Highlights are
 applied to the in-memory PDF, never to the original. OCR marks show text
 rather than approximating coordinates on a scan.
+
+## Research Lab (0.9.0)
+
+Open Command-Shift-J or use the command palette. Both packages include
+All-MiniLM 22M for local evidence reranking. The builder caches pinned model
+files in .build/minilm, checks digests, and ships the license. The private
+Ollama server installs the extra blobs before publishing the model manifest
+on upgrade. External Ollama mode retains native search without MiniLM.
+
+- Agent: create a plan from a question. Compound questions can split into
+  separate retrieval steps. The plan checks alternative explanations and
+  limitations before synthesizing collected evidence. Approve one step or
+  run all. Pause cancels the unfinished step; resume retries it. Completed
+  steps persist locally. Archive a plan by starting a new one. Reports are
+  Markdown drafts. The native index screens the library; MiniLM reranks up
+  to eight candidates, not every full text. Links verify where text came
+  from, not that every inference follows.
+- Deep reading: choose a page and passage. Compare another document's
+  opening passages, ask for explanations or a quiz, then submit a follow-up.
+  Paragraph boundaries depend on extracted text. Equation explanations use
+  available text only, not an equation parser or a proof checker.
+- Audio: edit alternating speaker turns, draft a discussion from a run or
+  narrate its Q&A. Playback highlights the active turn. The local Kokoro
+  voices support configurable pauses and a slower second speaker. Dictionary
+  matching can ignore case. Export as AAC in an M4A container.
+- Memory: save interests, evidence, notes and hypothesis revisions. Daily
+  and weekly views are rolling on-demand digests, not scheduled notifications.
+  Rediscovery uses current indexed papers, excluding already linked sources.
+- Processing: select documents and a destination. The batch creates a fresh
+  directory and per-document folders. Preserve original native text separately;
+  inspect candidate column ordering, delimited table rows, figure crops above
+  English captions, reference boundaries and footnotes. Scans use Vision and
+  report mean recognition confidence. PDF extraction cannot reconstruct
+  missing math characters or guarantee correct reading order. Partial output
+  remains after cancellation.
+- Graph: the link menu adds named relationships and exports JSON or GraphML.
+  Publication years connect topics via linked reference metadata. Review
+  evidence adds methods and possible conflicts. Semantic neighbors are
+  bounded to 160 concepts. English cue words are not independent verification.
+- Recovery: library.json and workspace.json keep one previous valid snapshot
+  beside each file, including recently deleted entries until the next write.
+  Missing or undecodable metadata can recover from this copy; a damaged file
+  is retained for inspection. These backups do not include source PDFs.
+  Integrity checks cover file presence and project/collection membership.
+  Searches cache up to 16 queries until indexing or removal changes the library.
+  Critical thermal pressure stops batch work and agent steps at boundaries.
 
 ## Projects (offline editions)
 
@@ -331,7 +377,7 @@ upgrading; avoid running different app versions against it simultaneously.
 
 After building, from this directory:
 
-    swiftc Models.swift Knowledge.swift Citations.swift Workspace.swift Project.swift Intelligence.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o .build/smoke
+    swiftc Models.swift Knowledge.swift Citations.swift Workspace.swift Lab.swift GraphTools.swift Extraction.swift Discussion.swift Project.swift Intelligence.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o .build/smoke
     .build/smoke
     .build/smoke llama3.2:1b
 

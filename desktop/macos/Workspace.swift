@@ -131,6 +131,7 @@ struct Workspace: Codable, Equatable {
     var queue: Set<UUID> = []
     var findings: [Finding] = []
     var references: [Paper]?
+    var lab: Lab?
     var projects: [Project]?
     var reviews: [Review]?
 
@@ -149,6 +150,7 @@ struct Workspace: Codable, Equatable {
         shelves.removeAll { $0.id == id }
     }
     mutating func forget(_ id: UUID) {
+        lab?.forget(id)
         for i in projects?.indices ?? 0..<0 {
             projects?[i].records[id] = nil
             projects?[i].insights.removeAll { $0.sources.contains { $0.book == id } }
@@ -162,11 +164,11 @@ struct Workspace: Codable, Equatable {
     }
     static func load(_ library: Library) throws -> Self {
         let url = library.root.appendingPathComponent("workspace.json")
-        guard FileManager.default.fileExists(atPath: url.path) else { return Workspace() }
-        return try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
+
+        return try Recovery.read(Self.self, at: url) ?? Workspace()
     }
     func save(_ library: Library) throws {
-        try JSONEncoder().encode(self).write(to: library.root.appendingPathComponent("workspace.json"), options: .atomic)
+        try Recovery.write(self, at: library.root.appendingPathComponent("workspace.json"))
     }
 }
 

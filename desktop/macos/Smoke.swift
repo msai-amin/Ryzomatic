@@ -51,8 +51,68 @@ import AVFoundation
             desk.forget(books[1].id)
             precondition(desk.reviews?.isEmpty == true)
         }
+        try await labTests(client, engine: engine, library: library, books: books, studies: studies)
         try await projects(client, engine: engine, books: books, studies: studies, paper: paper)
         print("Offline synthesis and literature reviews passed")
+    }
+    @MainActor static func labTests(_ client: Ollama, engine: Research, library: Library, books: [Book], studies: [Study]) async throws {
+        let first = books[0], second = books[1]
+        let text = studies[0].finding!
+        let other = Evidence(book: books[3].id, page: 0, quote: "Cars burn gasoline on highways.", scanned: false)
+        let ranked = try await client.rerank("Reading recall", pool: [other, text])
+        guard ranked.first == text else { throw LocalError("MiniLM ranking failed") }
+        var run = Lab.Run("What did daily reading improve?")
+        try await run.advance(client, model: "llama3.2:1b", engine: engine, ids: Set(books.map(\.id)))
+        precondition(run.findings.count == 1 && !run.complete)
+        let checkpoint = try JSONDecoder().decode(Lab.Run.self, from: JSONEncoder().encode(run))
+        precondition(checkpoint == run && checkpoint.report(books).contains("1/4"))
+        var resumed = checkpoint
+        while !resumed.complete {
+            try await resumed.advance(client, model: "llama3.2:1b", engine: engine, ids: Set(books.map(\.id)))
+        }
+        precondition(resumed.report(books).contains("4/4"))
+        let sources = resumed.findings.flatMap(\.sources)
+        guard !sources.isEmpty else { throw LocalError("No evidence returned by agent") }
+        for source in sources {
+            let rows = await engine.passages(source.book)
+            precondition(rows.contains { $0.page == source.page && $0.text.contains(source.quote) })
+        }
+        print("Resumed report passed with \(sources.count) traceable passages")
+        var lab = Lab()
+        lab.run = checkpoint
+        lab.notes = [.init(category: "Journal", text: "Reading recall", source: text),
+                     .init(category: "Interest", text: "Reading methods")]
+        precondition(lab.digest(7).contains("reading"))
+        lab.links = [.init(from: Knowledge.document(first.id), to: Knowledge.document(second.id), label: "Related & compared")]
+        var graph = try await engine.knowledge(books, papers: [])
+        let review = Review(question: "Reading", mode: .synthesis, model: "test", studies: studies)
+        graph.enrich(lab.links, reviews: [review], papers: [])
+        let xml = try graph.export(xml: true)
+        let json = try JSONSerialization.jsonObject(with: graph.export(xml: false)) as? [String:Any]
+        precondition(XMLParser(data: xml).parse() && json?["edges"] != nil && String(decoding: xml, as: UTF8.self).contains("Related &amp; compared"))
+        let recovery = library.root.appendingPathComponent("recovery-test.json")
+        try Recovery.write(lab, at: recovery)
+        var changed = lab
+        changed.forget(first.id)
+        precondition(changed.links.isEmpty && changed.notes.count == 1)
+        try Recovery.write(changed, at: recovery)
+        try Data("{".utf8).write(to: recovery)
+        let recovered = try Recovery.read(Lab.self, at: recovery)
+        precondition(recovered == lab)
+        precondition(Extraction.csv("Group  N  =test") == "\"Group\",\"N\",\"'=test\"")
+        let output = library.root.appendingPathComponent("extract")
+        let summary = try await engine.extract(first, library: library, output: output)
+        precondition(summary.contains(first.title))
+        let dict = Pronunciations(["RAG":"rag"], ignoreCase: true)
+        precondition(dict.apply("Rag is not ragged") == "rag is not ragged")
+        let audio = library.root.appendingPathComponent("dialogue.m4a")
+        var turns = [Int]()
+        try await Discussion.render(["What changed?", "Reading recall improved."], voices: ["af_heart","am_michael"],
+                                    pause: 0.2, emphasis: true, dictionary: dict, destination: audio) { turns.append($0) }
+        let decoded = try AVAudioFile(forReading: audio)
+        precondition(turns == [0,1] && decoded.length > 1000)
+        print("Lab passed: MiniLM, agent checkpoint, memory, graph exports, recovery, extraction, two-voice narration")
+        fflush(stdout)
     }
     @MainActor static func projects(_ client: Ollama, engine: Research, books: [Book], studies: [Study], paper: Paper) async throws {
         var project = Project()
@@ -457,15 +517,14 @@ import AVFoundation
                       multi.sources.count == 2, multi.sources.contains(where: { $0.book == cars.id }),
                       multi.sources.contains(where: { $0.quote.contains("Lisbon") }) else { throw LocalError("Missing cross-document evidence") }
                 if name == "--research" { try await shutdown(server); return }
-                let wav = root.appendingPathComponent("test.wav")
-                let worker = Process()
-                worker.executableURL = Speech.python
-                worker.environment = ["PATH":"/usr/bin:/bin", "HOME":root.path]
-                worker.arguments = ["-I", "-B", "-m", "piper", "-m", Speech.weights.path, "-f", wav.path, "--", text]
-                try worker.run()
-                worker.waitUntilExit()
-                let bytes = try Data(contentsOf: wav)
-                precondition(worker.terminationStatus == 0 && bytes.starts(with: "RIFF".utf8) && bytes.count > 1000)
+                // Exercise the same short eSpeak data path as playback on deep install paths.
+                let worker = try Speech.makeWorker(voice: Speech.piperID, rate: 1)
+                defer { worker.stop() }
+                let bytes = try await worker.render(text)
+                guard bytes.starts(with: "RIFF".utf8) && bytes.count > 1000 else {
+                    try await shutdown(server)
+                    throw LocalError("Piper failed: \(bytes.count) bytes, signature \(bytes.prefix(4) as NSData)")
+                }
                 print("Bundled Piper rendered \(bytes.count) bytes.")
             }
             let answer = try await client.ask(model: bundled ? "llama3.2:1b" : name, history: [], source: text, question: "Which city is the Observatory in?")

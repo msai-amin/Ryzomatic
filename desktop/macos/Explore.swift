@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct Explore: View {
+    @Binding var desk: Workspace
     let engine: Research
     let books: [Book]
     let progress: String
@@ -30,7 +31,7 @@ struct Explore: View {
             }
             if !semantic { Text("English embeddings unavailable. Using keyword matching.").foregroundStyle(.orange) }
             if graph {
-                NetworkView(engine: engine, books: books, papers: papers, revision: revision,
+                NetworkView(desk: $desk, engine: engine, books: books, papers: papers, revision: revision,
                             navigate: navigate, reveal: reveal, center: Knowledge.document(focus))
             } else { results }
         }

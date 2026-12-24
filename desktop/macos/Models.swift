@@ -38,7 +38,7 @@ enum Hardware {
 extension Ollama {
     func inventory(running: Bool = false) async throws -> [Model] {
         let data = try await send(running ? "ps" : "tags")
-        return try JSONDecoder().decode(Tags.self, from: data).models.filter(\.local).sorted { $0.name < $1.name }
+        return try JSONDecoder().decode(Tags.self, from: data).models.filter { $0.local && $0.name != Self.embedder }.sorted { $0.name < $1.name }
     }
     func maxContext(_ model: String) async throws -> Int? {
         let data = try await send("show", body: JSONEncoder().encode(["model": model]))

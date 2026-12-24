@@ -29,6 +29,8 @@ actor Research {
     private lazy var embedding = NLEmbedding.sentenceEmbedding(for: .english)
     func passages(_ id: UUID) -> [Passage] { data[id] ?? [] }
     private var data: [UUID: [Passage]] = [:]
+    private struct Query: Hashable { let text: String; let books: Set<UUID>? }
+    private var recent: [Query:[Hit]] = [:]
     private var summaries: [UUID: (vector: [Float], terms: Set<String>)] = [:]
     var semantic: Bool { embedding != nil }
 
@@ -54,7 +56,8 @@ actor Research {
         let revision: Int
         let passages: [Passage]
     }
-    static func recognize(_ page: PDFPage) throws -> String {
+    static func recognize(_ page: PDFPage) throws -> String { try scan(page).0 }
+    static func scan(_ page: PDFPage) throws -> (String, Float) {
         let box = page.bounds(for: .cropBox)
         let factor = 2600 / max(1, box.width, box.height)
         let image = page.thumbnail(of: CGSize(width: box.width * factor, height: box.height * factor), for: .cropBox)
@@ -66,7 +69,8 @@ actor Research {
         request.automaticallyDetectsLanguage = true
         request.usesLanguageCorrection = true
         try VNImageRequestHandler(cgImage: pixels).perform([request])
-        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+        let rows = (request.results ?? []).compactMap { $0.topCandidates(1).first }
+        return (rows.map(\.string).joined(separator: "\n"), rows.reduce(0) { $0 + $1.confidence } / Float(max(1, rows.count)))
     }
     private func chunks(_ text: String) -> [String] {
         var result: [String] = []
@@ -94,6 +98,7 @@ actor Research {
         }
         let ranked = frequency.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }
         summaries[id] = (normalized(sum), Set(ranked.prefix(60).map(\.key)))
+        recent.removeAll()
         data[id] = rows
     }
     func index(_ book: Book, in library: Library, rescan: Int? = nil) throws -> [Int:String] {
@@ -134,6 +139,7 @@ actor Research {
         return scans
     }
     func remove(_ id: UUID, in library: Library) throws {
+        recent.removeAll()
         data[id] = nil
         summaries[id] = nil
         let file = cache(library, id)
@@ -142,6 +148,8 @@ actor Research {
     func search(_ query: String, within allowed: Set<UUID>? = nil) -> [Hit] {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return [] }
+        let key = Query(text: text, books: allowed)
+        if let cached = recent[key] { return cached }
         let vector = encode(text)
         let tokens = words(text)
         var hits: [String:Hit] = [:]
@@ -156,7 +164,10 @@ actor Research {
                 if hits[hit.id]?.score ?? 0 < score { hits[hit.id] = hit }
             }
         }
-        return Array(hits.values.sorted { $0.score > $1.score }.prefix(100))
+        let result = Array(hits.values.sorted { $0.score > $1.score }.prefix(100))
+        if recent.count >= 16 { recent.removeAll(keepingCapacity: true) }
+        recent[key] = result
+        return result
     }
     func retrieve(_ question: String, within allowed: Set<UUID>) throws -> [Evidence] {
         guard allowed.isSubset(of: Set(data.keys)) else {
@@ -264,6 +275,12 @@ actor Research {
             for row in data[book.id] ?? [] {
                 try Task.checkCancellation()
                 let source = Evidence(book: book.id, page: row.page, quote: row.text, scanned: row.scanned)
+                if let range = row.text.range(of: #"(?i)\b(?:[\p{L}-]+ ){1,3}(theory|framework|paradigm|methodology)\b"#, options: .regularExpression) {
+                    let title = String(row.text[range])
+                    let key = "framework:" + title.lowercased()
+                    graph.add(.init(id: key, kind: .concept, title: title, detail: "Framework candidate"))
+                    graph.connect(doc, key, "Mentions", "Document", source)
+                }
                 for term in terms.intersection(words(row.text)) {
                     counts[term, default: 0] += 1
                     if first[term] == nil { first[term] = source }
@@ -294,6 +311,17 @@ actor Research {
                     graph.connect("mark:" + mark.id.uuidString, Knowledge.concept(term), "Discusses", "Annotation", mark.source)
                 }
             }
+        }
+        let concepts = graph.nodes.values.filter { $0.kind == .concept }.sorted { $0.id < $1.id }.prefix(160)
+        var vectors: [(String,[Float])] = []
+        for node in concepts {
+            try Task.checkCancellation()
+            let vector = encode(node.title)
+            let scores = vectors.map { ($0.0, similarity($0.1, vector)) }
+            if let best = scores.max(by: { $0.1 < $1.1 }), best.1 >= 0.65 {
+                graph.connect(node.id, best.0, "Semantic neighbor", "Semantic neighbor")
+            }
+            vectors.append((node.id, vector))
         }
         graph.cluster()
         return graph

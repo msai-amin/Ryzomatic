@@ -24,6 +24,11 @@ private extension NodeKind {
 }
 
 struct NetworkView: View {
+    @Binding var desk: Workspace
+    @State private var target = ""
+    @State private var relation = ""
+    @State private var showLinks = false
+    private var links: [Lab.Link] { desk.lab?.links ?? [] }
     let engine: Research
     let books: [Book]
     let papers: [Paper]
@@ -109,6 +114,19 @@ struct NetworkView: View {
                 Button { scale = max(0.5, scale - 0.15) } label: { Image(systemName: "minus.magnifyingglass") }.help("Zoom out")
                 Text("\(Int((scale * 100).rounded()))%").monospacedDigit().frame(width: 46)
                 Button { scale = min(2.5, scale + 0.15) } label: { Image(systemName: "plus.magnifyingglass") }.help("Zoom in")
+                Menu {
+                    Button("Relationships…") { showLinks = true }
+                    ForEach(["json","graphml"], id: \.self) { ext in
+                        Button("Export " + ext.uppercased()) {
+                            let save = NSSavePanel()
+                            save.nameFieldStringValue = "Knowledge." + ext
+                            if save.runModal() == .OK, let url = save.url {
+                                do { try graph.export(xml: ext == "graphml").write(to: url, options: .atomic) }
+                                catch { NSAlert(error: error).runModal() }
+                            }
+                        }
+                    }
+                } label: { Image(systemName: "link") }.fixedSize().help("Relationships and export")
                 Button(action: reset) { Image(systemName: "viewfinder") }.help("Reset layout")
             }
             if !failure.isEmpty { Text(failure) }
@@ -130,11 +148,39 @@ struct NetworkView: View {
                 }
             } else { Spacer(); ProgressView(); Spacer() }
         }
-        .task(id: revision) {
+        .sheet(isPresented: $showLinks) {
+            VStack(alignment: .leading) {
+                Text(graph.nodes[center]?.title ?? "").font(.headline).lineLimit(2)
+                TextField("Relationship", text: $relation)
+                Picker("To", selection: $target) {
+                    Text("Choose node").tag("")
+                    ForEach(graph.nodes.values.filter { !$0.id.hasPrefix("link:") && $0.id != center }.sorted { $0.title < $1.title }) { n in
+                        Text(n.title).tag(n.id)
+                    }
+                }
+                Button("Add relationship") {
+                    if desk.lab == nil { desk.lab = Lab() }
+                    desk.lab?.links.append(.init(from: center, to: target, label: relation))
+                    relation = ""
+                }.disabled(target.isEmpty || relation.isEmpty || center.hasPrefix("link:"))
+                List(links) { link in
+                    HStack {
+                        let from = graph.nodes[link.from]?.title ?? "?"
+                        let to = graph.nodes[link.to]?.title ?? "?"
+                        Text("\(from) · \(link.label) · \(to)")
+                        Spacer()
+                        Button { desk.lab?.links.removeAll { $0.id == link.id } } label: { Image(systemName: "trash") }
+                    }
+                }
+                Button("Done") { showLinks = false }
+            }.padding().frame(width: 460, height: 350)
+        }
+        .task(id: "\(revision)-\(links.map(\.id))") {
             do {
                 // Coalesce rapid index updates during batch imports.
                 try await Task.sleep(for: .milliseconds(300))
-                let result = try await engine.knowledge(books, papers: papers)
+                var result = try await engine.knowledge(books, papers: papers)
+                result.enrich(links, reviews: desk.reviews ?? [], papers: papers)
                 try Task.checkCancellation()
                 failure = ""
                 graph = result
