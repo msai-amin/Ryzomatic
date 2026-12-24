@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 struct Ryzomatic: App {
     var body: some Scene {
         Window("Ryzomatic", id: "reader") {
-            Reader().frame(minWidth: 970, minHeight: 590)
+            Reader().frame(minWidth: 1020, minHeight: 640)
         }
         .defaultSize(width: 1320, height: 830)
     }
@@ -39,6 +39,20 @@ struct Reader: View {
     @State private var scanning = false
     @State private var pdf = PDFView()
     @State private var books: [Book] = []
+    @State private var desk = Workspace()
+    @State private var filter = LibraryFilter.all
+    @State private var chatScope = "library"
+    @State private var editingMark: Highlight?
+    @State private var palette = false
+    @State private var additionalQuotes: [Evidence] = []
+    @State private var overlays: [PDFAnnotation] = []
+    @State private var pendingQuote: Evidence?
+    @State private var ocrQuote: String?
+    @State private var tabs: [UUID] = []
+    @State private var columns = NavigationSplitViewVisibility.all
+    @State private var showPanel = true
+    @State private var comparison: (book: Book, doc: PDFDocument)?
+    @AppStorage("appearance") private var appearance = "System"
     @State private var selected: UUID?
     @State private var ready = false
     @State private var query = ""
@@ -83,19 +97,37 @@ struct Reader: View {
     private var tint: Color { Color(red: 0.12, green: 0.49, blue: 0.41) }
 
     var body: some View {
-        NavigationSplitView {
-            sidebar.navigationSplitViewColumnWidth(min: 185, ideal: 225, max: 320)
+        NavigationSplitView(columnVisibility: $columns) {
+            LibraryPane(books: books, selected: $selected, desk: $desk, filter: $filter, query: $query,
+                        progress: progress, ready: ready, add: importBooks,
+                        explore: { graph = $0; exploring = true }, compare: compare, remove: { removing = true })
+                .navigationSplitViewColumnWidth(min: 212, ideal: 238, max: 310)
         } detail: {
-            HSplitView {
-                reader.frame(minWidth: 410)
-                inspector.frame(minWidth: 285, idealWidth: 335, maxWidth: 520)
+            VStack(spacing: 0) {
+                tabStrip
+                Divider()
+                HSplitView {
+                    reader.frame(minWidth: 452)
+                    if let comparison {
+                        ReferencePane(title: comparison.book.title, document: comparison.doc, close: closeComparison)
+                            .id(comparison.book.id)
+                    }
+                    if showPanel {
+                        inspector.frame(minWidth: 306, idealWidth: 344, maxWidth: 520)
+                            .background(Color(nsColor: .controlBackgroundColor))
+                    }
+                }
             }
+            .toolbar { workspaceTools }
         }
+        .preferredColorScheme(appearance == "Dark" ? .dark : appearance == "System" ? nil : .light)
+        .overlay { if appearance == "Sepia" { Color.orange.opacity(0.10).allowsHitTesting(false) } }
         .tint(tint)
         .navigationTitle(index.map { books[$0].title } ?? "Ryzomatic")
         .task {
             do {
                 books = try library.load()
+                desk = try Workspace.load(library)
                 if voice.hasPrefix("kokoro:") && !Speech.kokoro { voice = Speech.defaultVoice }
                 ready = true
                 selected = books.first(where: { $0.id.uuidString == lastBook })?.id ?? books.first?.id
@@ -103,6 +135,22 @@ struct Reader: View {
             if bundled { await start() } else { await refresh() }
         }
         .onChange(of: selected) { openBook() }
+        .onChange(of: desk) {
+            guard ready else { return }
+            do { try desk.save(library) } catch { problem = error.localizedDescription }
+        }
+        .sheet(isPresented: $palette) {
+            JumpPalette(books: books, shelves: desk.shelves, run: runCommand,
+                open: { jump($0.id, $0.page) },
+                browse: { shelf in
+                    columns = .all
+                    filter = .shelf(shelf.id)
+                    query = ""
+                })
+        }
+        .sheet(item: $editingMark) { mark in
+            HighlightEditor(item: mark, save: storeMark)
+        }
         .sheet(isPresented: $exportOptions) {
             if let i = index {
                 ExportOptions(title: books[i].title, count: count, hasSelection: !selection.isEmpty,
@@ -126,14 +174,17 @@ struct Reader: View {
                         navigate: jump, graph: graph, focus: id)
             }
         }
-        .sheet(isPresented: $showOCR) {
+        .sheet(isPresented: $showOCR, onDismiss: { ocrQuote = nil }) {
             VStack {
                 HStack {
                     Text("Recognized text · Page \(page + 1)").bold()
                     Spacer()
                     Button("Done") { showOCR = false }.keyboardShortcut(.cancelAction)
                 }
-                ScrollView { Text(recognized ?? "").textSelection(.enabled).lineSpacing(4) }
+                ScrollView {
+                    if let ocrQuote { Text(ocrQuote).textSelection(.enabled).padding(10).background(Color.yellow.opacity(0.25)) }
+                    Text(recognized ?? "").textSelection(.enabled).lineSpacing(4)
+                }
             }.padding().frame(width: 560, height: 440)
         }
         .onReceive(NotificationCenter.default.publisher(for: .PDFViewPageChanged, object: pdf)) { _ in
@@ -155,45 +206,92 @@ struct Reader: View {
         .alert("Ryzomatic", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK") { problem = nil }
         } message: { Text(problem ?? "") }
-        .confirmationDialog("Remove this local copy, bookmarks, notes and chat? The original file will not change.",
+        .confirmationDialog("Remove this local copy, annotations, bookmarks, notes and chats citing it? The original file will not change.",
                             isPresented: $removing, titleVisibility: .visible) {
             Button("Remove from Library", role: .destructive) { remove() }
         }
     }
 
-    private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("Ryzomatic", systemImage: "point.3.connected.trianglepath.dotted")
-                .font(.title2.bold()).padding(.horizontal)
-            Button(action: importBooks) {
-                Label("Import document", systemImage: "plus").frame(maxWidth: .infinity)
-            }.buttonStyle(.borderedProminent).controlSize(.large).padding(.horizontal)
-                .keyboardShortcut("o").disabled(!ready)
-            HStack {
-                Button { graph = false; exploring = true } label: {
-                    Label("Search", systemImage: "magnifyingglass")
-                }.keyboardShortcut("f", modifiers: [.command, .shift])
-                Button { graph = true; exploring = true } label: {
-                    Label("Graph", systemImage: "point.3.connected.trianglepath.dotted")
+    @ToolbarContentBuilder private var workspaceTools: some ToolbarContent {
+        ToolbarItemGroup {
+            Button { palette = true } label: { Image(systemName: "command") }
+                .help("Command palette").keyboardShortcut("k")
+            Button { annotate() } label: { Image(systemName: "highlighter") }
+                .help("Annotate selection or page").keyboardShortcut("h", modifiers: [.command, .shift]).disabled(index == nil)
+            Menu {
+                ForEach(books.filter { $0.id != selected }) { book in
+                    Button(book.title) { compare(book) }
                 }
-            }.controlSize(.small).disabled(books.isEmpty).padding(.horizontal)
-            if !progress.isEmpty { Text(progress).font(.caption).foregroundStyle(.secondary).padding(.horizontal) }
-            TextField("Filter titles", text: $query).textFieldStyle(.roundedBorder).padding(.horizontal)
-            List(selection: $selected) {
-                Section("On this Mac") {
-                    ForEach(books.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }) { book in
-                        Label(book.title, systemImage: book.ext == "pdf" ? "doc.richtext" : "doc.text")
-                            .lineLimit(2).help(book.name).tag(book.id)
+            } label: { Image(systemName: "rectangle.split.2x1") }
+            .disabled(books.count < 2 || selected == nil).help("Compare documents")
+            Menu {
+                Picker("Appearance", selection: $appearance) {
+                    ForEach(["System", "Light", "Dark", "Sepia"], id: \.self) { Text($0) }
+                }
+            } label: { Image(systemName: "circle.lefthalf.filled") }.help("Appearance")
+            Button {
+                let focus = columns != .detailOnly || showPanel || comparison != nil
+                comparison = nil
+                columns = focus ? .detailOnly : .all
+                showPanel = !focus
+            } label: { Image(systemName: "viewfinder") }
+                .keyboardShortcut("f", modifiers: [.option, .command]).help("Toggle focus mode")
+            Button {
+                if comparison != nil { closeComparison() } else { showPanel.toggle() }
+            } label: { Image(systemName: "sidebar.right") }
+                .help("Toggle research panel")
+        }
+    }
+
+    private var tabStrip: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 0) {
+                    ForEach(tabs, id: \.self) { id in
+                        if let book = books.first(where: { $0.id == id }) {
+                            HStack(spacing: 10) {
+                                Button { selected = id } label: {
+                                    Label(book.title, systemImage: "doc.text").lineLimit(1).frame(maxWidth: 180)
+                                }.help(book.name)
+                                Button {
+                                    tabs.removeAll { $0 == id }
+                                    if selected == id { selected = tabs.last }
+                                } label: { Image(systemName: "xmark").font(.caption) }.help("Close tab")
+                            }.buttonStyle(.plain).padding(.horizontal, 12).frame(height: 35)
+                            .foregroundStyle(id == selected ? Color.primary : .secondary)
+                            .background(id == selected ? tint.opacity(0.09) : Color.clear)
+                            .overlay(alignment: .bottom) { if id == selected { Rectangle().fill(tint).frame(height: 2) } }
+                            .id(id)
+                            Divider()
+                        }
                     }
                 }
-            }
-            HStack {
-                Text("\(books.count) documents").foregroundStyle(.secondary)
-                Spacer()
-                Button { removing = true } label: { Image(systemName: "trash") }
-                    .disabled(index == nil).help("Remove local copy")
-            }.padding()
-        }.padding(.top, 12)
+            }.frame(height: tabs.isEmpty ? 0 : 35)
+            .onChange(of: tabs) { if let selected { proxy.scrollTo(selected) } }
+            .onChange(of: selected) { if let selected { proxy.scrollTo(selected) } }
+        }
+    }
+    private func runCommand(_ command: DeskCommand) {
+        switch command {
+        case .add: importBooks()
+        case .search, .graph: graph = command == .graph; exploring = true
+        case .ask, .notes, .marks, .listening:
+            closeComparison()
+            panel = command == .ask ? 0 : command == .notes ? 1 : command == .marks ? 3 : 2
+        case .reading: accessible.toggle()
+        }
+    }
+    private func closeComparison() {
+        comparison = nil
+        columns = .all
+        showPanel = true
+    }
+    private func compare(_ book: Book) {
+        do {
+            comparison = (book, try library.read(book))
+            showPanel = false
+            columns = .detailOnly
+        } catch { problem = error.localizedDescription }
     }
 
     private var reader: some View {
@@ -357,11 +455,16 @@ struct Reader: View {
     private var inspector: some View {
         VStack(alignment: .leading, spacing: 14) {
             Picker("Workspace", selection: $panel) {
-                Text("Local chat").tag(0)
+                Text("Ask").tag(0)
+                Text("Marks").tag(3)
                 Text("Notes").tag(1)
                 Text("Listening").tag(2)
             }.pickerStyle(.segmented).labelsHidden()
-            if panel == 2 {
+            if panel == 3 {
+                AnnotationPanel(books: books, selected: selected, create: annotate,
+                    edit: { additionalQuotes = []; editingMark = $0 }, remove: removeMark,
+                    jump: reveal, report: { problem = $0 })
+            } else if panel == 2 {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Academic cleanup").font(.headline)
                     Toggle("Repair split words and skip running headers, footers and page numbers", isOn: $cleanLayout)
@@ -421,15 +524,35 @@ struct Reader: View {
                 if !connected && !starting {
                     Button("Start Ollama") { Task { await start() } }.disabled(starting)
                 }
+                Picker("Sources", selection: $chatScope) {
+                    Text("Whole library").tag("library")
+                    Text("Current document").tag("document")
+                    Text("Current passage").tag("passage")
+                    if filter != .all { Text(filter.label(desk)).tag("filtered") }
+                    ForEach(desk.shelves) { item in Text(item.title).tag(item.id.uuidString) }
+                }.disabled(task != nil)
+                .onChange(of: filter) { if chatScope == "filtered" { chatScope = "library" } }
+                .onChange(of: desk.shelves) {
+                    if let id = UUID(uuidString: chatScope), !desk.shelves.contains(where: { $0.id == id }) { chatScope = "library" }
+                }
                 Divider()
-                conversation
+                if chatScope == "passage" { conversation }
+                else {
+                    FindingsView(findings: desk.findings, books: books, busy: task != nil, jump: reveal,
+                        remove: { id in desk.findings.removeAll { $0.id == id } },
+                        speak: { speech.read($0, voice: voice, rate: rate, dictionary: Pronunciations(words)) })
+                }
                 if !chatError.isEmpty { Text(chatError).foregroundStyle(.red).font(.caption) }
-                if count > 0 {
+                if chatScope != "passage" {
+                    let ids = researchScope.ids
+                    Text("\(ids.filter { scans[$0] != nil }.count) of \(ids.count) sources indexed")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else if count > 0 {
                     Text(source.isEmpty ? "No selectable text on this page" : "\(scope) · \(min(source.count, 6000)) characters")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 HStack(alignment: .bottom) {
-                    TextField("Ask about this passage", text: $question, axis: .vertical)
+                    TextField(chatScope == "passage" ? "Ask about this passage" : "Ask your sources", text: $question, axis: .vertical)
                         .lineLimit(1...6).textFieldStyle(.roundedBorder).onSubmit(ask)
                     if task != nil {
                         Button { cancel() } label: { Image(systemName: "stop.circle") }.help("Cancel response")
@@ -504,9 +627,69 @@ struct Reader: View {
             } catch { problem = error.localizedDescription }
         }
     }
+    private func annotate() {
+        guard let id = selected, let document = pdf.document else { return }
+        let parts = pdf.currentSelection.map { Highlight.capture($0, book: id) } ?? []
+        additionalQuotes = Array(parts.dropFirst())
+        let text = recognized ?? document.page(at: page)?.string ?? ""
+        guard !parts.isEmpty || !text.isEmpty else { problem = "No text yet. Run OCR first."; return }
+        let source = parts.first ?? Evidence(book: id, page: page, quote: text, scanned: recognized != nil)
+        editingMark = Highlight(source: source)
+    }
+    private func storeMark(_ item: Highlight) {
+        guard let i = books.firstIndex(where: { $0.id == item.source.book }) else { return }
+        var marks = books[i].highlights ?? []
+        if let n = marks.firstIndex(where: { $0.id == item.id }) { marks[n] = item }
+        else {
+            marks.insert(item, at: 0)
+            for part in additionalQuotes {
+                marks.append(Highlight(source: part, ink: item.ink, note: item.note, tags: item.tags))
+            }
+        }
+        additionalQuotes = []
+        books[i].highlights = marks
+        save()
+        redrawMarks()
+        pdf.clearSelection()
+        comparison = nil
+        showPanel = true
+        panel = 3
+    }
+    private func removeMark(_ item: Highlight) {
+        guard let i = books.firstIndex(where: { $0.id == item.source.book }) else { return }
+        books[i].highlights?.removeAll { $0.id == item.id }
+        save()
+        redrawMarks()
+    }
+    private func redrawMarks() {
+        for mark in overlays { mark.page?.removeAnnotation(mark) }
+        overlays = []
+        guard let i = index, let doc = pdf.document else { return }
+        overlays = (books[i].highlights ?? []).flatMap { $0.draw(in: doc) }
+    }
+    private func reveal(_ source: Evidence) {
+        guard books.contains(where: { $0.id == source.book }) else { problem = "Source removed."; return }
+        pendingQuote = source
+        jump(source.book, source.page)
+    }
+    private func showSource(_ source: Evidence, in doc: PDFDocument) {
+        guard let p = doc.page(at: source.page) else { problem = "Source page unavailable."; return }
+        let raw = source.scanned ? scans[source.book]?[source.page] : p.string
+        guard let raw, let range = source.locate(in: raw) else {
+            problem = "The saved excerpt could not be verified against this page. Check indexing or OCR."
+            return
+        }
+        if source.scanned { ocrQuote = source.quote; showOCR = true }
+        else if let match = p.selection(for: range) {
+            accessible = false
+            pdf.setCurrentSelection(match, animate: false)
+            pdf.go(to: match.bounds(for: p), on: p)
+        }
+    }
     private func jump(_ id: UUID, _ n: Int) {
         guard let i = books.firstIndex(where: { $0.id == id }) else { return }
         query = ""
+        if !filter.includes(books[i], in: desk) { filter = .all }
         books[i].page = n
         save()
         if selected == id { openBook() } else { selected = id }
@@ -521,12 +704,22 @@ struct Reader: View {
         picker.allowsMultipleSelection = true
         guard picker.runModal() == .OK else { return }
         for url in picker.urls {
-            let book = Book(name: url.lastPathComponent, ext: url.pathExtension.lowercased())
+            if let existing = books.first(where: { FileManager.default.contentsEqual(atPath: url.path, andPath: library.file($0).path) }) {
+                if case .shelf(let id) = filter, let i = desk.shelves.firstIndex(where: { $0.id == id }) {
+                    desk.shelves[i].members.insert(existing.id)
+                }
+                jump(existing.id, existing.page)
+                continue
+            }
+            var book = Book(name: url.lastPathComponent, ext: url.pathExtension.lowercased())
             do {
                 try FileManager.default.copyItem(at: url, to: library.file(book))
-                _ = try library.read(book)
+                book.pageCount = try library.read(book).pageCount
                 try library.save([book] + books)
                 books.insert(book, at: 0)
+                if case .shelf(let id) = filter, let i = desk.shelves.firstIndex(where: { $0.id == id }) {
+                    desk.shelves[i].members.insert(book.id)
+                } else { filter = .all }
                 query = ""
                 selected = book.id
             } catch {
@@ -543,6 +736,9 @@ struct Reader: View {
             let rest = books.filter { $0.id != book.id }
             try library.save(rest)
             books = rest
+            desk.forget(book.id)
+            tabs.removeAll { $0 == book.id }
+            if comparison?.book.id == book.id { closeComparison() }
             scans[book.id] = nil
             Task {
                 do { try await research.remove(book.id, in: library); revision += 1 }
@@ -553,6 +749,8 @@ struct Reader: View {
         } catch { problem = error.localizedDescription }
     }
     private func openBook() {
+        let quote = pendingQuote
+        pendingQuote = nil
         cancel()
         speech.stop()
         question = ""
@@ -564,17 +762,22 @@ struct Reader: View {
         pdf.document = nil
         guard let i = index else { return }
         let book = books[i]
+        if !tabs.contains(book.id) { tabs.append(book.id) }
+        if comparison?.book.id == book.id { closeComparison() }
         lastBook = book.id.uuidString
         do {
             let doc = try library.read(book)
             let target = max(0, min(book.page, doc.pageCount - 1))
             pdf.document = doc
             count = doc.pageCount
+            if books[i].pageCount != count { books[i].pageCount = count; save() }
+            redrawMarks()
             if let p = doc.page(at: target) {
                 pdf.go(to: p)
                 page = target
                 passage = p.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             }
+            if let quote, quote.book == book.id { showSource(quote, in: doc) }
         } catch { problem = error.localizedDescription }
     }
     private func refresh() async {
@@ -635,21 +838,52 @@ struct Reader: View {
             problem = "Ollama did not start. Check ollama serve in Terminal."
         } catch { problem = error.localizedDescription }
     }
+    private var researchScope: (label: String, ids: Set<UUID>) {
+        if chatScope == "document" {
+            guard let i = index else { return ("Document", []) }
+            return (books[i].title, [books[i].id])
+        }
+        let chosen: LibraryFilter
+        if let id = UUID(uuidString: chatScope) { chosen = .shelf(id) }
+        else { chosen = chatScope == "filtered" ? filter : .all }
+        return (chosen.label(desk), Set(books.filter { chosen.includes($0, in: desk) }.map(\.id)))
+    }
     private var canAsk: Bool {
-        task == nil && index != nil && models.contains(model) && !source.isEmpty &&
-        !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        guard ready, task == nil, models.contains(model),
+              !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        if chatScope == "passage" { return index != nil && !source.isEmpty }
+        let ids = researchScope.ids
+        return !ids.isEmpty && ids.allSatisfy { scans[$0] != nil }
     }
     private func cancel() {
         task?.cancel()
         task = nil
     }
     private func ask() {
-        guard canAsk, let i = index else { return }
+        guard canAsk else { return }
         if bundled && process?.isRunning != true { connected = false; models = []; return }
-        let book = books[i]
         let prompt = question
-        let context = "\(scope):\n\(source)"
         chatError = ""
+        if chatScope != "passage" {
+            let target = researchScope
+            task = Task {
+                do {
+                    let result = try await ollama.researchAnswer(model: model, question: prompt, scope: target.label,
+                                                                 engine: research, within: target.ids)
+                    try Task.checkCancellation()
+                    desk.findings.append(result)
+                    if question == prompt { question = "" }
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    chatError = error.localizedDescription
+                }
+                task = nil
+            }
+            return
+        }
+        guard let i = index else { return }
+        let book = books[i]
+        let context = "\(scope):\n\(source)"
         task = Task {
             do {
                 let answer = try await ollama.ask(model: model, history: book.messages, source: context, question: prompt)

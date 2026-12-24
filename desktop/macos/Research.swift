@@ -138,13 +138,13 @@ actor Research {
         let file = cache(library, id)
         if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
     }
-    func search(_ query: String) -> [Hit] {
+    func search(_ query: String, within allowed: Set<UUID>? = nil) -> [Hit] {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return [] }
         let vector = encode(text)
         let tokens = words(text)
         var hits: [String:Hit] = [:]
-        for (id, rows) in data {
+        for (id, rows) in data where allowed?.contains(id) != false {
             for row in rows {
                 if Task.isCancelled { return [] }
                 let exact = row.text.localizedCaseInsensitiveContains(text)
@@ -156,6 +156,33 @@ actor Research {
             }
         }
         return Array(hits.values.sorted { $0.score > $1.score }.prefix(100))
+    }
+    func retrieve(_ question: String, within allowed: Set<UUID>) throws -> [Evidence] {
+        guard allowed.isSubset(of: Set(data.keys)) else {
+            throw LocalError("Some sources are not indexed yet. Wait for indexing or narrow the scope.")
+        }
+        let stop: Set<String> = ["a","an","the","it","of","on","in","to","do","does","or","about","what","which","where","when","who","why","how","was","were","is","as","are","and","from","can","for","my","this","that","did","describe","tell","me","explain","compare","summarize","please","between"]
+        let keywords = words(question).subtracting(stop)
+        let hits = search(question, within: allowed)
+        try Task.checkCancellation()
+        let ranked = hits.compactMap { hit -> (Hit, Float)? in
+            let common = keywords.intersection(words(hit.excerpt)).count
+            guard common > 0 || hit.score >= 0.53 else { return nil }
+            return (hit, hit.score + Float(common) * 0.18)
+        }.sorted { a, b in
+            if a.1 != b.1 { return a.1 > b.1 }
+            if a.0.scanned != b.0.scanned { return !a.0.scanned }
+            return a.0.id < b.0.id
+        }
+        // Include different sources before filling the remaining context with nearby matches.
+        var seen: Set<UUID> = []
+        var primary: [Hit] = [], extra: [Hit] = []
+        for (hit, _) in ranked {
+            if seen.insert(hit.book).inserted { primary.append(hit) } else { extra.append(hit) }
+        }
+        return (primary + extra).prefix(8).map {
+            Evidence(book: $0.book, page: $0.page, quote: $0.excerpt, scanned: $0.scanned)
+        }
     }
     func links(_ id: UUID) -> [Connection] {
         guard let center = summaries[id] else { return [] }

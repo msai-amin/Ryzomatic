@@ -178,6 +178,45 @@ import AVFoundation
         let removed = await reopened.search("Lisbon")
         precondition(removed.isEmpty)
         print("Graph, OCR, cache and removal passed. Piper installed: \(Speech.installed)")
+        let paper = document.page(at: 0)!
+        let word = (text as NSString).range(of: "Lisbon")
+        let spans = Highlight.capture(paper.selection(for: word)!, book: sample.id)
+        precondition(spans.count == 1 && spans[0].quote == "Lisbon" && spans[0].locate(in: text) == word)
+        precondition(spans[0].locate(in: "This changed.") == nil)
+        let annotation = Highlight(source: spans[0], ink: .mint, note: "Location", tags: "fieldwork")
+        let marks = annotation.draw(in: document)
+        precondition(!marks.isEmpty && annotation.markdown(title: sample.title).contains("> Lisbon"))
+        for mark in marks { mark.page?.removeAnnotation(mark) }
+        var annotated = sample
+        annotated.highlights = [annotation]
+        try library.save([annotated, copy, cars, scan])
+        let reloaded = try library.load()
+        precondition(reloaded.first?.highlights == [annotation])
+        let parent = Shelf(title: "Study", members: [sample.id])
+        let child = Shelf(title: "Scans", parent: parent.id, members: [scan.id])
+        var desk = Workspace(shelves: [parent, child], favorites: [sample.id], queue: [scan.id])
+        let question = "Which city is the Observatory in?"
+        let candidates = try await engine.retrieve(question, within: Set(reloaded.map(\.id)))
+        let scoped = try await engine.retrieve(question, within: desk.members(parent.id))
+        precondition(Set(scoped.map(\.book)) == [sample.id, scan.id])
+        precondition(scoped.first(where: \.scanned)?.locate(in: recognized[0]!) != nil)
+        let wrong = Finding.resolve(#"{"answer":"Invented","sources":[99]}"#, question: question, scope: "Test", candidates: scoped)
+        precondition(!wrong.answer.contains("Invented"))
+        let mismatch = Finding.resolve(#"{"answer":"Gasoline","sources":[1]}"#, question: question, scope: "Test", candidates: scoped)
+        precondition(!mismatch.answer.contains("Gasoline"))
+        let noHits = try await engine.retrieve("Which city?", within: [])
+        precondition(noHits.isEmpty)
+        let valid = Finding.resolve(#"{"answer":"Lisbon","sources":[1,1]}"#, question: question, scope: "Test", candidates: scoped)
+        precondition(valid.sources == [scoped[0]])
+        desk.findings.append(valid)
+        try desk.save(library)
+        let savedDesk = try Workspace.load(library)
+        precondition(savedDesk == desk)
+        desk.deleteShelf(parent.id)
+        precondition(desk.shelves.first?.parent == nil && desk.members(child.id) == [scan.id])
+        desk.forget(scoped[0].book)
+        precondition(desk.findings.isEmpty)
+        print("Scoped retrieval, OCR provenance, invalid citations, highlights, nested collections and persistence passed.")
         precondition(!Ollama.Model(name: "sample:cloud", remote_model: nil, remote_host: nil).local)
         precondition(!Ollama.Model(name: "remote", remote_model: "remote", remote_host: nil).local)
         let speech = Speech()
@@ -190,7 +229,7 @@ import AVFoundation
             if CommandLine.arguments.contains("--narration") { return }
         }
         if let name = CommandLine.arguments.dropFirst().first {
-            let bundled = name == "--offline"
+            let bundled = name == "--offline" || name == "--research"
             let client = Ollama(bundled: bundled)
             let server = bundled ? try await Offline.launch() : nil
             defer { if server?.isRunning == true { server?.terminate(); server?.waitUntilExit() } }
@@ -201,6 +240,20 @@ import AVFoundation
                     if (try? await client.models())?.contains("llama3.2:1b") == true { break }
                 }
                 guard server?.isRunning == true else { throw LocalError("Bundled server failed") }
+                let finding = try await client.grounded(model: "llama3.2:1b", question: question, scope: "Library", candidates: candidates)
+                print("Library answer:", finding.answer, "Sources:", finding.sources.map(\.quote))
+                fflush(stdout)
+                guard finding.answer.localizedCaseInsensitiveContains("Lisbon"), !finding.sources.isEmpty,
+                      finding.sources.allSatisfy({ $0.quote.contains("Lisbon") }) else { throw LocalError("Incorrect grounded answer") }
+                let combined = "Which city is the Observatory in and what fuel do automobiles burn?"
+                let multi = try await client.researchAnswer(model: "llama3.2:1b", question: combined, scope: "Library",
+                                                            engine: engine, within: Set(reloaded.map(\.id)))
+                print("Two-document answer:", multi.answer, "Sources:", multi.sources.map(\.quote))
+                fflush(stdout)
+                guard multi.answer.localizedCaseInsensitiveContains("Lisbon"), multi.answer.localizedCaseInsensitiveContains("gasoline"),
+                      multi.sources.count == 2, multi.sources.contains(where: { $0.book == cars.id }),
+                      multi.sources.contains(where: { $0.quote.contains("Lisbon") }) else { throw LocalError("Missing cross-document evidence") }
+                if name == "--research" { return }
                 let wav = root.appendingPathComponent("test.wav")
                 let worker = Process()
                 worker.executableURL = Speech.python

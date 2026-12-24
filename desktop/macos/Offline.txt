@@ -1,6 +1,10 @@
-Ryzomatic 0.4.0 Offline | Apple Silicon | Built with Llama
+Ryzomatic 0.5.0 Offline | Apple Silicon | Built with Llama
 
 Quit any earlier version, drag Ryzomatic to Applications, and open the copy.
+Ask searches indexed documents locally. Expand a source to inspect its quote
+and open the original page. Check claims against the excerpts before citing.
+Command-Shift-H annotates a selection or page. Marks exports Markdown.
+Use the folder button for collections and document menus for comparison.
 Choose Built-in for local chat. Select Kokoro or Piper in the voice menu.
 The infinity button continues across pages. A selection plays on its own.
 Open Listening for cleanup preferences, pronunciations and saved positions.

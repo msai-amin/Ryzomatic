@@ -1,4 +1,4 @@
-# Ryzomatic for macOS 0.4.0
+# Ryzomatic for macOS 0.5.0
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
@@ -18,7 +18,7 @@ On Apple Silicon, run `bash desktop/macos/offline-dmg.sh` from the repository ro
 The build host needs Homebrew Ollama, uv, jq, the standard llama3.2:1b model
 (ollama pull llama3.2:1b) and the environment from setup-piper.sh. The script
 fetches Ollama, Kokoro ONNX and the voice bank, verifies the runtime and
-model digests, and creates .build/Ryzomatic-0.4.0-arm64-offline.dmg.
+model digests, and creates .build/Ryzomatic-0.5.0-arm64-offline.dmg.
 Move any existing image aside first. See Offline.txt for notices. This is for
 local use, not a notarized public release.
 
@@ -34,13 +34,14 @@ To exercise a mounted image from this directory, use a fresh test directory:
 
     testdir=$(mktemp -d)
     ln -s "/Volumes/Ryzomatic Offline/Ryzomatic.app/Contents/Resources/Offline" "$testdir/Offline"
-    swiftc Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o "$testdir/smoke"
+    swiftc Workspace.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o "$testdir/smoke"
     env PATH=/usr/bin:/bin "$testdir/smoke" --offline
 
 This runs muted multi-page Kokoro playback, checks selection boundaries,
 highlights and pause/resume, renders Piper speech, initializes the app's
 server data and asks the bundled Llama model a passage question. It also checks
-six-language speech, AAC decoding, page range limits and export cancellation.
+six-language speech, AAC decoding, page range limits, export cancellation,
+collection boundaries, annotation storage and cross-document citation links.
 
 ## Reading and speech
 
@@ -112,7 +113,43 @@ not the stored PDF, search index, selection or text supplied to chat.
   and UTF-16 offset, not elapsed time. Replacing OCR text can shift a position.
   Removing a document also removes its bookmarks.
 
+## Research workspace
+
+Command-K opens commands, collections and documents. Opening a document adds
+a tab. Close a tab without removing the document. Use Compare to open a
+second read-only PDF view, or Command-Option-F to hide the side panels.
+Choose System, Light, Dark or Sepia from the appearance menu.
+
+Use the folder button to create a collection and select members. Right-click
+a collection to edit, nest or delete it. Parents include their descendants.
+Membership can overlap. Deleting a collection preserves its documents and
+promotes its children. Importing into a collection adds the document to it;
+identical files reuse the existing copy. Document menus also manage favorites
+and the reading queue.
+
+Command-Shift-H saves a colored selection, comment and optional tags. Without
+a selection the editor uses the current page. Multi-page selections create
+separate entries for each range. Marks filters by document, color or text,
+including tags, and exports visible results to Markdown. Highlights are
+applied to the in-memory PDF, never to the original. OCR marks show text
+rather than approximating coordinates on a scan.
+
 ## Library research
+
+Ask defaults to the whole library. Choose a document, collection or active
+sidebar group to narrow retrieval. Wait for the selected sources to finish
+indexing. Each research question searches independently. The app uses local
+embeddings and keywords to select up to eight passages per subquestion for
+Ollama, prioritizing different documents. This is retrieval, not an exhaustive
+review of every page. The built-in model supports JSON responses; external
+models must support the same Ollama chat format.
+
+Expand a numbered link to read the saved quote, or click it to open its page.
+The app checks source IDs and keyword overlap and looks up the original text
+when opening a citation. It shows a warning when the excerpt no longer matches.
+These checks cannot establish factual accuracy or logical support. Inspect
+the quotations and original context. When citations fail validation, the app
+can show candidate passages instead of a generated answer.
 
 Search (Command-Shift-F) ranks passages across imported documents using
 Apple's local English sentence embeddings and keywords. If the English model
@@ -133,26 +170,31 @@ vectors are cached in per-document .research.plist files beside the library.
 
 ## Local chat
 
-Install Ollama and a local text model, e.g. run ollama pull llama3.2:1b (one-time
+The offline DMG bundles Ollama and Llama. For the standard build only,
+install Ollama and a local text model, e.g. run ollama pull llama3.2:1b (one-time
 download). Start Ollama inside the app, or run ollama serve and refresh the
 model list. An app-started server runs with cloud features disabled and is
 stopped on quit. An existing server stays running; only use a trusted local
-server. The app connects to 127.0.0.1:11434, rejects redirects and filters out
+server. External mode connects to 127.0.0.1:11434, rejects redirects and filters out
 cloud and remote entries. It does not download models automatically.
 
-Each question uses the first 6,000 characters of the page or selection including
+In Current passage mode only, each question uses the first 6,000 characters of the page or selection including
 its label, plus up to four recent messages for that document. It is not a
 whole-book search. Responses appear when generation completes.
 
 The app stores document copies and unencrypted notes, position and chat history
 in ~/Library/Application Support/Ryzomatic. Removing a book removes the local
 copy and associated records, not the original. No sync with the web app.
+Annotations live in library.json. Collections, favorites, queue and research
+answers with quoted sources live in workspace.json, also unencrypted. Removing
+a book removes research answers citing it. Back up the entire library before
+upgrading; avoid running different app versions against it simultaneously.
 
 ## Smoke test
 
 After building, from this directory:
 
-    swiftc Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o .build/smoke
+    swiftc Workspace.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o .build/smoke
     .build/smoke
     .build/smoke llama3.2:1b
 

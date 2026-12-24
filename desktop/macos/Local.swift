@@ -15,6 +15,8 @@ struct Book: Identifiable, Codable, Hashable {
     var notes = ""
     var messages: [Turn] = []
     var bookmarks: [ListeningMark]?
+    var highlights: [Highlight]?
+    var pageCount: Int?
     var title: String { (name as NSString).deletingPathExtension }
 }
 
@@ -124,6 +126,7 @@ final class Ollama: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         let messages: [Turn]
         let stream = false
         var options = ["num_predict": 1024]
+        var format: String?
     }
     private let base: URL
     init(bundled: Bool = false) {
@@ -135,7 +138,7 @@ final class Ollama: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
                     completionHandler: @escaping (URLRequest?) -> Void) {
         completionHandler(nil)
     }
-    private func send(_ path: String, body: Data? = nil) async throws -> Data {
+    func send(_ path: String, body: Data? = nil) async throws -> Data {
         var req = URLRequest(url: base.appendingPathComponent(path))
         req.timeoutInterval = body == nil ? 4 : 240
         if let body {
