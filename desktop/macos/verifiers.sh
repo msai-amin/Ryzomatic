@@ -49,7 +49,14 @@ asset nli tokenizer.json 5124ef2ead1a10a717703bc436de7f353da76d6340e4587719b42b1
 cp verify.py precision927.py science927.py science927.json precision926.py science926.py precision925.py precision924.py arbitrate.py fit923.py evidence923.py "$dest/"
 cp "confidence927-$variant.json" "$dest/confidence927.json"
 cp answerability928.py premise928.py precision928.py "$dest/"
-cp "answerability928-$variant.json" "$dest/answerability928.json"
+if [[ "$variant" == pro ]]; then
+    test -s "$1/Ranker/model.onnx"
+    test -s "$1/Ranker/tokenizer.json"
+    cp pro928.py "$dest/"
+    cp verifier928-pro.json "$dest/answerability928.json"
+else
+    cp answerability928-std.json "$dest/answerability928.json"
+fi
 cp .build/Apache-2.0.txt "$dest/nli/LICENSE"
 printf '%s\n' '{"query":"Where is the museum?","texts":["The museum is in London."]}' \
     '{"strict27":true,"query":"Where is the museum?","texts":["The museum is in London."]}' |

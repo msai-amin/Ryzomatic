@@ -4,14 +4,19 @@ from arbitrate import words
 from precision924 import calibrated
 from precision926 import correction, norm, predict, refusal
 from precision927 import NEG, boundary, domain, evidence_unit, features
-from premise928 import CONTRADICTIONS, preflight, sentence_issue
+from premise928 import CONTRADICTIONS, negation_forms, preflight, pro_screen, sentence_issue
+
+
+def screen928(gate, q, text):
+    return pro_screen(q, text) if "fields" in gate else preflight(q, text)
 
 
 def admissible(q, text, span, *, extended=True):
     if not span:
         return "No literal candidate"
     sentence, _ = evidence_unit(q, text, span)
-    if words(q) & NEG and not words(sentence) & NEG:
+    if words(q) & NEG and not words(sentence) & NEG and not (
+            extended and words(q) & {"not", "no", "without"} and words(negation_forms(sentence)) & NEG):
         return "Negated premise not supported by answer sentence"
     return sentence_issue(q, sentence, extended=extended)
 
@@ -21,7 +26,7 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
         return refusal("No question or evidence")
     if any(items is not None and len(items) != len(texts) for items in (books, digests, academic)):
         raise ValueError("Misaligned evidence")
-    reasons = [preflight(q, t) for t in texts]
+    reasons = [screen928(gate, q, t) for t in texts]
     audit = [f"#{i+1} premise: {r}" for i, r in enumerate(reasons) if r]
     if all(reasons) and "Denied relationship" not in reasons:
         fixed = correction(q, texts, books, digests)
@@ -49,9 +54,16 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
             continue
         key = domain(q, academic and academic[i])
         profile = fit[key]
-        probability, corroborated = score(v, q, text, proposal, pred, span, gate, second)
+        protected = False
+        if "fields" in gate:
+            from pro928 import check
+            probability, protected, detail = check(v, q, text, proposal, pred, span, gate)
+            corroborated = False
+            audit.append(f"#{i+1} Pro verifier: {detail}")
+        else:
+            probability, corroborated = score(v, q, text, proposal, pred, span, gate, second)
         audit.append(f"#{i+1} {key}: {why}; answerability {probability:.3f} vs {gate['cutoff']:.3f}")
-        if probability < gate["cutoff"]:
+        if probability < gate["cutoff"] and not protected:
             rejected.append((probability, i))
             continue
         sentence, nearby = evidence_unit(q, text, span)

@@ -8,8 +8,9 @@ from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fit928 import threshold
-from precision928 import decide928
-from premise928 import preflight, sentence_issue
+from precision928 import decide928, screen928
+from premise928 import preflight, pro_screen, sentence_issue
+from pro928 import check, keep_prior
 
 OFFLINE = "--offline" in sys.argv
 if OFFLINE:
@@ -95,6 +96,9 @@ class Policy(unittest.TestCase):
             ("Where was Andre born?", "Andr\u00e9 was born in Rome.")]:
             self.assertFalse(preflight(q, t), (q, t))
         self.assertTrue(preflight("Where did Andrew live?", "Andre lived in Rome."))
+        self.assertFalse(preflight("What was the Nubian capital?", "The capital of Nubia was Kerma."))
+        self.assertTrue(preflight("Where was Marian born?", "The birthplace of Maria was Rome."))
+        self.assertTrue(preflight("Who visited Marian?", "A visitor came from Maria."))
 
     def test_no_loss_threshold(self):
         rows = [dict(accepted=True, exact=True, correct=True, possible=True, prob=.2)] * 25
@@ -104,6 +108,91 @@ class Policy(unittest.TestCase):
         result = threshold(rows + rescued)
         self.assertLessEqual(result["cutoff"], .2)
         self.assertEqual(result["after"][:2], [35, 35])
+
+    def test_pro_verifier_only_masks_the_literal_span(self):
+        gate = json.loads(Path("verifier928-pro.json").read_text())
+        self.v.relevance.side_effect = [8., 2.]
+        result = decide928(self.v, "Where is the museum?",
+                           ["The museum is in Rome, not Romeo."], "Rome", self.fit, gate)
+        self.assertEqual(result["answer"], "Rome")
+        self.assertIn("masked relevance change", " ".join(result["audit"]))
+        self.assertEqual([c.args[1] for c in self.v.relevance.call_args_list],
+                         ["The museum is in Rome, not Romeo.", "The museum is in [MASK], not Romeo."])
+        self.assertEqual(self.v.span.call_count, 1)
+
+    def test_invalid_pro_signal_fails_closed(self):
+        gate = json.loads(Path("verifier928-pro.json").read_text())
+        self.v.relevance.return_value = float("nan")
+        args = (self.v, "Where is it?", "It is in Rome.", "", reader("Rome"), "Rome")
+        with self.assertRaisesRegex(ValueError, "Invalid Pro"):
+            check(*args, gate)
+        with self.assertRaisesRegex(ValueError, "Pro reader"):
+            check(*args, dict(gate, edition="std"))
+
+    def test_prior_needs_independent_support(self):
+        values = dict(bias=1, margin=1, draft=True, agreement=False, conflict=0, quoted_conflict=0, relevance=-1)
+        passing = dict(weights=[2, 0, 0, 0, 0, 0], cutoff=.5)
+        self.assertFalse(keep_prior(values, passing))
+        self.assertTrue(keep_prior(dict(values, agreement=True), passing))
+        self.assertTrue(keep_prior(dict(values, relevance=1), passing))
+        self.assertFalse(keep_prior(dict(values, agreement=True), dict(passing, cutoff=.99)))
+        gate = json.loads(Path("verifier928-pro.json").read_text())
+        result = decide928(self.v, "Did Alice hire Bob?", ["Bob hired Alice in Rome."], "Rome", self.fit, gate)
+        self.assertEqual(result["category"], "Contradicted")
+        self.v.relevance.assert_not_called()
+
+    def test_pro_forms_do_not_replace_the_evidence(self):
+        for q, text, wrong in [
+            ("What did phase 2 cover?", "Phase II covered costs.", "Phase III covered costs."),
+            ("Which 4 trials ended?", "Four trials ended in May.", "Five trials ended in May."),
+            ("Who spoke in Feb 2020?", "He spoke in February 2020.", "He spoke in April 2020."),
+            ("Where was Boleslaw born?", "Boles\u0142aw was born in Rome.", "Andrew was born in Rome.")]:
+            self.assertFalse(pro_screen(q, text), q)
+            self.assertTrue(pro_screen(q, wrong), q)
+        self.assertTrue(pro_screen("Where was Maria born?", "Marian was born in Rome."))
+        self.assertTrue(pro_screen("Where was Marian born?", "Maria was born in Rome."))
+        self.assertTrue(pro_screen("Who spoke to Maria?", "John spoke to Marian."))
+        self.assertTrue(pro_screen("What river is in Niger?", "This Nigerian river is wide."))
+        self.assertFalse(pro_screen("What river is in Nigeria?", "This Nigerian river is wide."))
+        self.assertTrue(pro_screen("What did phase II cover?", "Phase 3 covered 2 trials."))
+        self.assertTrue(pro_screen("What caused the change?", "The study did not establish causality."))
+        self.assertFalse(pro_screen("What did phase II cover?", "Phase 2 covered costs."))
+
+    def test_supported_negation_and_passive(self):
+        self.assertFalse(preflight("Who cannot participate?", "Visitors cannot participate."))
+        self.assertFalse(preflight("Why has Alice praised Bob?", "Bob has been praised by Alice."))
+        self.assertTrue(preflight("Why has Alice praised Bob?", "Alice has been praised by Bob."))
+        self.assertTrue(preflight("Did Alice hire Bob in 2020?", "Alice hired Bob in 2018, Carol hired Dan in 2020."))
+
+    def test_paired_premises(self):
+        profiles = [json.loads(Path(p).read_text()) for p in ("answerability928-std.json", "verifier928-pro.json")]
+        for i in range(200):
+            y = 1800 + i
+            cases = [
+                ("Who was hired in @?", "Alice hired Bob in @.", "Alice hired Bob in #."),
+                ("What weighed @ mg?", "The sample weighed @ mg.", "The sample weighed @ kg."),
+                ("Why was Alpha larger than Beta?", "Alpha was larger than Beta.", "Alpha was not larger than Beta."),
+                ("Where was Alice hired by Bob?", "Bob hired Alice.", "Alice hired Bob."),
+                ("Why did Alice pay Bob?", "Alice paid Bob.", "Bob paid Alice."),
+                ("Where did Alice hire Bob?", "Alice hired Bob.", "Alice did not hire Bob."),
+                ("Why did Alice hire Bob in @?", "Alice hired Bob in @.", "Alice hired Bob in #, Carol arrived in @."),
+                ("What caused the increase?", "Demand caused the increase.", "Demand was associated with the increase."),
+                ("Did every site improve?", "Every site improved.", "Some sites improved."),
+                ("Which study included adults?", "The study included adults.", "The study included children.")]
+            for case in cases:
+                q, yes, no = [s.replace("@", str(y)).replace("#", str(y+1)) for s in case]
+                prefix = "" if "@" in case[0] else f"In {y}, "
+                q = prefix + q
+                for gate in profiles:
+                    self.assertFalse(screen928(gate, q, prefix + yes), (q, yes))
+                    self.assertTrue(screen928(gate, q, prefix + no), (q, no))
+                    result = decide928(self.v, q, [prefix + no], "Alice", self.fit, gate)
+                    self.assertFalse(result["answer"], (q, no))
+        self.v.span.assert_not_called()
+
+    def test_unrelated_year_does_not_supply_event(self):
+        self.assertTrue(preflight("Who was hired in 2012?", "Bob was hired in 2010. Alice retired in 2012."))
+        self.assertFalse(preflight("Who was hired in 2012?", "Bob was hired in 2010. Alice was hired in 2012."))
 
     def test_template_controls(self):
         for i in range(300):
@@ -146,6 +235,7 @@ class Worker(unittest.TestCase):
             self.assertEqual(old["answer"], "London")
             self.assertEqual(old, again)
             self.assertEqual(new["answer"], "London")
+            self.assertEqual("Pro verifier" in " ".join(new["audit"]), ed == "pro")
             self.assertEqual(screen, ["Opposite comparison"])
             self.assertEqual(denied["category"], "Contradicted")
             self.assertFalse(denied["answer"])

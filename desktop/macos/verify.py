@@ -10,8 +10,9 @@ from tokenizers import Tokenizer
 
 
 class Verifier:
-    def __init__(self, root):
+    def __init__(self, root, ranker=None):
         self.root = Path(root)
+        self.ranker = Path(ranker) if ranker is not None else self.root.parent / "Ranker"
         self.models = {name: self._load(name) for name in ("qa", "nli")}
         config = json.loads((self.root / "nli/config.json").read_text())
         self.labels = [config["id2label"][str(i)].lower() for i in range(3)]
@@ -21,9 +22,9 @@ class Verifier:
         options = ort.SessionOptions()
         options.intra_op_num_threads = 3
         options.inter_op_num_threads = 1
-        folder = self.root / name
+        folder = self.ranker if name == "ranker" else self.root / name
         tokens = Tokenizer.from_file(str(folder / "tokenizer.json"))
-        tokens.enable_truncation(max_length=512)
+        tokens.enable_truncation(max_length=384 if name == "ranker" else 512)
         session = ort.InferenceSession(str(folder / "model.onnx"), options, providers=["CPUExecutionProvider"])
         return tokens, session
 
@@ -31,6 +32,13 @@ class Verifier:
         if "secondary" not in self.models:
             self.models["secondary"] = self._load("secondary")
         return self.span(question, text, "secondary")
+
+    @lru_cache(maxsize=96)
+    def relevance(self, question, text):
+        if "ranker" not in self.models:
+            self.models["ranker"] = self._load("ranker")
+        _, logits = self.infer("ranker", question, text)
+        return float(logits[0].item())
 
     def infer(self, name, left, right):
         tokenizer, session = self.models[name]
@@ -93,8 +101,7 @@ if __name__ == "__main__":
     verifier = Verifier(Path(__file__).resolve().parent)
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     from precision927 import decide927, preflight
-    from precision928 import decide928
-    from premise928 import preflight as screen928
+    from precision928 import decide928, screen928
     from science927 import classify
 
     def load(name):
@@ -110,8 +117,9 @@ if __name__ == "__main__":
             payload = json.loads(line)
             strict27 = payload.get("strict27") is True
             if payload.get("screen"):
-                screen = screen928 if strict27 else preflight
-                result = [screen(payload["query"],text) for text in payload["texts"]]
+                query = payload["query"]
+                result = [screen928(gate, query, text) if strict27 else preflight(query, text)
+                          for text in payload["texts"]]
             elif "claim" in payload:
                 result = (classify(verifier,payload["claim"],payload["text"],science)
                           if payload.get("scientific") else verifier.nli(payload["text"],payload["claim"]))

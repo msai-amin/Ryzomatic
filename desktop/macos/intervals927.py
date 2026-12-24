@@ -1,19 +1,21 @@
 """Article-cluster bootstrap: paired percentage-point differences, not new labels."""
-import csv,json,random
+import csv,json,random,sys
 from pathlib import Path
 
+run = "928b" if "--928b" in sys.argv else "927"
+comparisons = ("928",) if run == "928b" else ("923","924","925","926")
 ids=json.loads(Path("questions926.json").read_text())
 docs=json.loads(Path(".build/926/data/dev-v2.0.json").read_text())["data"]
 assignment={q["id"]:i for i,doc in enumerate(docs) for p in doc["paragraphs"] for q in p["qas"]}
-with open("intervals927.csv","w",newline="") as f:
+with open(f"intervals{run}.csv","w",newline="") as f:
     out=csv.writer(f,lineterminator="\n")
     out.writerow(["edition","metric","baseline","documents","delta_pp","lower95_pp","upper95_pp"])
     for ed in ("std","pro"):
-        with open("results927-"+ed+".csv") as source:
+        with open(f"results{run}-{ed}.csv") as source:
             rows=list(csv.DictReader(source))
         if [row["id"] for row in rows]!=ids: raise ValueError("Incomplete pairing")
         for field,subset in [("exact",rows[:1500]),("refused",rows[1500:])]:
-            for baseline in ("923","924","925","926"):
+            for baseline in comparisons:
                 counts={}
                 for r in subset:
                     pair=counts.setdefault(assignment[r["id"]],[0,0])

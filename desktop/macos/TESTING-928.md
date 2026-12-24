@@ -4,7 +4,68 @@
 default verifier is 2.6. The 2.7 selector is in Settings > Strict Academic Mode
 > Verification in a newly built offline app. Existing DMGs are unchanged.
 
-## Historical replay
+## Dedicated Pro verifier: M3 on hold
+
+The new check passes the aggregate non-regression floors against the first
+2.7 preview (`144a975`), but **neither edition passes M1**. The paired
+replay uses the same 1,500 answerable and 1,500 unanswerable questions per
+edition. Coverage counts attempts on answerable questions only.
+
+| Measure | Standard, prior to current | Pro, prior to current | Gate |
+| --- | ---: | ---: | --- |
+| Answerable exact | 1,113 to 1,115 (74.33%) | 1,183 to 1,185 (79.00%) | 75% / 85%: fail |
+| Answerable attempted | 1,268 to 1,270 (84.67%) | 1,310 to 1,311 (87.40%) | No net loss: pass |
+| Correct refusals | 1,409 to 1,409 (93.93%) | 1,388 to 1,394 (92.93%) | 98%: fail |
+| False answers on unanswerable | 91 to 91 | 112 to 106 | At most 30: fail |
+| Literal trace among answers | 1,361/1,361 | 1,417/1,417 | 100%: pass |
+
+Pro gained seven exact answers but lost five. Ten answerable questions
+became attempts and nine became refusals. Six false accepts became refusals
+and none changed the other way. Standard added two correct attempts and
+changed no other answer/refusal decisions. These are **net** improvements,
+not preservation of every previously correct answer.
+
+The [paired intervals](intervals928b.csv) use 5,000 bootstrap resamples of
+35 articles. Pro refusal improved by 0.40 percentage points (95% interval
++0.074 to +0.763); exact changed by +0.13 points (-0.292 to +0.614).
+This cannot rule out an exact regression on new data. These are descriptive
+intervals on a reused regression set, not a blind evaluation. The classifier
+and cutoff were fixed before replay, but premise rules and fallback behavior
+were revised after diagnostic runs. The unguarded candidate was rejected for
+losing exact answers and coverage. No regression labels are used to fit weights.
+
+**M2 is not certified.** Both editions rejected 2,000 generated negative
+controls and passed the corresponding positives through the premise screen.
+These are ten patterns across 200 years with a mocked reader, not 2,000
+independently reviewed false premises, nor a test of positive answer accuracy.
+The independent review set is unavailable. Do not count the SQuAD refusals
+or these controls as an independent false-premise pass.
+
+### What changed
+
+The dedicated Pro verifier checks sentence relevance both with the literal
+span and with that span masked. It combines the difference, direct relevance,
+reader signals and two entailment/contradiction pairs. It loads the existing
+offline ranker on demand. It cannot supply an alternative answer. A below-cutoff
+candidate can survive only if the prior classifier passes and either the literal
+proposal agrees or the ranker logit exceeds 2.5. This fallback cannot override
+premise or contradiction checks. The audit records the reason for retention.
+
+The feature set and 0.57 cutoff were selected on five article-grouped folds
+of the 3,000 historical 925 examples. The development constraints require
+at least eight extra exact answers, eight extra attempts and an improvement
+in refusal over [the original development decisions](prior928-pro.csv).
+The profile records selection-time counts. With the final premise screen,
+the guarded development results are 1,183 exact, 1,334 attempts and 1,412
+correct refusals versus 1,163, 1,311 and 1,408. Only the new classifier's
+predictions are out of fold; the previous classifier already saw these IDs.
+
+M2 adds passive and negated relationships, dated clauses, and checks for
+unsupported causes. Pro also compares numbered subjects, alternative date
+and numeric forms and spelling variants. These comparisons never rewrite
+the quoted source. Regional adjective matching remains heuristic.
+
+## First preview (144a975)
 
 The same 1,500 answerable and 1,500 unanswerable SQuAD v2 development IDs
 were used per edition. These are paired regression results, not independent
@@ -26,7 +87,7 @@ and 7 former refusals became errors. A net gain of one refusal in Pro is not
 evidence of a reliable improvement. Both remain below the 0.9.2.6 refusal counts
 (1,421 and 1,425). Do not promote on these results.
 
-## Implementation
+### Original classifier
 
 M1 preserves the 2.6 literal span extractor. A separate logistic classifier
 uses the reader's no-answer margin, proposal and agreement indicators and two
@@ -56,17 +117,18 @@ These are bounded English-language checks, not a general logic engine.
 
 Work from desktop/macos using the historical files in [TESTING-927.md](TESTING-927.md).
 Use the bundled Piper/runtime/bin/python with -IB (PY below). Keep source
-passages, model files and raw development outputs under .build. To retrain
-in a separate worktree run `PY -IB fit928.py std --cache` then
-`PY -IB fit928.py std` and repeat for pro. For comparison, use the committed
-profiles without refitting.
+passages, model files and raw development outputs under .build. For comparison,
+use the committed profiles without refitting.
 
 1. Create .build/928/std and .build/928/pro. Link each folder's Piper to its
-   corresponding offline runtime. Run `bash verifiers.sh .build/928/std Standard`
+   corresponding offline runtime. Stage the Pro Ranker with `bash ranker.sh
+   .build/928/pro .build/928/pro/Piper/runtime/bin/python` or link its Ranker
+   directory to the existing .build/ranker92 assets.
+   Run `bash verifiers.sh .build/928/std Standard`
    and `bash verifiers.sh .build/928/pro Research-Pro`. Both check pinned
    weights and test the older and new protocol.
 2. Run test925.py, test926.py, test927.py and `PY -IB test928.py --offline`.
-   All 29 tests passed. Included controls: 1,500 generated premise refusals,
+   All 36 tests passed. Additional controls: 1,500 generated premise refusals,
    750 two-source corrections and 750 conflicting-date refusals. The controls
    exercise decision logic, not independent adversarial accuracy.
 3. Compile the Smoke.swift and Acceptance.swift suite as in TESTING-927.md.
@@ -74,11 +136,17 @@ profiles without refitting.
    Run each with `--strict928 -strictAcademic YES -strictAcademic27 YES`.
    Both native checks passed: literal answer in both versions, rejected premise,
    review evidence with no supporting citations, persistence and document removal.
-   The full Swift app also passed type checking.
+   The native runner was reused; this revision has no Swift changes.
 4. Run `PY -IB score928.py std` and `PY -IB score928.py pro` to regenerate the
-   paired CSVs. Each reuses fixed local proposals and reader outputs, running
-   the NLI verifier on the supplied passage. Add --check to inspect the committed
-   CSVs without inference. Exit 1 is expected until all numeric goals pass.
+   results928b CSVs. Both reuse fixed local proposals and reader outputs and
+   run live NLI; Pro also runs the ranker. Add `--check` to inspect the
+   committed CSVs without inference. Exit 1 is expected until all numeric
+   goals pass. Run `PY -IB intervals927.py --928b` to regenerate intervals.
+5. To check development separately, run `PY -IB trainpro928.py --cache`
+   once with the historical models and inputs, then `PY -IB trainpro928.py
+   --check`. This checks weights and guarded performance with the frozen
+   cutoff. Running without flags selects a new candidate under .build/928
+   without replacing the installed profile.
 
 No independent false-premise study, full packaged application lifecycle,
 scientific evaluation, or release certification was performed in this phase.
