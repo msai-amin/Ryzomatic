@@ -48,7 +48,7 @@ asset nli model.onnx a1da6815c8da542d16381c7d84892d409b4b6604d655bb3054ecb15dd87
 asset nli tokenizer.json 5124ef2ead1a10a717703bc436de7f353da76d6340e4587719b42b1693707964
 cp verify.py precision927.py science927.py science927.json precision926.py science926.py precision925.py precision924.py arbitrate.py fit923.py evidence923.py "$dest/"
 cp "confidence927-$variant.json" "$dest/confidence927.json"
-cp answerability928.py premise928.py precision928.py "$dest/"
+cp answerability928.py premise928.py semantic928.py precision928.py "$dest/"
 if [[ "$variant" == pro ]]; then
     test -s "$1/Ranker/model.onnx"
     test -s "$1/Ranker/tokenizer.json"

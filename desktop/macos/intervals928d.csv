@@ -1,0 +1,5 @@
+edition,metric,baseline,documents,delta_pp,lower95_pp,upper95_pp
+std,exact,928c,35,0.0,0.0,0.0
+std,refused,928c,35,0.4,0.135,0.69
+pro,exact,928c,35,0.0,0.0,0.0
+pro,refused,928c,35,0.533,0.24,0.865

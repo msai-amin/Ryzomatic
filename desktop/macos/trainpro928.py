@@ -140,8 +140,8 @@ def train():
             if r["eligible"]:
                 r["score"] = predict(fixed["weights"], [r["x"][k] for k in fixed["fields"]])
         current = verify_outcomes(rows, fixed, "Frozen development")
-        if any(a < b for a, b in zip(current, (1183, 1334, 1413), strict=True)):
-            raise ValueError("Development regression versus the first dedicated verifier")
+        if any(a < b for a, b in zip(current, (1187, 1338, 1413), strict=True)):
+            raise ValueError("Development regression versus the fragment and qualifier checks")
         return
     base = ["bias", "margin", "draft", "agreement", "conflict", "quoted_conflict"]
     contrast = ["relevance", "delta"]

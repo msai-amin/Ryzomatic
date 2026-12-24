@@ -5,6 +5,7 @@ from precision924 import calibrated
 from precision926 import correction, norm, predict, refusal
 from precision927 import NEG, boundary, domain, evidence_unit, features
 from premise928 import CONTRADICTIONS, negation_forms, polar_issue, preflight, pro_screen, sentence_issue
+from semantic928 import semantic_issue
 
 
 def screen928(gate, q, text):
@@ -18,7 +19,10 @@ def admissible(q, text, span, *, extended=True):
     if words(q) & NEG and not words(sentence) & NEG and not (
             extended and words(q) & {"not", "no", "without"} and words(negation_forms(sentence)) & NEG):
         return "Negated premise not supported by answer sentence"
-    return sentence_issue(q, sentence, extended=extended) or (polar_issue(q, span) if extended else "")
+    issue = sentence_issue(q, sentence, extended=extended)
+    if issue or not extended:
+        return issue
+    return polar_issue(q, span) or semantic_issue(q, text, span, sentence)
 
 
 def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader=None, academic=None, second=None):

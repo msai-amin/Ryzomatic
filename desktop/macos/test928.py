@@ -11,6 +11,8 @@ from fit928 import threshold
 from precision928 import admissible, decide928, screen928
 from premise928 import polar_issue, preflight, pro_screen, sentence_issue
 from pro928 import check, keep_prior
+from score928 import prior_agreement
+from semantic928 import semantic_issue
 
 OFFLINE = "--offline" in sys.argv
 if OFFLINE:
@@ -245,6 +247,68 @@ class Policy(unittest.TestCase):
                     self.assertFalse(result["answer"], (q, no))
         self.v.span.assert_not_called()
 
+    def test_semantic_roles_keep_the_literal_but_change_the_relation(self):
+        for q, span, supported, unsupported in [
+            ("Where did Dana Lake work?", "Peru", "Dana Lake of Peru also worked in Peru.",
+             "The building served as a library.Dana Lake of Peru addressed the audience."),
+            ("Where did Dana Lake study?", "Chile", "Dana Lake studied in Chile.",
+             "Dana Lake, born in Chile, moved abroad."),
+            ("Who directed The Lantern?", "Dana Lake", "The Lantern was directed by Dana Lake.",
+             "Guests included the subject of The Lantern Dana Lake, director Lee Smith."),
+            ("Who had direct access?", "the archive", "The server and the archive had direct access.",
+             "Researchers had direct access to the archive."),
+            ("When was the Harbor Charter written?", "1991", "The Harbor Charter was drafted in 1991.",
+             "The Harbor Charter was signed in 1991."),
+            ("In what year was the Harbor Charter ratified?", "1991",
+             "The Harbor Charter was signed and ratified in 1991.", "The Harbor Charter was published in 1991."),
+            ("When was the mark last used?", "1904", "The mark was last used in 1904.",
+             "The mark has been used since 1904."),
+            ("How many left after the merger?", "120", "After the merger 120 left.",
+             "Both before and after the merger, a total of 120 left."),
+            ("What was not effective?", "the filter", "The team found the filter was not effective.",
+             "The team found the filter was not always effective."),
+            ("What site has the most variety?", "Hill Park", "Hill Park has the most variety.",
+             "Hill Park is one of the more unusual sites with considerable variety.")]:
+            with self.subTest(q=q):
+                self.assertTrue(semantic_issue(q, unsupported, span, unsupported))
+                self.assertFalse(semantic_issue(q, supported, span, supported))
+
+    def test_separate_evidence_and_scope(self):
+        q = "When was the charter written?"
+        s = "The charter was signed in 1998."
+        self.assertFalse(semantic_issue(q, s + " It was written in 1998.", "1998", s))
+        s = "Both before and after the merger, 180 left, of whom 80 left after the merger."
+        self.assertFalse(semantic_issue("How many left before and after the merger?", s, "180", s))
+        self.assertFalse(semantic_issue("How many left after the merger?", s, "80", s))
+        s = "Dana Lake was the subject of The Lantern and directed it."
+        self.assertFalse(semantic_issue("Who directed The Lantern?", s, "Dana Lake", s))
+
+    def test_unanimous_extraction_does_not_override_wrong_event(self):
+        q = "When was the treaty written?"
+        texts = ["The treaty was ratified in 2001.", "The treaty was drafted in 2001."]
+        prediction = reader("2001")
+        for path in ("answerability928-std.json", "verifier928-pro.json"):
+            gate = json.loads(Path(path).read_text())
+            self.v.relevance.return_value = 6
+            self.v.span.side_effect = lambda *_: prediction
+            self.v.secondary.return_value = prediction
+            result = decide928(self.v, q, texts[:1], "2001", self.fit, gate, reader=prediction)
+            self.assertEqual(result["category"], "Insufficient")
+            self.assertIn("ratification", result["reason"])
+            self.assertFalse(result["answer"])
+            result = decide928(self.v, q, texts, "2001", self.fit, gate, ["a", "b"], ["x", "y"])
+            self.assertEqual((result["answer"], result["index"], result["category"]), ("2001", 1, "Supported"))
+
+    def test_three_way_group_uses_only_prior_false_accepts(self):
+        prior = dict(missing="1", refused="0")
+        prediction = reader("Rome")
+        args = ("Where was the exhibition?", "The exhibition was in Rome.", "Rome", prediction)
+        self.assertTrue(prior_agreement(prior, *args, prediction))
+        for row in (dict(prior, missing="0"), dict(prior, refused="1")):
+            self.assertFalse(prior_agreement(row, *args, prediction))
+        for peer in (reader("Paris"), dict(prediction, margin=0)):
+            self.assertFalse(prior_agreement(prior, *args, peer))
+
     def test_unrelated_year_does_not_supply_event(self):
         self.assertTrue(preflight("Who was hired in 2012?", "Bob was hired in 2010. Alice retired in 2012."))
         self.assertFalse(preflight("Who was hired in 2012?", "Bob was hired in 2010. Alice was hired in 2012."))
@@ -273,9 +337,30 @@ class Policy(unittest.TestCase):
 
 @unittest.skipUnless(OFFLINE, "Needs staged offline verifier assets")
 class Worker(unittest.TestCase):
+    def test_live_semantic_pairs(self):
+        cases = [
+            ("When was the agreement written?", "2005", "Date supports signature",
+             "The agreement was signed in 2005.", "The agreement was written in 2005."),
+            ("Where did David Wilson work?", "Scotland", "Origin does not establish",
+             "David Wilson of Scotland addressed the audience.", "David Wilson worked in Scotland.")]
+        tasks = [dict(query=q, texts=[t], proposed=span, strict27=True)
+                 for q, span, _, wrong, right in cases for t in (wrong, right)]
+        for ed in ("std", "pro"):
+            results = self.run_tasks(ed, tasks)
+            for (_, span, reason, _, _), denied, accepted in zip(cases, results[::2], results[1::2], strict=True):
+                self.assertEqual(denied["answer"], "")
+                self.assertIn(reason, denied["reason"])
+                self.assertEqual(accepted["answer"], span)
+
+    def run_tasks(self, ed, tasks):
+        folder = Path(".build/928") / ed
+        run = subprocess.run([folder/"Piper/runtime/bin/python", "-IB", folder/"Verifier/verify.py"],
+                             input="".join(json.dumps(t)+"\n" for t in tasks), capture_output=True,
+                             text=True, check=True, timeout=90)
+        return list(map(json.loads, run.stdout.splitlines()))
+
     def test_protocol(self):
         for ed in ("std", "pro"):
-            folder = Path(".build/928") / ed
             place = dict(query="Where is the museum?", texts=["The museum is in London."])
             conflict = dict(query="Why was Alpha larger than Beta?", texts=["Beta was larger than Alpha."])
             reversed_event = dict(query="Bob hired Alice?", texts=["Alice hired Bob. A.", "Alice hired Bob. B."],
@@ -283,10 +368,7 @@ class Worker(unittest.TestCase):
             tasks = [place, dict(place, strict27=True), dict(conflict, strict27=True, screen=True),
                      dict(conflict, strict27=True), dict(reversed_event, strict27=True),
                      dict(place, strict27=True, digests=[]), place]
-            run = subprocess.run([folder/"Piper/runtime/bin/python", "-IB", folder/"Verifier/verify.py"],
-                                 input="".join(json.dumps(t)+"\n" for t in tasks), capture_output=True,
-                                 text=True, check=True, timeout=90)
-            old, new, screen, denied, fixed, error, again = map(json.loads, run.stdout.splitlines())
+            old, new, screen, denied, fixed, error, again = self.run_tasks(ed, tasks)
             self.assertEqual(old["answer"], "London")
             self.assertEqual(old, again)
             self.assertEqual(new["answer"], "London")

@@ -2,8 +2,9 @@
 import csv,json,random,sys
 from pathlib import Path
 
-run = "928c" if "--928c" in sys.argv else "928b" if "--928b" in sys.argv else "927"
-comparisons = {"928c": ("928b",), "928b": ("928",)}.get(run, ("923","924","925","926"))
+previews = {"928d": "928c", "928c": "928b", "928b": "928"}
+run = next((name for name in previews if "--"+name in sys.argv), "927")
+comparisons = (previews[run],) if run in previews else ("923","924","925","926")
 ids=json.loads(Path("questions926.json").read_text())
 docs=json.loads(Path(".build/926/data/dev-v2.0.json").read_text())["data"]
 assignment={q["id"]:i for i,doc in enumerate(docs) for p in doc["paragraphs"] for q in p["qas"]}

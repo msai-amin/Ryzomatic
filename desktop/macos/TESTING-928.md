@@ -4,7 +4,53 @@
 default verifier is 2.6. The 2.7 selector is in Settings > Strict Academic Mode
 > Verification in a newly built offline app. Existing DMGs are unchanged.
 
-## Answer fragments and qualifiers: M3 on hold
+## Semantic premise verification: M3 on hold
+
+Against `9e4313e`, Pro refused 8 of the 38 prior false accepts where the
+generator and both readers agreed. **30 of 38 remain**. These eight account
+for the entire Pro gain. Both editions preserved every previously exact
+answer, every attempt on answerable questions and every correct refusal.
+
+| Paired regression | Standard: prior to current | Pro: prior to current | Gate |
+| --- | ---: | ---: | --- |
+| Exact / 1,500 | 1,115 to 1,115 (74.33%) | 1,186 to 1,186 (79.07%) | 75% / 85%: fail |
+| Attempted / 1,500 | 1,270 to 1,270 (84.67%) | 1,312 to 1,312 (87.47%) | No loss: pass |
+| Refused / 1,500 unanswerable | 1,413 to 1,419 (94.60%) | 1,397 to 1,405 (93.67%) | 98%: fail |
+| False accepts | 87 to 81 | 103 to 95 | At most 30: fail |
+| Returned answers found in source | 1,351/1,351 | 1,407/1,407 | 100%: pass |
+
+In [Pro results](results928d-pro.csv), filter `prior_agreement=1` to audit
+the pinned group. The scorer recomputes membership from the previous false
+accepts, a positive Standard margin and normalized agreement of the Pro
+extraction, Standard extraction and generator proposal. It verifies a digest
+of the 38 ordered IDs. The app does not load the other reader for this check
+or see group membership, labels or IDs. [Standard results](results928d-std.csv)
+use the same questions. No model weights or score thresholds changed.
+
+The [semantic checks](semantic928.py) compare the requested relationship and
+scope with those attached to the literal span. A mismatch means insufficient
+evidence, not proof of the opposite. It cannot serve as a second supporting
+source. The eight new Pro refusals cover origin versus workplace, subject
+versus creator, access holder versus resource, establishment versus writing,
+start versus end of an interval, combined versus single-period counts,
+comparative versus maximum, and qualified versus categorical negation.
+Live worker tests vary the relationship while holding the proposed answer
+fixed. These are bounded English rules, not general semantic understanding.
+
+The separate frozen 925 development run retained 1,187 exact and 1,338
+attempted, and improved correct refusals from 1,413 to 1,414. The grouped
+out-of-fold check recorded 1,187 / 1,338 / 1,413. The [article bootstrap](intervals928d.csv)
+estimates a +0.533 percentage point Pro refusal change (95% interval +0.240
+to +0.865) and +0.400 Standard (+0.135 to +0.690). These describe a reused
+regression set. The targeted errors informed rule design, so this is not
+an independent evaluation. Some answers labeled unanswerable appear directly
+supported by the supplied text. No labels were altered or excluded.
+
+**Do not advance to M3.** Both editions miss the absolute M1 targets.
+The 2,000 synthetic pairs per edition passed but do not certify M2; the
+independently reviewed false-premise study remains unavailable.
+
+## Answer fragments and qualifiers (9e4313e)
 
 This iteration compares to `42e1b19`, the first dedicated Pro verifier.
 The regression set is reused for diagnosis, not a blind evaluation. The
@@ -184,7 +230,7 @@ use the committed profiles without refitting.
    and `bash verifiers.sh .build/928/pro Research-Pro`. Both check pinned
    weights and test the older and new protocol.
 2. Run test925.py, test926.py, test927.py and `PY -IB test928.py --offline`.
-   All 40 tests passed. Additional controls: 1,500 generated premise refusals,
+   All 45 tests passed. Additional controls: 1,500 generated premise refusals,
    750 two-source corrections and 750 conflicting-date refusals. The controls
    exercise decision logic, not independent adversarial accuracy.
 3. Compile the Smoke.swift and Acceptance.swift suite as in TESTING-927.md.
@@ -194,10 +240,10 @@ use the committed profiles without refitting.
    review evidence with no supporting citations, persistence and document removal.
    The native runner was reused; this revision has no Swift changes.
 4. Run `PY -IB score928.py std` and `PY -IB score928.py pro` to regenerate the
-   results928c CSVs. Both reuse fixed local proposals and reader outputs and
+   results928d CSVs. Both reuse fixed local proposals and reader outputs and
    run live NLI; Pro also runs the ranker. Add `--check` to inspect the
    committed CSVs without inference. Exit 1 is expected until all numeric
-   goals pass. Run `PY -IB intervals927.py --928c` to regenerate intervals.
+   goals pass. Run `PY -IB intervals927.py --928d` to regenerate intervals.
 5. To check development separately, run `PY -IB trainpro928.py --cache`
    once with the historical models and inputs, then `PY -IB trainpro928.py
    --check`. This checks weights and guarded performance with the frozen

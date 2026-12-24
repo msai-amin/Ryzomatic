@@ -7,16 +7,18 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fit923 import norm
+from precision927 import boundary
 from precision928 import decide928
 from verify import Verifier
 
 BASE = Path(".build/926/data")
 PIN = "4bfb7955876d62216b7697fbf24f8756565166780898e15dcf8bef84f4c6cb6c"
-FLOORS = {"std": (1115, 1270, 1409), "pro": (1185, 1311, 1394)}
+FLOORS = {"std": (1115, 1270, 1413), "pro": (1186, 1312, 1397)}
 PREVIEW = {
-    "std": "87c8145d4f9f957317106739a03d23033fe8cc25180fc55523579676a264d554",
-    "pro": "4bf6a3df9c2bc1b2eda0fa1e20987ac5b44a31b38864f8fbd4b943f4ca56e7e6",
+    "std": "8e7e38daff5047833d662f0abc65689811cb199e6cae06af53b7e07dd56feb92",
+    "pro": "27807733c5cae9d82fc12b15494ccd47a60b7921c71147f732fc8a86edd14045",
 }
+AGREEMENT_PIN = "e8941315193e8a60c62e0430fa7e7d4d0f4863124bc8b06d236ec8c6de65d355"
 
 
 def load(name):
@@ -27,11 +29,19 @@ def reference(ed):
     ids = load("questions926.json")
     if hashlib.sha256(Path("questions926.json").read_bytes()).hexdigest() != PIN:
         raise ValueError("Unexpected regression set")
-    path = Path(f"results928b-{ed}.csv")
+    path = Path(f"results928c-{ed}.csv")
     if hashlib.sha256(path.read_bytes()).hexdigest() != PREVIEW[ed]:
         raise ValueError("Unexpected preview results")
     with path.open() as f:
         return ids, list(csv.DictReader(f))
+
+
+def prior_agreement(old, question, text, draft, primary, peer):
+    """Diagnostic only: reconstruct membership before the new verifier runs."""
+    if old["missing"] != "1" or old["refused"] == "1" or peer["margin"] <= 0:
+        return False
+    span, _ = boundary(question, text, primary, draft)
+    return bool(norm(span)) and norm(span) == norm(draft) == norm(peer["span"])
 
 
 def replay(ed):
@@ -44,25 +54,28 @@ def replay(ed):
     drafts = load(BASE / f"frozen/{model}.json")
     pages = [p for a in load(BASE / "dev-v2.0.json")["data"] for p in a["paragraphs"]]
     v = Verifier(".build/921" if ed == "std" else ".build/922/proModels", ".build/ranker92")
-    target = Path(f"results928c-{ed}.csv")
-    with (BASE / f"paired-{ed}.jsonl").open() as primary, (BASE / "paired-pro.jsonl").open() as pro, \
+    target = Path(f"results928d-{ed}.csv")
+    peer = "pro" if ed == "std" else "std"
+    with (BASE / f"paired-{ed}.jsonl").open() as primary, (BASE / f"paired-{peer}.jsonl").open() as other, \
             target.with_suffix(".tmp").open("w", newline="") as out:
         writer = csv.writer(out, lineterminator="\n")
-        writer.writerow("id missing exact928b refused928b exact refused trace category answerability".split())
-        for i, (key, old, proposal, a, b) in enumerate(zip(ids, baseline, drafts, primary, pro, strict=True)):
+        writer.writerow("id missing exact928c refused928c exact refused trace category answerability prior_agreement".split())
+        for i, (key, old, proposal, a, b) in enumerate(zip(ids, baseline, drafts, primary, other, strict=True)):
             first, check = json.loads(a), json.loads(b)
             if not key == old["id"] == proposal["id"] == first["id"] == check["id"]:
                 raise ValueError("Mismatched proposal or reader")
             p = pages[proposal["index"]]
             item = next(q for q in p["qas"] if q["id"] == key)
             t = p["context"][:1800]
-            d = decide928(v, item["question"][:800], [t], proposal.get("span", ""), fit, gate,
+            q, draft = item["question"][:800], proposal.get("span", "")
+            agreed = ed == "pro" and prior_agreement(old, q, t, draft, first["reader"], check["reader"])
+            d = decide928(v, q, [t], draft, fit, gate,
                           reader=first["reader"], second=check["reader"] if gate["secondary"] else None)
             span = d["answer"]
             exact = bool(span and norm(span) in {norm(gold["text"]) for gold in item["answers"]})
             writer.writerow([key, int(item["is_impossible"]), old["exact"], old["refused"],
                              int(exact), int(not span), int(bool(span) and span in t), d["category"],
-                             round(d.get("answerability", 0), 6)])
+                             round(d.get("answerability", 0), 6), int(agreed)])
             if i % 500 == 499:
                 print(ed, i + 1, flush=True)
     target.with_suffix(".tmp").replace(target)
@@ -70,21 +83,21 @@ def replay(ed):
 
 def assess(ed):
     ids, baseline = reference(ed)
-    with open(f"results928c-{ed}.csv") as f:
+    with open(f"results928d-{ed}.csv") as f:
         rows = list(csv.DictReader(f))
     if ([r["id"] for r in rows] != ids
             or [int(r["missing"]) for r in rows] != [0]*1500 + [1]*1500):
         raise ValueError("Incomplete or unpaired results")
     for r, b in zip(rows, baseline, strict=True):
-        if (r["id"] != b["id"] or r["exact928b"] != b["exact"] or r["refused928b"] != b["refused"]
-                or any(r[k] not in ("0", "1") for k in ("exact", "refused", "trace"))
+        if (r["id"] != b["id"] or r["exact928c"] != b["exact"] or r["refused928c"] != b["refused"]
+                or any(r[k] not in ("0", "1") for k in ("exact", "refused", "trace", "prior_agreement"))
                 or (r["exact"] == "1" and (r["missing"] == "1" or r["refused"] == "1"))):
             raise ValueError("Invalid paired decision")
     def counts(version):
         return (sum(int(r["exact"+version]) for r in rows[:1500]),
                 sum(1-int(r["refused"+version]) for r in rows[:1500]),
                 sum(int(r["refused"+version]) for r in rows[1500:]))
-    old = counts("928b")
+    old = counts("928c")
     if old != FLOORS[ed]:
         raise ValueError("Unexpected baseline")
     exact, covered, refused = counts("")
@@ -93,8 +106,8 @@ def assess(ed):
     for label, subset, k, good in (("exact", rows[:1500], "exact", "1"),
                                    ("attempts", rows[:1500], "refused", "0"),
                                    ("refusals", rows[1500:], "refused", "1")):
-        gains = sum(r[k+"928b"] != good and r[k] == good for r in subset)
-        losses = sum(r[k+"928b"] == good and r[k] != good for r in subset)
+        gains = sum(r[k+"928c"] != good and r[k] == good for r in subset)
+        losses = sum(r[k+"928c"] == good and r[k] != good for r in subset)
         lost[label] = losses
         print(label, "gained", gains, "lost", losses)
     required_refusals = old[2] + int(ed == "pro")
@@ -105,6 +118,14 @@ def assess(ed):
               "refusal floor": refused >= required_refusals,
               "literal trace": all(int(r["refused"]) + int(r["trace"]) == 1 for r in rows),
               "exact goal": exact >= (1125 if ed == "std" else 1275), "98% refusal": refused >= 1470}
+    if ed == "pro":
+        group = [r for r in rows if r["prior_agreement"] == "1"]
+        fingerprint = hashlib.sha256("\n".join(r["id"] for r in group).encode()).hexdigest()
+        if len(group) != 38 or fingerprint != AGREEMENT_PIN:
+            raise ValueError("Unexpected prior three-way agreement group")
+        fixed = sum(int(r["refused"]) for r in group)
+        print("Prior three-way false accepts:", len(group), "->", len(group) - fixed)
+        checks["three-way false accepts reduced"] = fixed > 0
     for label, passed in checks.items():
         print("PASS" if passed else "FAIL", label)
     return all(checks.values())
