@@ -12,6 +12,13 @@ From the repository root:
 The app is ad-hoc signed for the build machine, not notarized for distribution.
 Quit the app before replacing an installed copy.
 
+## 0.9.2.8 development: M1 and M2
+
+The next offline build adds **Strict Academic Mode 2.7 Preview** under
+Settings > Strict Academic Mode > Verification. The default verifier remains
+2.6. This preview is not in the 0.9.2.7 disk images. See the
+[paired results and local checks](TESTING-928.md) before testing it.
+
 ## 0.9.2.7 release candidate
 
 **Testing only.** Read the [acceptance report](ACCEPTANCE-0.9.2.7.md)

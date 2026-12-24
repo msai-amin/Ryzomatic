@@ -76,7 +76,9 @@ struct ReliabilityView: View {
         let rows = entries.map { $0.check }
         let accepted = rows.filter(\.accepted)
         let supported = accepted.filter { $0.scores?.verdict == "Supported" }.count
-        let conflicts = rows.filter { $0.scores?.verdict == "Contradicted" }.count
+        let conflicts = rows.filter {
+            $0.category == "Contradicted" || $0.category == "Ambiguous" || $0.scores?.verdict == "Contradicted"
+        }.count
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("Evidence reliability").font(.title2.bold())
@@ -101,6 +103,8 @@ struct ReliabilityView: View {
                         if let s = check.signals, let a = s.answerability, let r = s.relevance,
                            let p = s.support, let o = s.opposition {
                             Text("Answerable \(a, format: .percent) · Relevant \(r, format: .percent) · Support \(p, format: .percent) · Opposition \(o, format: .percent)")
+                        } else if let score = check.signals?.answerability {
+                            Text("Answerability score: \(score, format: .percent)")
                         }
                         if let origin = check.origin {
                             Text("\(origin.method) · \(origin.section) · p. \(origin.label)")

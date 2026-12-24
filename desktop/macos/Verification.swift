@@ -23,6 +23,7 @@ struct EvidenceCheck: Codable, Equatable {
     var category: String?
     var signals: ConfidenceSignals?
     var origin: CitationOrigin?
+    var reviewSources: [Evidence]? = nil
     var reason: String {
         if let explanation { return explanation }
         if candidates == 0 { return "No passages retrieved" }
@@ -38,6 +39,7 @@ struct ConfidenceSignals: Codable, Equatable {
 struct SpanDecision: Decodable {
     struct Alternative: Decodable { let index: Int; let span: String }
     let second: Int?
+    let counterpoint: Int?
     let audit: [String]?
     let category: String
     let alternatives: [Alternative]?
@@ -75,14 +77,14 @@ extension CrossEncoder {
         return try JSONDecoder().decode(InferenceScores.self, from: exchange(payload))
     }
 
-    func preflight(_ query: String, _ candidates: [Evidence]) throws -> [String] {
-        let payload: [String:Any] = ["screen":true, "query":String(query.prefix(800)),
+    func preflight(_ query: String, _ candidates: [Evidence], strict27: Bool) throws -> [String] {
+        let payload: [String:Any] = ["screen":true, "strict27":strict27, "query":String(query.prefix(800)),
                                      "texts":candidates.prefix(10).map { String($0.quote.prefix(1800)) }]
         return try JSONDecoder().decode([String].self,from:exchange(JSONSerialization.data(withJSONObject:payload)))
     }
 
-    func verify(_ question: String, candidates: [Evidence], proposal: String) throws -> (SpanDecision, InferenceScores) {
-        let payload: [String:Any] = ["query": String(question.prefix(800)), "proposed": proposal,
+    func verify(_ question: String, candidates: [Evidence], proposal: String, strict27: Bool = false) throws -> (SpanDecision, InferenceScores) {
+        let payload: [String:Any] = ["query": String(question.prefix(800)), "proposed": proposal, "strict27":strict27,
                                       "books": candidates.prefix(10).map { $0.book.uuidString },
                                       "academic": candidates.prefix(10).map { ["PDFKit","OCR"].contains($0.origin?.method ?? "") },
                                       "digests": candidates.prefix(10).map { $0.origin?.digest ?? "" },
@@ -101,11 +103,14 @@ extension Ollama {
                                    scores: nil, agreement: false, accepted: false, category: "Insufficient")]
             return result
         }
-        let reasons = try await CrossEncoder.verifier.preflight(question, candidates)
+        let strict27 = Self.strict && UserDefaults.standard.bool(forKey: "strictAcademic27")
+        let reasons = try await CrossEncoder.verifier.preflight(question, candidates, strict27: strict27)
+        guard reasons.count == min(candidates.count, 10) else { throw LocalError("Incomplete premise check.") }
         let admissible = zip(candidates,reasons).compactMap { $1.isEmpty ? $0 : nil }
         let draft = try await proposeSpan(model: model, question: question, scope: scope, candidates: admissible)
         let proposal = draft.direct == true ? draft.answer : ""
-        let (decision, scores) = try await CrossEncoder.verifier.verify(question, candidates: candidates, proposal: proposal)
+        let (decision, scores) = try await CrossEncoder.verifier.verify(question, candidates: candidates,
+                                                                      proposal: proposal, strict27: strict27)
         guard candidates.prefix(10).indices.contains(decision.index) else { throw LocalError("Invalid verification source.") }
         var source = candidates[decision.index]
         if source.origin != nil && !decision.answer.isEmpty { source.mark(decision.answer, question:question) }
@@ -135,11 +140,22 @@ extension Ollama {
         }
         let signals = ConfidenceSignals(answerability: decision.answerability, relevance: decision.relevance,
                                         support: decision.support, opposition: decision.opposition)
+        // A rejected premise may have evidence against it, never evidence for an answer.
+        var review: [Evidence]?
+        if strict27 && !accepted && ["Contradicted", "Ambiguous"].contains(decision.category) {
+            var indices = [decision.index]
+            if let other = decision.counterpoint { indices.append(other) }
+            indices += decision.alternatives?.map(\.index) ?? []
+            var seen = Set<Int>()
+            review = indices.filter { candidates.prefix(10).indices.contains($0) && seen.insert($0).inserted }
+                .map { candidates[$0] }
+        }
         result.checks = [.init(question: question, candidates: candidates.count, rank: decision.index + 1,
                                margin: decision.margin, scores: scores,
                                agreement: decision.generated == true && decision.extracted == true,
-                               accepted: accepted, confidence: decision.category == "Corrected" ? nil : decision.confidence, explanation: reason,
-                               audit: decision.audit, category: decision.category, signals: signals, origin: source.origin)]
+                               accepted: accepted, confidence: !accepted || decision.category == "Corrected" ? nil : decision.confidence, explanation: reason,
+                               audit: decision.audit, category: decision.category, signals: signals, origin: source.origin,
+                               reviewSources: review)]
         return result
     }
 }

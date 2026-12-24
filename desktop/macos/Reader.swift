@@ -186,6 +186,7 @@ struct Reader: View {
     @State private var setup = false
     @AppStorage("onboard091") private var onboard = false
     @AppStorage("strictAcademic") private var strict = false
+    @AppStorage("strictAcademic27") private var strict27 = false
     @AppStorage("dailyCopies") private var daily = true
     @AppStorage("lowImpact") private var lowImpact = true
     @AppStorage("sidebarVisible") private var sidebar = true
@@ -879,7 +880,8 @@ struct Reader: View {
                     Button("Start Ollama") { Task { await start() } }.disabled(starting)
                 }
                 HStack {
-                    Toggle("Strict Academic Mode 2.6", isOn: $strict).disabled(task != nil)
+                    Toggle(strict27 ? "Strict Academic Mode 2.7" : "Strict Academic Mode 2.6", isOn: $strict)
+                        .disabled(task != nil)
                     Button { reliability = true } label: { Image(systemName: "chart.bar.xaxis") }
                         .help("Evidence reliability")
                         .sheet(isPresented: $reliability) {

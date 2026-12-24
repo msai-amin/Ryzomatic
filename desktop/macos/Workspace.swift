@@ -63,6 +63,11 @@ struct Finding: Codable, Identifiable, Equatable {
     var direct: Bool?
     var checks: [EvidenceCheck]?
 
+    func references(_ book: UUID) -> Bool {
+        sources.contains { $0.book == book } ||
+            checks?.contains { $0.reviewSources?.contains { $0.book == book } == true } == true
+    }
+
     struct Draft: Decodable {
         let answer: String
         let sources: [Int]
@@ -236,7 +241,7 @@ struct Workspace: Codable, Equatable {
         favorites.remove(id)
         queue.remove(id)
         for i in shelves.indices { shelves[i].members.remove(id) }
-        findings.removeAll { $0.sources.contains { $0.book == id } }
+        findings.removeAll { $0.references(id) }
     }
     static func load(_ library: Library) throws -> Self {
         let url = library.root.appendingPathComponent("workspace.json")

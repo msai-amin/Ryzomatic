@@ -279,6 +279,30 @@ enum Acceptance {
         }
     }
 
+    static func strict928() async throws {
+        defer { OwnedWorkers.shared.shutdown() }
+        let model = Ollama(bundled: true)
+        let source = Evidence(book: UUID(), page: 0, quote: "The museum is in London.", scanned: false)
+        for version in [false, true] {
+            let (decision, _) = try await CrossEncoder.verifier.verify("Where is the museum?",
+                candidates: [source], proposal: "", strict27: version)
+            try require(decision.answer == "London", "Reader answer lost")
+        }
+        let denied = Evidence(book: UUID(), page: 1, quote: "Alice hired Bob in Rome.", scanned: false)
+        let result = try await model.extract(model: "unused", question: "Where was Alice hired by Bob?",
+                                             scope: "fixture", candidates: [denied])
+        try require(result.answer == Ollama.refusal && result.sources.isEmpty, "Rejection used as support")
+        try require(result.checks?.first?.category == "Contradicted" &&
+                    result.checks?.first?.reviewSources == [denied], "Missing contrary evidence")
+        var desk = Workspace()
+        desk.findings = [result]
+        desk = try JSONDecoder().decode(Workspace.self, from: JSONEncoder().encode(desk))
+        try require(desk.findings == [result], "Evidence changed on restore")
+        desk.forget(denied.book)
+        try require(desk.findings.isEmpty, "Forgotten passage survived in review data")
+        print("METRIC Strict 2.7: reader, refusal, review evidence, restore and deletion passed")
+    }
+
     static func verification(_ client: Ollama) async throws {
         let text = "The museum is in London."
         let evidence = Evidence(book: UUID(), page: 0, quote: text, scanned: false)

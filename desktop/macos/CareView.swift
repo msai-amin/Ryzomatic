@@ -11,6 +11,7 @@ struct CareView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("onboard091") private var onboard = false
     @AppStorage("strictAcademic") private var strict = false
+    @AppStorage("strictAcademic27") private var strict27 = false
     @AppStorage("dailyCopies") private var daily = true
     @AppStorage("readingContrast") private var contrast = false
     @AppStorage("accessibleReading") private var accessible = false
@@ -80,8 +81,14 @@ struct CareView: View {
                 if tab == 0 {
                     Section("Apple Silicon · " + (Offline.pro ? "Research Pro" : "Standard")) {
                         LabeledContent("Unified memory", value: ByteCountFormatter.string(fromByteCount: Int64(ProcessInfo.processInfo.physicalMemory), countStyle: .memory))
-                        Toggle("Strict Academic Mode 2.6", isOn: $strict)
+                        Toggle("Strict Academic Mode", isOn: $strict)
                             .help("Return verbatim evidence or abstain. Free-form AI drafting is disabled.")
+                        if strict {
+                            Picker("Verification", selection: $strict27) {
+                                Text("2.6").tag(false)
+                                Text("2.7 Preview").tag(true)
+                            }.pickerStyle(.segmented).disabled(!Offline.available)
+                        }
                         LabeledContent("Suggested model", value: recommended)
                         Button("Use suggested model") { model = recommended; result = "Selected " + recommended }
                         Toggle("Reduce indexing load on battery saver or high heat", isOn: $lowImpact)

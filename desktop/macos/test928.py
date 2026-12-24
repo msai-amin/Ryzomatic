@@ -1,0 +1,157 @@
+"""M1/M2 contracts, including the offline verifier protocol when --offline is specified."""
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import Mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fit928 import threshold
+from precision928 import decide928
+from premise928 import preflight, sentence_issue
+
+OFFLINE = "--offline" in sys.argv
+if OFFLINE:
+    sys.argv.remove("--offline")
+
+
+def reader(span):
+    return dict(span=span, alternatives=[span], margins=[12], margin=12)
+
+
+class Policy(unittest.TestCase):
+    def setUp(self):
+        self.v = Mock()
+        self.v.span.side_effect = lambda q, t: reader("Rome" if "Rome" in t else "Paris")
+        self.v.nli.return_value = dict(entailment=.98, neutral=.01, contradiction=.01)
+        self.fit = {"general": dict(rank=[5] + [0]*22, calibration={"curve": 1})}
+        self.gate = dict(weights=[5] + [0]*5, cutoff=.5, secondary=False)
+
+    def decide(self, *texts, q="Where is the museum?", proposal="", hashes=None):
+        ids = [str(i) for i in range(len(texts))]
+        return decide928(self.v, q, list(texts), proposal, self.fit, self.gate, ids, hashes or ids)
+
+    def test_agreement_and_margin_cannot_bypass_gate(self):
+        self.gate["weights"][0] = -5
+        result = self.decide("The museum is in Rome.", proposal="Rome")
+        self.assertEqual(result["category"], "Insufficient")
+        self.assertFalse(result["answer"])
+        self.assertLess(result["answerability"], .5)
+        self.assertTrue(result["audit"])
+
+    def test_other_reader_cannot_supply_an_answer(self):
+        self.gate["secondary"] = True
+        self.gate["weights"] += [0, 0]
+        self.v.secondary.return_value = reader("Paris")
+        result = self.decide("The museum is in Rome.", proposal="Paris")
+        self.assertEqual(result["answer"], "Rome")
+        self.v.secondary.assert_called_once()
+
+    def test_distinct_proof(self):
+        texts = ("The museum is in Rome.", "A second guide places the museum in Rome.")
+        self.assertEqual(self.decide(*texts)["category"], "Verified")
+        self.assertEqual(self.decide(*texts, hashes=["a", "a"])["category"], "Supported")
+        self.assertEqual(self.decide(texts[0], texts[0])["category"], "Supported")
+        self.assertEqual(self.decide(texts[0], "The museum is in Paris.")["category"], "Ambiguous")
+
+    def test_conflict_is_not_cherry_picked(self):
+        q = "Where did Alice hire Bob?"
+        result = self.decide("Alice hired Bob in Rome.", "Bob hired Alice in Paris.", q=q)
+        self.assertEqual(result["category"], "Ambiguous")
+        self.assertEqual((result["index"], result["counterpoint"]), (1, 0))
+        self.assertFalse(result["answer"])
+
+    def test_correction(self):
+        texts = ("Alice hired Bob. First account.", "Alice hired Bob. Second account.")
+        q = "Bob hired Alice?"
+        result = self.decide(*texts, q=q)
+        self.assertEqual(result["category"], "Corrected")
+        self.assertEqual(result["answer"], "Alice hired Bob")
+        for extra in ("Alice did not hire Bob.", "Bob hired Alice.", "Alice was hired by Bob."):
+            self.assertNotEqual(self.decide(*texts, extra, q=q)["category"], "Corrected")
+        self.assertEqual(self.decide(*texts, q=q, hashes=["x", "x"])["category"], "Contradicted")
+
+    def test_relationships_and_dates(self):
+        for q, t in [
+            ("Where did Alice teach Bob?", "Bob taught Alice in Rome."),
+            ("Where did Alice hire Bob?", "Alice hired David. Carol hired Bob."),
+            ("Where was Alice hired by Bob?", "Alice hired Bob in Rome."),
+            ("Where did Alice hire Bob in 2022?", "Alice hired Bob in 2018. Rome hosted a meeting in 2022."),
+            ("Why was Alpha larger than Beta?", "Beta was larger than Alpha."),
+            ("Did Alpha cause Beta?", "Alpha was associated with Beta."),
+            ("What caused the rise?", "No causal effect was reported."),
+            ("What happened to Alpha before Beta?", "Alpha after Beta was unexpected.")]:
+            self.assertTrue(preflight(q, t), (q, t))
+        self.assertTrue(sentence_issue("What happened in 1997?", "In 1996 sales improved."))
+        self.assertTrue(sentence_issue("What caused it?", "One theory was static electricity."))
+
+    def test_names_and_passives(self):
+        for q, t in [
+            ("When did Spain and Portugal join?", "Spain and Portugal joined in 1986."),
+            ("What was invented by Savery?", "A pump was invented by Savery."),
+            ("Where was Bob hired by Alice?", "Alice hired Bob in Rome."),
+            ("Where did Alice hire Bob?", "Bob was hired by Alice in Rome."),
+            ("Where was Andre born?", "Andr\u00e9 was born in Rome.")]:
+            self.assertFalse(preflight(q, t), (q, t))
+        self.assertTrue(preflight("Where did Andrew live?", "Andre lived in Rome."))
+
+    def test_no_loss_threshold(self):
+        rows = [dict(accepted=True, exact=True, correct=True, possible=True, prob=.2)] * 25
+        with self.assertRaises(ValueError):
+            threshold(rows)
+        rescued = [dict(accepted=False, exact=False, correct=True, possible=True, prob=.9)] * 10
+        result = threshold(rows + rescued)
+        self.assertLessEqual(result["cutoff"], .2)
+        self.assertEqual(result["after"][:2], [35, 35])
+
+    def test_template_controls(self):
+        for i in range(300):
+            year = 1800 + i
+            t = f"Alice hired Bob in {year}. The sample weighed {i+2} mg. The survey measured an association."
+            for q in (f"Who was hired in {year+1}?", f"Who weighed {i+2} kg?",
+                      f"Did every sample weigh {i+2} mg?", f"Who was not hired in {year}?",
+                      f"Bob hired Alice in {year} for what role?"):
+                self.assertFalse(self.decide(t, q=q)["answer"], q)
+        self.v.span.assert_not_called()
+
+    def test_correction_controls(self):
+        for year in range(1800, 2550):
+            a = f"Alice hired Bob in {year}. First account."
+            b = f"Alice hired Bob in {year}. Second account."
+            q = f"Bob hired Alice in {year}?"
+            good = self.decide(a, b, q=q)
+            self.assertEqual((good["category"], good["answer"]), ("Corrected", f"Alice hired Bob in {year}"))
+            bad = self.decide(a, b.replace(str(year), str(year+1)), q=q)
+            self.assertFalse(bad["answer"])
+        self.v.span.assert_not_called()
+
+
+@unittest.skipUnless(OFFLINE, "Needs staged offline verifier assets")
+class Worker(unittest.TestCase):
+    def test_protocol(self):
+        for ed in ("std", "pro"):
+            folder = Path(".build/928") / ed
+            place = dict(query="Where is the museum?", texts=["The museum is in London."])
+            conflict = dict(query="Why was Alpha larger than Beta?", texts=["Beta was larger than Alpha."])
+            reversed_event = dict(query="Bob hired Alice?", texts=["Alice hired Bob. A.", "Alice hired Bob. B."],
+                                  books=["a", "b"], digests=["one", "two"])
+            tasks = [place, dict(place, strict27=True), dict(conflict, strict27=True, screen=True),
+                     dict(conflict, strict27=True), dict(reversed_event, strict27=True),
+                     dict(place, strict27=True, digests=[]), place]
+            run = subprocess.run([folder/"Piper/runtime/bin/python", "-IB", folder/"Verifier/verify.py"],
+                                 input="".join(json.dumps(t)+"\n" for t in tasks), capture_output=True,
+                                 text=True, check=True, timeout=90)
+            old, new, screen, denied, fixed, error, again = map(json.loads, run.stdout.splitlines())
+            self.assertEqual(old["answer"], "London")
+            self.assertEqual(old, again)
+            self.assertEqual(new["answer"], "London")
+            self.assertEqual(screen, ["Opposite comparison"])
+            self.assertEqual(denied["category"], "Contradicted")
+            self.assertFalse(denied["answer"])
+            self.assertEqual(fixed["category"], "Corrected")
+            self.assertEqual(error["error"], "ValueError")
+
+
+if __name__ == "__main__":
+    unittest.main()

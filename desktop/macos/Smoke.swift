@@ -394,6 +394,10 @@ import AVFoundation
         }
     }
     @MainActor static func main() async throws {
+        if CommandLine.arguments.contains("--strict928") {
+            try await Acceptance.strict928()
+            return
+        }
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let library = Library(root: root)

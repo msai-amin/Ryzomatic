@@ -11,19 +11,26 @@ from tokenizers import Tokenizer
 
 class Verifier:
     def __init__(self, root):
+        self.root = Path(root)
+        self.models = {name: self._load(name) for name in ("qa", "nli")}
+        config = json.loads((self.root / "nli/config.json").read_text())
+        self.labels = [config["id2label"][str(i)].lower() for i in range(3)]
+        assert set(self.labels) == {"entailment", "neutral", "contradiction"}
+
+    def _load(self, name):
         options = ort.SessionOptions()
         options.intra_op_num_threads = 3
         options.inter_op_num_threads = 1
-        self.models = {}
-        for name in ("qa", "nli"):
-            folder = Path(root) / name
-            tokens = Tokenizer.from_file(str(folder / "tokenizer.json"))
-            tokens.enable_truncation(max_length=512)
-            session = ort.InferenceSession(str(folder / "model.onnx"), options, providers=["CPUExecutionProvider"])
-            self.models[name] = tokens, session
-        config = json.loads((Path(root) / "nli/config.json").read_text())
-        self.labels = [config["id2label"][str(i)].lower() for i in range(3)]
-        assert set(self.labels) == {"entailment", "neutral", "contradiction"}
+        folder = self.root / name
+        tokens = Tokenizer.from_file(str(folder / "tokenizer.json"))
+        tokens.enable_truncation(max_length=512)
+        session = ort.InferenceSession(str(folder / "model.onnx"), options, providers=["CPUExecutionProvider"])
+        return tokens, session
+
+    def secondary(self, question, text):
+        if "secondary" not in self.models:
+            self.models["secondary"] = self._load("secondary")
+        return self.span(question, text, "secondary")
 
     def infer(self, name, left, right):
         tokenizer, session = self.models[name]
@@ -40,12 +47,12 @@ class Verifier:
         return dict(zip(self.labels, (probs / sum(probs)).tolist()))
 
     @lru_cache(maxsize=96)
-    def span(self, question, text):
-        encoding, (start, end) = self.infer("qa", question, text)
+    def span(self, question, text, model="qa"):
+        encoding, (start, end) = self.infer(model, question, text)
         start, end = start[0], end[0]
         context = np.flatnonzero(np.array([s == 1 for s in encoding.sequence_ids]))
         if not len(context):
-            return {"span": "", "margin": -1000.0}
+            return {"span": "", "margin": -1000.0, "margins": [], "alternatives": []}
         # Compare one legal contiguous span to the model's no-answer token.
         starts = context[:, None]
         ends = starts + np.arange(40)
@@ -86,25 +93,34 @@ if __name__ == "__main__":
     verifier = Verifier(Path(__file__).resolve().parent)
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     from precision927 import decide927, preflight
+    from precision928 import decide928
+    from premise928 import preflight as screen928
     from science927 import classify
 
     def load(name):
         return json.loads(Path(__file__).with_name(name).read_text())
     science = load("science927.json")
     fit = load("confidence927.json")
+    gate = load("answerability928.json")
+    if gate["edition"] != fit["edition"]:
+        raise ValueError("Answerability profile does not match the installed reader")
 
     for line in sys.stdin.buffer:
         try:
             payload = json.loads(line)
+            strict27 = payload.get("strict27") is True
             if payload.get("screen"):
-                result = [preflight(payload["query"],text) for text in payload["texts"]]
+                screen = screen928 if strict27 else preflight
+                result = [screen(payload["query"],text) for text in payload["texts"]]
             elif "claim" in payload:
                 result = (classify(verifier,payload["claim"],payload["text"],science)
                           if payload.get("scientific") else verifier.nli(payload["text"],payload["claim"]))
             else:
-                result = decide927(verifier,payload["query"],payload["texts"],payload.get("proposed",""),
-                                   fit,books=payload.get("books"),digests=payload.get("digests"),
-                                   academic=payload.get("academic"))
+                decide_policy = decide928 if strict27 else decide927
+                options = {"gate": gate} if strict27 else {}
+                result = decide_policy(verifier, payload["query"], payload["texts"], payload.get("proposed", ""),
+                                       fit, books=payload.get("books"), digests=payload.get("digests"),
+                                       academic=payload.get("academic"), **options)
 
             print(json.dumps(result, allow_nan=False), flush=True)
         except Exception as error:

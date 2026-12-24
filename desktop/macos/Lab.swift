@@ -102,7 +102,7 @@ struct Lab: Codable, Equatable {
         links.removeAll { $0.from == Knowledge.document(id) || $0.to == Knowledge.document(id) }
         notes.removeAll { $0.source?.book == id }
         func uses(_ r: Run) -> Bool {
-            r.findings.contains { $0.sources.contains { $0.book == id } } ||
+            r.findings.contains { $0.references(id) } ||
             r.traces?.contains { $0.candidates.contains { $0.book == id } } == true
         }
         if let r = run, uses(r) { run = nil }

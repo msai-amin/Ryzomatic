@@ -212,6 +212,14 @@ struct FindingsView: View {
                                     Text(category + " · " + check.reason)
                                         .font(.callout).foregroundStyle(check.accepted ? Color.secondary : .orange)
                                         .textSelection(.enabled)
+                                    if let review = check.reviewSources {
+                                        ForEach(review.indices, id: \.self) { n in
+                                            let passage = review[n]
+                                            let title = books.first { $0.id == passage.book }?.title ?? "Unavailable"
+                                            Button("Review \(title) · p. \(passage.page + 1)") { jump(passage) }
+                                                .buttonStyle(.link)
+                                        }
+                                    }
                                 }
                             }
                         }
