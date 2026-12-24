@@ -18,7 +18,16 @@ func launch(_ cycle: Int) throws -> Bool {
     process.executableURL = URL(fileURLWithPath: "/usr/bin/sandbox-exec")
     process.arguments = ["-p", policy, binary.path]
     process.environment = ["HOME":home.path, "CFFIXED_USER_HOME":home.path, "TMPDIR":home.path, "PATH":"/usr/bin:/bin"]
+    let external = CommandLine.arguments.contains("--external")
+    if external && cycle % 2 == 1 {
+        process.arguments?.append(contentsOf:["-onboard091","YES"])
+    }
     let probe = CommandLine.arguments.contains("--menu")
+    if CommandLine.arguments.contains("--work") {
+        let fixture = URL(fileURLWithPath:"../../docs/architecture/SMART_READER_DATABASE_GUIDE.pdf")
+        try file.copyItem(at:fixture,to:home.appendingPathComponent("fixture.pdf"))
+        process.environment?["RYZOMATIC_WORK"] = ["inference","narration","export","OCR","indexing"][cycle % 5]
+    }
     let request = home.appendingPathComponent("quit-request")
     if probe { process.environment?["RYZOMATIC_TEST_REQUEST"] = request.path }
     let clock = ContinuousClock()
@@ -40,17 +49,26 @@ func launch(_ cycle: Int) throws -> Bool {
     }
     if let elapsed { print("METRIC first window:", elapsed) }
     else { print("No full-size app window detected") }
+    for _ in 0..<100 where process.isRunning && !file.fileExists(atPath: home.appendingPathComponent("Library/Application Support/Ryzomatic/.reader.lock").path) {
+        Thread.sleep(forTimeInterval: 0.01)
+    }
     var forced = false
     let launched = file.fileExists(atPath: home.appendingPathComponent("Library/Application Support/Ryzomatic/.reader.lock").path)
     print("Isolated library opened:", launched)
     if process.isRunning {
         let pid = process.processIdentifier
+        let requested = clock.now
         let keyboard = cycle < 2 && CGPreflightPostEventAccess()
         var route = "application"
         if probe {
-            let key = cycle.isMultiple(of:2) ? "q" : "w"
+            let key = ["q","w","close","terminate"][cycle % 4]
             route = "Command-" + key.uppercased()
             try key.write(to:request,atomically:true,encoding:.utf8)
+        } else if external {
+            route = cycle.isMultiple(of:2) ? "external-first-run" : "external-onboarded"
+            let app = NSRunningApplication(processIdentifier:pid)
+            print("Registered:",app != nil,"Launched:",app?.isFinishedLaunching == true)
+            print("External quit delivered:",app?.terminate() == true)
         } else if keyboard {
             route = cycle == 0 ? "Command-Q" : "Command-W"
             let key: CGKeyCode = cycle == 0 ? 12 : 13
@@ -73,6 +91,9 @@ func launch(_ cycle: Int) throws -> Bool {
             process.terminate()
             for _ in 0..<150 where process.isRunning { Thread.sleep(forTimeInterval: 0.02) }
             if process.isRunning { kill(pid,SIGKILL) }
+        }
+        if !forced {
+            print("METRIC shutdown:",requested.duration(to: clock.now))
         }
     }
     process.waitUntilExit()

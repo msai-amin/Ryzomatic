@@ -153,7 +153,7 @@ enum Acceptance {
     }
 
     static func corpus(_ research: Research) async throws -> (Library,[Book]) {
-        let base = URL(fileURLWithPath: ".build/924")
+        let base = URL(fileURLWithPath: ".build/925")
         let directory = base.appendingPathComponent("papers")
         let urls = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "pdf" }.sorted { $0.path < $1.path }
@@ -220,6 +220,35 @@ enum Acceptance {
         if CommandLine.arguments.contains("--corpus") {
             let (store,all) = try await corpus(research)
             corpusIDs = Set(all.map(\.id))
+            if CommandLine.arguments.contains("--reviewed") {
+                struct Review: Decodable {
+                    let id, file, sha256, question, answer, quote: String
+                    let page: Int
+                    let reviewed: Bool
+                }
+                let bytes = try Data(contentsOf:URL(fileURLWithPath:"review925.json"))
+                let labels = try JSONDecoder().decode([Review].self,from:bytes)
+                try require(labels.count == 198 && Set(labels.map(\.question)).count == 198, "Incomplete PDF review")
+                for item in labels {
+                    guard item.reviewed, item.page>0, !item.question.isEmpty, !item.answer.isEmpty,
+                          item.quote.contains(item.answer), let book=all.first(where:{ $0.name==item.file }),
+                          try Maintenance.hash(store.file(book))==item.sha256,
+                          let page=try store.read(book).page(at:item.page-1)?.string,
+                          page.contains(item.quote) else { throw LocalError("Invalid PDF label: "+item.id) }
+                    let candidates = try await client.ranked(item.question,engine:research,ids:corpusIDs)
+                    let finding = try await client.extract(model:Offline.pro ? "qwen3:8b" : "llama3.2:1b",
+                                                           question:item.question,scope:"papers",candidates:candidates)
+                    let located = finding.sources.contains { source in
+                        guard source.book==book.id, source.page==item.page-1,
+                              let range=source.locate(in:page) else { return false }
+                        let focus = source.focus(in:range)
+                        let expected = (page as NSString).range(of:item.quote,options:.literal)
+                        return NSIntersectionRange(focus,expected).length>0 &&
+                            (page as NSString).substring(with:focus).contains(item.answer)
+                    }
+                    print("METRIC PDF QA",item.id,"correct",finding.answer==item.answer,"located",located)
+                }
+            }
             for name in ["1706.03762.pdf","1810.04805.pdf"] {
                 guard let b = all.first(where: { $0.name == name }) else { throw LocalError("Missing reference paper") }
                 try FileManager.default.copyItem(at: store.file(b),to: library.file(b))
@@ -241,7 +270,10 @@ enum Acceptance {
             var trace = false
             if let e = answer.sources.first, e.book == books[i].id,
                let page = try library.read(books[i]).page(at:e.page)?.string {
-                trace = e.locate(in:page) != nil && e.quote.contains(answer.answer)
+                if let range = e.locate(in:page) {
+                    let focus = e.focus(in:range)
+                    trace = (page as NSString).substring(with:focus).contains(answer.answer)
+                }
             }
             print("METRIC PDF QA", fixture.0, "correct",answer.answer.contains(fixture.2),"located",trace,answer.checks?.first?.reason ?? "")
         }

@@ -68,10 +68,12 @@ enum PageLayout {
         }
         var blocks: [Block] = []
         for line in lines {
-            let title = heading(line.text)
-            if let title, !["Table","Figure"].contains(title) { section = title }
+            let note = !line.bounds.isEmpty && line.bounds.maxY < frame.minY + frame.height*0.22
+                && line.text.firstMatch(of: #/^(?:[\d]{1,2}[.)]?|[*†‡])\s+\p{L}/#) != nil
+            let title = note ? "Footnote" : heading(line.text)
+            if let title, !["Table","Figure","Footnote"].contains(title) { section = title }
             let kind = title ?? section
-            if let last = blocks.last, last.section == kind, NSMaxRange(last.range)==line.range.location {
+            if kind != "Footnote", let last = blocks.last, last.section == kind, NSMaxRange(last.range)==line.range.location {
                 blocks[blocks.count-1] = Block(range:NSUnionRange(last.range,line.range),section:kind)
             } else { blocks.append(Block(range:line.range,section:kind)) }
         }

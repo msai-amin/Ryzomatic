@@ -3,6 +3,11 @@ import PDFKit
 import UniformTypeIdentifiers
 
 final class ReaderDelegate: NSObject, NSApplicationDelegate {
+    static let started = ProcessInfo.processInfo.systemUptime
+    override init() {
+        super.init()
+        _ = Self.started
+    }
     private var terminationSignal: DispatchSourceSignal?
     enum Phase { case launching, ready, cancelling, persisting, stopping, stopped }
     private(set) var phase = Phase.launching
@@ -31,17 +36,30 @@ final class ReaderDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        prepareExit()
-        return saveFailed ? .terminateCancel : .terminateNow
+        prepareExit(asyncShutdown: true)
+        if saveFailed { return .terminateCancel }
+        return phase == .stopping ? .terminateLater : .terminateNow
     }
 
-    private func prepareExit() {
+    private func prepareExit(asyncShutdown: Bool = false) {
         guard phase == .ready || phase == .launching else { return }
         phase = .cancelling
         saveFailed = false
         NotificationCenter.default.post(name: .prepareReaderExit, object: self)
         if saveFailed { phase = .ready; return }
         phase = .stopping
+        if asyncShutdown && OwnedWorkers.shared.hasRunningChildren {
+            DispatchQueue.global(qos:.userInitiated).async {
+                OwnedWorkers.shared.shutdown()
+                RunLoop.main.perform(inModes:[.common,.modalPanel]) {
+                    MainActor.assumeIsolated {
+                        self.phase = .stopped
+                        NSApp.reply(toApplicationShouldTerminate: true)
+                    }
+                }
+            }
+            return
+        }
         OwnedWorkers.shared.shutdown()
         phase = .stopped
     }
@@ -230,11 +248,16 @@ struct Reader: View {
         .task {
             do {
                 try lease.claim(library.root)
-                try QuitJournal.recover(library)
-                books = try library.load()
-                desk = try Workspace.load(library)
+                let restored = try await Task.detached(priority: .userInitiated) { [library] in
+                    try QuitJournal.recover(library)
+                    return try (library.load(), Workspace.load(library))
+                }.value
+                try Task.checkCancellation()
+                books = restored.0
+                desk = restored.1
                 if voice.hasPrefix("kokoro:") && !Speech.kokoro { voice = Speech.defaultVoice }
                 ready = true
+                NSLog("Reader ready %.3f seconds after launch", ProcessInfo.processInfo.systemUptime - ReaderDelegate.started)
                 selected = books.first(where: { $0.id.uuidString == lastBook })?.id ?? books.first?.id
 #if !NATIVE_QUIT_TEST
                 if Offline.available && !onboard { care = true }
@@ -347,6 +370,11 @@ struct Reader: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .PDFViewSelectionChanged, object: pdf)) { _ in
             selection = pdf.currentSelection?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { notice in
+            guard ready, let window = notice.object as? NSWindow, window == pdf.window else { return }
+            do { try QuitJournal.persist(books,desk,in:library) }
+            catch { problem = error.localizedDescription }
         }
         .onReceive(NotificationCenter.default.publisher(for: .prepareReaderExit)) { notice in
             exportQueue.removeAll()
@@ -747,7 +775,7 @@ struct Reader: View {
                     Button("Start Ollama") { Task { await start() } }.disabled(starting)
                 }
                 HStack {
-                    Toggle("Strict Academic Mode 2.3", isOn: $strict).disabled(task != nil)
+                    Toggle("Strict Academic Mode 2.4", isOn: $strict).disabled(task != nil)
                     Button { reliability = true } label: { Image(systemName: "chart.bar.xaxis") }
                         .help("Evidence reliability")
                         .sheet(isPresented: $reliability) {
@@ -925,7 +953,7 @@ struct Reader: View {
             return
         }
         if source.scanned { ocrQuote = source.quote; showOCR = true }
-        else if let match = p.selection(for: range) {
+        else if let match = p.selection(for: source.focus(in: range)) {
             accessible = false
             pdf.setCurrentSelection(match, animate: false)
             pdf.go(to: match.bounds(for: p), on: p)

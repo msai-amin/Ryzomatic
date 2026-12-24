@@ -36,6 +36,7 @@ struct ConfidenceSignals: Codable, Equatable {
 
 struct SpanDecision: Decodable {
     struct Alternative: Decodable { let index: Int; let span: String }
+    let second: Int?
     let category: String
     let alternatives: [Alternative]?
     let index: Int
@@ -74,13 +75,14 @@ extension CrossEncoder {
 
     func preflight(_ query: String, _ candidates: [Evidence]) throws -> [String] {
         let payload: [String:Any] = ["screen":true, "query":String(query.prefix(800)),
-                                     "texts":candidates.prefix(5).map { String($0.quote.prefix(1800)) }]
+                                     "texts":candidates.prefix(10).map { String($0.quote.prefix(1800)) }]
         return try JSONDecoder().decode([String].self,from:exchange(JSONSerialization.data(withJSONObject:payload)))
     }
 
     func verify(_ question: String, candidates: [Evidence], proposal: String) throws -> (SpanDecision, InferenceScores) {
         let payload: [String:Any] = ["query": String(question.prefix(800)), "proposed": proposal,
-                                      "texts": candidates.prefix(5).map { String($0.quote.prefix(1800)) }]
+                                      "books": candidates.prefix(10).map { $0.book.uuidString },
+                                      "texts": candidates.prefix(10).map { String($0.quote.prefix(1800)) }]
         let data = try exchange(JSONSerialization.data(withJSONObject: payload))
         let decoder = JSONDecoder()
         return try (decoder.decode(SpanDecision.self, from: data), decoder.decode(InferenceScores.self, from: data))
@@ -100,15 +102,26 @@ extension Ollama {
         let draft = try await proposeSpan(model: model, question: question, scope: scope, candidates: admissible)
         let proposal = draft.direct == true ? draft.answer : ""
         let (decision, scores) = try await CrossEncoder.verifier.verify(question, candidates: candidates, proposal: proposal)
-        guard candidates.prefix(5).indices.contains(decision.index) else { throw LocalError("Invalid verification source.") }
-        let source = candidates[decision.index]
+        guard candidates.prefix(10).indices.contains(decision.index) else { throw LocalError("Invalid verification source.") }
+        var source = candidates[decision.index]
+        if source.origin != nil && !decision.answer.isEmpty { source.answerSpan = decision.answer }
         let accepted = !decision.answer.isEmpty && decision.answer == decision.span &&
             source.quote.prefix(1800).range(of: decision.answer, options: .literal) != nil
         if accepted {
-            result = Finding(question: question, scope: scope, answer: decision.answer, sources: [source], direct: true)
+            var sources = [source]
+            if decision.category == "Corrected" {
+                guard let second = decision.second, candidates.prefix(10).indices.contains(second),
+                      candidates[second].book != source.book,
+                      candidates[second].quote.contains(decision.answer) else { return result }
+                var corroboration = candidates[second]
+                corroboration.answerSpan = decision.answer
+                sources.append(corroboration)
+            }
+            let label = decision.category == "Corrected" ? "Correction: " : ""
+            result = Finding(question: question, scope: scope, answer: label + decision.answer, sources: sources, direct: true)
         }
         var reason = decision.reason
-        for alternative in decision.alternatives ?? [] where candidates.prefix(5).indices.contains(alternative.index) {
+        for alternative in decision.alternatives ?? [] where candidates.prefix(10).indices.contains(alternative.index) {
             let e = candidates[alternative.index]
             if e.quote.contains(alternative.span) {
                 reason += " · p. \(e.page+1): \(alternative.span.prefix(120))"
@@ -119,7 +132,7 @@ extension Ollama {
         result.checks = [.init(question: question, candidates: candidates.count, rank: decision.index + 1,
                                margin: decision.margin, scores: scores,
                                agreement: decision.generated == true && decision.extracted == true,
-                               accepted: accepted, confidence: decision.confidence, explanation: reason,
+                               accepted: accepted, confidence: decision.category == "Corrected" ? nil : decision.confidence, explanation: reason,
                                category: decision.category, signals: signals, origin: source.origin)]
         return result
     }

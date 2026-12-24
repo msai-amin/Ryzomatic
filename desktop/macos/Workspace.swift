@@ -8,6 +8,16 @@ struct Evidence: Codable, Hashable {
     var offset: Int? = nil
     var origin: CitationOrigin? = nil
 
+    var answerSpan: String? = nil
+
+    func focus(in range: NSRange) -> NSRange {
+        guard let answerSpan, !answerSpan.isEmpty, range.length == quote.utf16.count,
+              quote.components(separatedBy: answerSpan).count == 2 else { return range }
+        let local = (quote as NSString).range(of: answerSpan, options: .literal)
+        guard local.location != NSNotFound else { return range }
+        return NSRange(location:range.location+local.location,length:local.length)
+    }
+
     func locate(in text: String) -> NSRange? {
         let source = text as NSString
         guard !quote.isEmpty else { return nil }
@@ -15,6 +25,7 @@ struct Evidence: Codable, Hashable {
             let span = NSRange(location: offset, length: quote.utf16.count)
             if source.substring(with: span) == quote { return span }
         }
+        guard text.components(separatedBy:quote).count == 2 else { return nil }
         let span = source.range(of: quote, options: .literal)
         return span.location == NSNotFound ? nil : span
     }

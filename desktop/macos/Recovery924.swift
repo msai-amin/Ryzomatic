@@ -8,6 +8,13 @@ import Foundation
               !Integrity.issues("The effect was significant", "The effect was not statistically significant").isEmpty,
               Integrity.issues("The effect was not significant", "The effect was not significant").isEmpty
         else { throw LocalError("Layout or scientific checks regressed") }
+        let source = Evidence(book: UUID(),page:0,quote:"Value 42.",scanned:false,offset:10,answerSpan:"42")
+        let repeated = "Value 42. Value 42."
+        var ambiguous = source
+        ambiguous.offset = nil
+        guard let range = source.locate(in:repeated), range.location==10,
+              source.focus(in:range)==NSRange(location:16,length:2),
+              ambiguous.locate(in:repeated)==nil else { throw LocalError("Unsafe citation") }
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let library = Library(root:root)
         defer { try? FileManager.default.removeItem(at:root) }
@@ -33,6 +40,13 @@ import Foundation
         guard try ExportCheckpoint.load(library)?.page==12 else { throw LocalError("Missing restart point") }
         try ExportCheckpoint.clear(library)
         guard try ExportCheckpoint.load(library)==nil else { throw LocalError("Cancellation left restart point") }
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath:"/bin/sleep")
+        child.arguments = ["60"]
+        try OwnedWorkers.shared.run(child)
+        guard OwnedWorkers.shared.hasRunningChildren else { throw LocalError("Missing child") }
+        OwnedWorkers.shared.shutdown()
+        guard !child.isRunning, !OwnedWorkers.shared.hasRunningChildren else { throw LocalError("Leaked child") }
         print("Recovery journal, newer workspace and audiobook checkpoint passed")
     }
 }

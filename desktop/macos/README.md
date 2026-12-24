@@ -1,4 +1,4 @@
-# Ryzomatic for macOS 0.9.2.4
+# Ryzomatic for macOS 0.9.2.5
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
@@ -11,6 +11,24 @@ From the repository root:
 
 The app is ad-hoc signed for the build machine, not notarized for distribution.
 Quit the app before replacing an installed copy.
+
+## 0.9.2.5 release candidate
+
+**Testing only.** See [the release report](ACCEPTANCE-0.9.2.5.md) and
+[reproduction steps](TESTING-925.md). Both editions use the same local library.
+Make a backup before testing; quit one edition before opening the other.
+
+Strict Academic Mode 2.4 examines up to ten passages. A correction is a
+literal statement of a reversed relationship found in two books. Verify
+that the books are independent: different files can repeat a common source.
+Other unsupported premises are withheld, not rewritten. The historical
+calibration chart uses old labeled QA responses, not labels for your library.
+The distribution next to it covers the currently selected findings.
+
+Newly indexed evidence stores a source fingerprint, available PDF geometry
+and an optional exact answer span. The reader selects the whole passage when
+the answer repeats inside it. Ambiguous stale excerpts without valid offsets
+are rejected. A changed source still requires reindexing and a new query.
 
 ## 0.9.2.4 release candidate
 
@@ -129,7 +147,7 @@ On Apple Silicon, run `bash desktop/macos/offline-dmg.sh` from the repository ro
 The build host needs Homebrew Ollama, uv, jq, the standard llama3.2:1b model
 (ollama pull llama3.2:1b) and the environment from setup-piper.sh. The script
 fetches Ollama, Kokoro ONNX and the voice bank, verifies the runtime and
-model digests, and creates .build/Ryzomatic-0.9.2.4-Standard-arm64-offline.dmg.
+model digests, and creates .build/Ryzomatic-0.9.2.5-Standard-arm64-offline.dmg.
 For Research Pro, also run `ollama pull qwen3:8b`, then build with
 `bash desktop/macos/offline-dmg.sh Research-Pro`. The Pro image includes both
 models and their license files. Standard and Research Pro have distinct application names and

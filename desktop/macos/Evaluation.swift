@@ -77,13 +77,14 @@ import Foundation
                 sample += (0..<250).map { group[$0 * group.count / 250] }
             }
         }
-        let current = CommandLine.arguments.contains("--924")
+        let next = CommandLine.arguments.contains("--925")
+        let current = next || CommandLine.arguments.contains("--924")
         let frozen = current || CommandLine.arguments.contains("--frozen")
         if frozen {
-            let ids = try JSONDecoder().decode([String].self, from: Data(contentsOf: URL(fileURLWithPath: current ? "questions924.json" : "questions923.json")))
+            let ids = try JSONDecoder().decode([String].self, from: Data(contentsOf: URL(fileURLWithPath: next ? "questions925.json" : current ? "questions924.json" : "questions923.json")))
             let byID = Dictionary(uniqueKeysWithValues: pairs.map { ($0.1.id,$0) })
             sample = ids.compactMap { byID[$0] }
-            guard Set(ids).count == (current ? 2000 : 1000), sample.count == ids.count else { throw LocalError("Invalid frozen set") }
+            guard Set(ids).count == (next ? 3000 : current ? 2000 : 1000), sample.count == ids.count else { throw LocalError("Invalid frozen set") }
         }
         let trial = CommandLine.arguments.contains("--trial")
         if trial {
@@ -129,7 +130,7 @@ import Foundation
             if (try? await client.models().contains("qwen3:8b")) == true { break }
             try await Task.sleep(for: .milliseconds(300))
         }
-        let names = trial ? ["llama3.2:1b","qwen3:1.7b","gemma3:4b","qwen3:8b","qwen3:14b","llama3.1:8b"] : only4 || CommandLine.arguments.contains("--stock4") ? ["qwen3:4b"] : ["llama3.2:1b","qwen3:8b"]
+        let names = CommandLine.arguments.contains("--pro-only") ? ["qwen3:8b"] : CommandLine.arguments.contains("--std-only") ? ["llama3.2:1b"] : trial ? ["llama3.2:1b","qwen3:1.7b","gemma3:4b","qwen3:8b","qwen3:14b","llama3.1:8b"] : only4 || CommandLine.arguments.contains("--stock4") ? ["qwen3:4b"] : ["llama3.2:1b","qwen3:8b"]
         for model in names {
             if trial, !(try await client.models()).contains(model) { print("Missing",model); continue }
             var peak = 0

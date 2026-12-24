@@ -1,4 +1,43 @@
 import SwiftUI
+import Charts
+
+private struct CalibrationPanel: View {
+    let estimates: [Double]
+    private struct Profile: Decodable { let validation: [[Double]] }
+    private static let bins: [[Double]] = {
+        let file = Offline.root.appendingPathComponent("Verifier/confidence925.json")
+        guard let data = try? Data(contentsOf:file),
+              let profile = try? JSONDecoder().decode(Profile.self,from:data) else { return [] }
+        return profile.validation.filter { $0.count == 3 && $0.allSatisfy { $0.isFinite } }
+    }()
+
+    var body: some View {
+        HStack(spacing:24) {
+            VStack(alignment:.leading) {
+                Text("Returned answers by confidence").font(.headline)
+                Chart(0..<10,id: \.self) { i in
+                    let n = estimates.filter { min(9,Int($0*10)) == i }.count
+                    BarMark(x:.value("Confidence",Double(i)*0.1 + 0.05), y:.value("Answers",n))
+                }.chartXScale(domain:0...1)
+            }
+            if !Self.bins.isEmpty {
+                VStack(alignment:.leading) {
+                    Text("Historical QA calibration").font(.headline)
+                    Chart {
+                        ForEach(0...1,id: \.self) { end in
+                            LineMark(x:.value("Estimate",Double(end)),y:.value("Exact",Double(end)))
+                                .foregroundStyle(.secondary)
+                        }
+                        ForEach(Self.bins.indices,id: \.self) { i in
+                            PointMark(x:.value("Estimate",Self.bins[i][0]),y:.value("Exact",Self.bins[i][1]))
+                                .foregroundStyle(.teal)
+                        }
+                    }.chartXScale(domain:0...1).chartYScale(domain:0...1)
+                }
+            }
+        }.frame(height:130)
+    }
+}
 
 struct ReliabilityView: View {
     @Environment(\.dismiss) private var dismiss
@@ -21,6 +60,7 @@ struct ReliabilityView: View {
                 Text("Evidence coverage: \(accepted.count)/\(rows.count) answered  ·  \(supported) supported by NLI  ·  \(conflicts) potential conflicts")
                 Text("Reader margin compares the best span with no answer. NLI estimates support for the question and span, not factual accuracy.")
                     .foregroundStyle(.secondary)
+                CalibrationPanel(estimates:accepted.compactMap(\.confidence))
                 List(rows.indices.reversed(), id: \.self) { index in
                     let check = rows[index]
                     VStack(alignment: .leading, spacing: 5) {
@@ -48,6 +88,6 @@ struct ReliabilityView: View {
                     }.padding(.vertical, 5)
                 }
             }
-        }.padding(22).frame(width: 650, height: 480)
+        }.padding(22).frame(minWidth: 650, idealWidth: 730, minHeight: 570, idealHeight: 660)
     }
 }

@@ -32,6 +32,7 @@ class Verifier:
         return row, session.run(None, {item.name: np.array([inputs[item.name]], dtype=np.int64)
                                         for item in session.get_inputs()})
 
+    @lru_cache(maxsize=96)
     def nli(self, evidence, claim):
         _, logits = self.infer("nli", evidence, claim)
         x = logits[0][0]
@@ -82,8 +83,8 @@ def decide(signal, proposed, threshold):
 if __name__ == "__main__":
     verifier = Verifier(Path(__file__).resolve().parent)
     sys.path.insert(0,str(Path(__file__).resolve().parent))
-    from evidence923 import scientific
-    from precision924 import decide924, screen
+    from precision925 import classify, decide925, preflight
+
     def load(name):
         return json.loads(Path(__file__).with_name(name).read_text())
     calibration = load("calibration-std.json")
@@ -91,17 +92,18 @@ if __name__ == "__main__":
         calibration.update(load("calibration-pro.json"))
     science = load("science-weights.json")
     profile = load("confidence.json")
+    fit = load("confidence925.json")
     policy = json.loads(Path(__file__).with_name("policy.json").read_text())
     for line in sys.stdin.buffer:
         try:
             payload = json.loads(line)
             if payload.get("screen"):
-                result = [screen(payload["query"],text) for text in payload["texts"]]
+                result = [preflight(payload["query"],text) for text in payload["texts"]]
             elif "claim" in payload:
-                result = (scientific(verifier,payload["claim"],payload["text"],science)
+                result = (classify(verifier,payload["claim"],payload["text"],science)
                           if payload.get("scientific") else verifier.nli(payload["text"],payload["claim"]))
             else:
-                result = decide924(verifier,payload["query"],payload["texts"],payload.get("proposed",""),policy,calibration,profile)
+                result = decide925(verifier,payload["query"],payload["texts"],payload.get("proposed",""),policy,calibration,profile,fit,books=payload.get("books"))
 
             print(json.dumps(result, allow_nan=False), flush=True)
         except Exception as error:

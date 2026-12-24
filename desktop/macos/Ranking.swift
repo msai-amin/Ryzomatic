@@ -65,7 +65,11 @@ actor CrossEncoder {
         guard scores.count == pool.count else { throw LocalError("Incomplete reranking response.") }
         try Task.checkCancellation()
         let ordered = pool.indices.filter { scores[$0] > -10 }.sorted { scores[$0] - Double($0)*0.025 > scores[$1] - Double($1)*0.025 }
-        return ordered.prefix(10).map { pool[$0] }
+        var seen = Set<String>()
+        return ordered.compactMap { i -> Evidence? in
+            let key = PageLayout.searchText(pool[i].quote).lowercased()
+            return seen.insert(key).inserted ? pool[i] : nil
+        }.prefix(10).map { $0 }
     }
 }
 

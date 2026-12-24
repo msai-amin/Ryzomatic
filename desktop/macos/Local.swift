@@ -98,6 +98,12 @@ final class OwnedWorkers: @unchecked Sendable {
         children.append(child)
     }
 
+    var hasRunningChildren: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return children.contains { $0.isRunning }
+    }
+
     func shutdown() {
         lock.lock()
         guard phase != .stopping && phase != .stopped else { lock.unlock(); return }
@@ -318,8 +324,15 @@ final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVA
         return try VoiceWorker(python: python, weights: weights,
                                voice: voice == piperID ? "piper" : String(voice.dropFirst(7)), rate: rate)
     }
-    let voices = AVSpeechSynthesisVoice.speechVoices().sorted { $0.name < $1.name }
-    private let synth = AVSpeechSynthesizer()
+    lazy var voices = AVSpeechSynthesisVoice.speechVoices().sorted { $0.name < $1.name }
+    private var synthesizer: AVSpeechSynthesizer?
+    private var synth: AVSpeechSynthesizer {
+        if let synthesizer { return synthesizer }
+        let instance = AVSpeechSynthesizer()
+        instance.delegate = self
+        synthesizer = instance
+        return instance
+    }
     private var warm: (voice: String, rate: Double, worker: VoiceWorker)?
     private var expiry: Task<Void,Never>?
     private var worker: VoiceWorker?
@@ -336,7 +349,7 @@ final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVA
 
     override init() {
         super.init()
-        synth.delegate = self
+
     }
     func read(_ text: String, voice: String, rate: Double, dictionary: Pronunciations = Pronunciations()) {
         var lines = Narration.sentences(text)[...]
@@ -429,7 +442,7 @@ final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVA
         player?.stop()
         player = nil
         current = nil
-        synth.stopSpeaking(at: .immediate)
+        synthesizer?.stopSpeaking(at: .immediate)
         finish?()
         finish = nil
         caption = nil

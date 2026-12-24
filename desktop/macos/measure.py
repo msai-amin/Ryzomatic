@@ -17,7 +17,11 @@ edition = sys.argv[3] if len(sys.argv)>3 else None
 v = Verifier(Path(".build/922/proModels") if edition=="pro" else base)
 if edition:
     from evidence923 import resolve, scientific
-    latest = "--924" in sys.argv
+    current = "--925" in sys.argv
+    if current:
+        from precision925 import decide925, classify
+        fit = json.loads((here/("confidence925-"+edition+".json")).read_text())
+    latest = current or "--924" in sys.argv
     if latest:
         from precision924 import decide924
         profile = json.loads((here/("confidence-"+edition+".json")).read_text())
@@ -42,7 +46,7 @@ def science():
         key, annotations = next(iter(c["evidence"].items()))
         annotation = annotations[0]
         proof = " ".join(docs[key][i] for i in annotation["sentences"])
-        scores = scientific(v,c["claim"],proof,weights) if edition else v.nli(proof,c["claim"])
+        scores = (classify if current else scientific)(v,c["claim"],proof,weights) if edition else v.nli(proof,c["claim"])
         predicted = max(scores, key=scores.get)
         gold = {"SUPPORT":"entailment", "CONTRADICT":"contradiction"}[annotation["label"]]
         rows.append(["SciFact", c["id"], gold, predicted, int(gold == predicted)])
@@ -61,17 +65,17 @@ def science():
     simple = [(i,x["question"],x["support"],x["correct_answer"]) for i,x in enumerate(sciq)
               if x["support"] and x["correct_answer"].lower() in x["support"].lower()]
     for name, group in [("QASPER",questions), ("SciQ",simple)]:
-        for key, question, context, expected in group[:100]:
+        for key, question, context, expected in group[:250 if edition and current else 100]:
             if edition:
                 args = (v,question[:800],[context[:1800]],"",policy,cal)
-                answer = (decide924(*args,profile) if latest else resolve(*args))["answer"]
+                answer = (decide925(*args,profile,fit) if current else decide924(*args,profile) if latest else resolve(*args))["answer"]
             else:
                 result = v.check(question, [context])
                 answer = decide(result, "", threshold)
             rows.append([name,key,"extractive", "answered" if answer else "abstained", int(norm(answer)==norm(expected))])
         subset = [r for r in rows if r[0] == name]
         print(name, len(subset), sum(x[-1] for x in subset), flush=True)
-    with (Path(("science924-" if latest else "science923-")+edition+".csv") if edition else root / "science.csv").open("w", newline="") as f:
+    with (Path(("science925-" if current else "science924-" if latest else "science923-")+edition+".csv") if edition else root / "science.csv").open("w", newline="") as f:
         writer = csv.writer(f,lineterminator="\n")
         writer.writerow(["dataset","id","target","decision","correct"])
         writer.writerows(rows)

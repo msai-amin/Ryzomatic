@@ -91,6 +91,12 @@ bash verifiers.sh "$root" "$edition"
 cp Offline.txt "$root/Notice.txt"
 printf '\nEdition: %s\n' "$edition" >> "$root/Notice.txt"
 cp "$root/Notice.txt" "$stage/Read Me.txt"
+variant=std
+if [[ "$edition" == Research-Pro ]]; then variant=pro; fi
+mkdir -p "$stage/Evaluation"
+cp trials925.csv "science925-$variant.csv" "controls925-$variant.csv" "confidence925-$variant.json" "$stage/Evaluation/"
+cp Evaluation925.txt "$stage/Evaluation/Read Me.txt"
+(cd "$stage/Evaluation" && shasum -a 256 -- *.csv *.json > SHA256SUMS)
 for asset in Ollama/ollama Piper/runtime/bin/python kokoro-v1.0.onnx voices-v1.0.bin narrate.py MiniLM-License.txt models/manifests/registry.ollama.ai/library/all-minilm/22m; do
     test -s "$root/$asset"
 done

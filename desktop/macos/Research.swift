@@ -35,6 +35,7 @@ actor Research {
     private var vectors: [String:[Float]] = [:]
     private var data: [UUID: [Passage]] = [:]
     private struct Query: Hashable { let text: String; let books: Set<UUID>? }
+    private var passageTerms: [UUID:[Set<String>]] = [:]
     private var recent: [Query:[Hit]] = [:]
     private var summaries: [UUID: (vector: [Float], terms: Set<String>)] = [:]
     var semantic: Bool { embedding != nil }
@@ -108,11 +109,12 @@ actor Research {
         recent.removeAll()
         lexical.replace(id, rows: rows)
         data[id] = rows
+        passageTerms[id] = rows.map { words($0.text) }
     }
     func index(_ book: Book, in library: Library, rescan: Int? = nil) throws -> [Int:String] {
         try Task.checkCancellation()
         let file = cache(library, book.id)
-        let revision = embedding?.revision ?? -1
+        let revision = (embedding?.revision ?? -1) + 25000
         let modified = try library.file(book).resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         let digest = try Maintenance.hash(library.file(book))
         let changed = digests[book.id] != digest
@@ -172,6 +174,7 @@ actor Research {
         lexical.remove(id)
         digests[id] = nil
         data[id] = nil
+        passageTerms[id] = nil
         summaries[id] = nil
         let file = cache(library, id)
         if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
@@ -185,10 +188,10 @@ actor Research {
         let tokens = words(text)
         var hits: [String:Hit] = [:]
         for (id, rows) in data where allowed?.contains(id) != false {
-            for row in rows {
+            for (slot,row) in rows.enumerated() {
                 if Task.isCancelled { return [] }
                 let exact = row.text.localizedCaseInsensitiveContains(text)
-                let overlap = Float(tokens.intersection(words(row.text)).count) / Float(max(tokens.count, 1))
+                let overlap = Float(tokens.intersection(passageTerms[id]?[slot] ?? words(row.text)).count) / Float(max(tokens.count, 1))
                 let score = similarity(vector, row.vector) + 0.3 * overlap + (exact ? 0.5 : 0)
                 guard score > 0.12 else { continue }
                 let hit = Hit(book: id, page: row.page, excerpt: row.text, score: score, scanned: row.scanned)
@@ -209,6 +212,15 @@ actor Research {
             (lower.contains("score") || lower.contains("result") ? "Results" : ""))
         var variations = [query, focus] + Finding.parts(query).filter { $0 != query }
         if !target.isEmpty { variations.append(focus+" "+target.lowercased()) }
+        let aliases = ["ci":"confidence interval","rr":"relative risk","rct":"randomized controlled trial",
+                       "sd":"standard deviation","auc":"area under the curve","hr":"hazard ratio",
+                       "participants":"sample size","limitations":"threats to validity"]
+        let tokens = words(query)
+        let extra = aliases.keys.sorted().compactMap { key -> String? in
+            guard let phrase = aliases[key] else { return nil }
+            return tokens.contains(key) ? phrase : lower.contains(phrase) ? key : nil
+        }
+        if !extra.isEmpty { variations.append(focus + " " + extra.joined(separator:" ")) }
         var scores: [String:Double] = [:]
         var best: [String:Hit] = [:]
         var seen = Set<String>()
