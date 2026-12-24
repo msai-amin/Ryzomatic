@@ -14,6 +14,7 @@ struct Book: Identifiable, Codable, Hashable {
     var page = 0
     var notes = ""
     var messages: [Turn] = []
+    var bookmarks: [ListeningMark]?
     var title: String { (name as NSString).deletingPathExtension }
 }
 
@@ -209,11 +210,12 @@ final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVA
         super.init()
         synth.delegate = self
     }
-    func read(_ text: String, voice: String, rate: Double) {
+    func read(_ text: String, voice: String, rate: Double, dictionary: Pronunciations = Pronunciations()) {
         var lines = Narration.sentences(text)[...]
-        stream(voice: voice, rate: rate, next: { lines.popFirst() })
+        stream(voice: voice, rate: rate, dictionary: dictionary, next: { lines.popFirst() })
     }
-    func stream(voice: String, rate: Double, next: @escaping () async throws -> Sentence?,
+    func stream(voice: String, rate: Double, dictionary: Pronunciations = Pronunciations(),
+                next: @escaping () async throws -> Sentence?,
                 highlight: @escaping (Sentence) -> Void = { _ in }, clear: @escaping () -> Void = {}) {
         stop()
         active = true
@@ -229,7 +231,8 @@ final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVA
                 // One sentence plays while the worker prepares the following one.
                 while !Task.isCancelled, let line = try await next() {
                     try Task.checkCancellation()
-                    let audio = try await worker?.render(line.text)
+                    let spoken = dictionary.apply(line.text)
+                    let audio = try await worker?.render(spoken)
                     try Task.checkCancellation()
                     if let audio, audio.count <= 44 { continue }
                     try await waitForPlayback()
@@ -241,7 +244,7 @@ final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVA
                         player = sound
                         guard sound.play() else { throw LocalError("Audio output unavailable.") }
                     } else {
-                        let utterance = AVSpeechUtterance(string: line.text)
+                        let utterance = AVSpeechUtterance(string: spoken)
                         utterance.voice = AVSpeechSynthesisVoice(identifier: voice) ?? AVSpeechSynthesisVoice(language: nil)
                         utterance.rate = Float(rate) * AVSpeechUtteranceDefaultSpeechRate
                         current = utterance

@@ -3,6 +3,39 @@ import AppKit
 import PDFKit
 
 @main struct Smoke {
+    @MainActor static func listening(_ library: Library, _ sample: Book, _ doc: PDFDocument) async throws {
+        let rules = AcademicCleanup(layout: true, citations: true, references: true)
+        let raw = "Science Review\nThe experi-\nment worked [2, 4–6]. Next result (Li et al., 2022).\nPage 8"
+        let (masked, stop) = rules.prepare(raw, adjacent: ["Science Review 9"])
+        precondition(!stop && masked.utf16.count == raw.utf16.count)
+        let lines = Narration.sentences(masked)
+        print("Cleaned:", lines.map(\.text))
+        fflush(stdout)
+        precondition(lines.map(\.text) == ["The experiment worked.", "Next result."])
+        precondition(!masked.contains("Science Review") && !masked.contains("Page 8") && !masked.contains("2022") && !masked.contains("[2"))
+        precondition(AcademicCleanup().prepare(raw).0 == raw)
+        let refs = rules.prepare("Final sentence.\nReferences\nJones, A.")
+        precondition(refs.1 && !refs.0.contains("Jones"))
+        let lexicon = Pronunciations(["AI":"A eye", "AI lab":"research team", "team":"group", "C++":"C plus plus"])
+        precondition(lexicon.apply("AI lab, AI, AIMS, ai, C++.") == "research team, A eye, AIMS, ai, C plus plus.")
+        let mark = ListeningMark(page: 0, offset: lines[1].range.location, title: "Second result")
+        var updated = sample
+        updated.bookmarks = [mark]
+        try library.save([updated])
+        let saved = try library.load()[0].bookmarks![0]
+        precondition(saved == mark)
+        let resumed = Narration(document: doc, page: saved.page, selection: nil, continuous: true,
+            cleanup: rules, startOffset: saved.offset, ocr: { _ in raw })
+        let sentence = try await resumed.next()
+        precondition(sentence?.text == lines[1].text && sentence?.range == lines[1].range)
+        let native = doc.page(at: 0)!.string! as NSString
+        let location = native.range(of: "Lisbon").location
+        let partial = Narration(document: doc, page: 0, selection: nil, continuous: false,
+                                startOffset: location, ocr: { _ in nil })
+        let hit = try await partial.next()
+        precondition(hit?.range.location == location && hit?.text.hasPrefix("Lisbon") == true)
+        print("Academic cleanup, pronunciation, bookmark persistence and OCR/PDF resume passed.")
+    }
     @MainActor static func narration(_ doc: PDFDocument) async throws {
         let view = PDFView(frame: NSRect(x: 0, y: 0, width: 500, height: 500))
         view.document = doc
@@ -17,7 +50,8 @@ import PDFKit
         let speech = Speech()
         speech.volume = 0
         var seen: [Int] = []
-        speech.stream(voice: "kokoro:af_heart", rate: 1, next: { try await reader.next() },
+        speech.stream(voice: "kokoro:af_heart", rate: 1, dictionary: Pronunciations(["Lisbon":"Liz bun"]),
+            next: { try await reader.next() },
             highlight: { line in
                 reader.highlight(line, in: view)
                 precondition(view.highlightedSelections?.first?.string?.contains("Lisbon") == true)
@@ -64,6 +98,7 @@ import PDFKit
         try library.save([sample, copy])
         let books = try library.load()
         precondition(books == [sample, copy])
+        try await listening(library, sample, document)
         let engine = Research()
         let cars = Book(name: "Transport.txt", ext: "txt")
         try "Automobiles drive on highways and burn gasoline.".write(to: library.file(cars), atomically: true, encoding: .utf8)

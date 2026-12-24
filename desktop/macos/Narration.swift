@@ -51,17 +51,106 @@ struct Sentence {
     let scanned: Bool
 }
 
+struct ListeningMark: Codable, Hashable, Identifiable {
+    var id = UUID()
+    let page: Int
+    let offset: Int
+    var title: String
+}
+
+struct Pronunciations {
+    private let entries: [String:String]
+    private let pattern: NSRegularExpression?
+    init(_ entries: [String:String] = [:]) {
+        self.entries = entries
+        let terms = entries.keys.filter { !$0.isEmpty }.sorted { $0.count > $1.count }
+            .map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
+        pattern = terms.isEmpty ? nil : try? NSRegularExpression(pattern: #"(?<![\p{L}\p{M}\p{N}_])(?:"# + terms + #")(?![\p{L}\p{M}\p{N}_])"#)
+    }
+    func apply(_ source: String) -> String {
+        guard let pattern else { return source }
+        let result = NSMutableString(string: source)
+        // Replace right to left, once: pronunciation hints cannot trigger other rules.
+        for match in pattern.matches(in: source, range: NSRange(location: 0, length: result.length)).reversed() {
+            if let value = entries[result.substring(with: match.range)] {
+                result.replaceCharacters(in: match.range, with: value)
+            }
+        }
+        return result as String
+    }
+}
+
+struct AcademicCleanup {
+    var layout = false
+    var citations = false
+    var references = false
+
+    static func edges(_ text: String) -> [String] {
+        let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        guard lines.count >= 2 else { return [] }
+        return [lines[0], lines[lines.count - 1]]
+    }
+    private static func runningTitle(_ line: String) -> String {
+        line.replacingOccurrences(of: #"^\d{1,4}\s+|\s+\d{1,4}$"#, with: "", options: .regularExpression)
+    }
+
+    // Mask in UTF-16 units before tokenization so PDFKit highlights and bookmarks
+    // still point into the original page, including after non-BMP characters.
+    func prepare(_ text: String, adjacent: Set<String> = [], fullPage: Bool = true) -> (String, Bool) {
+        let result = NSMutableString(string: text)
+        let all = NSRange(location: 0, length: result.length)
+        func mask(_ range: NSRange, with character: Character = " ") {
+            result.replaceCharacters(in: range, with: String(repeating: String(character), count: range.length))
+        }
+        var terminal = false
+        if references && fullPage {
+            let heading = result.range(of: #"(?im)^[ \t]*(references|bibliography|works cited)[ \t]*$"#, options: .regularExpression)
+            if heading.location != NSNotFound {
+                terminal = true
+                mask(NSRange(location: heading.location, length: result.length - heading.location))
+            }
+        }
+        if layout && fullPage {
+            let edges = Self.edges(text)
+            for (i, line) in edges.enumerated() {
+                let number = line.range(of: #"(?i)^(page\s*)?\d{1,4}(\s*(of|/)\s*\d+)?$"#, options: .regularExpression) != nil
+                let repeated = line.count <= 120 && adjacent.contains { Self.runningTitle($0) == Self.runningTitle(line) }
+                guard number || repeated else { continue }
+                mask((text as NSString).range(of: line, options: i == 0 ? [] : .backwards))
+            }
+        }
+        if citations {
+            let pattern = #"\[\d+(?:\s*[,;–-]\s*\d+)*\]|\(\p{Lu}[\p{L}'’\-]+(?: et al\.| (?:&|and) \p{Lu}[\p{L}'’\-]+)?,? (?:19|20)\d\d[a-z]?\)"#
+            for match in try! NSRegularExpression(pattern: pattern).matches(in: text, range: all) { mask(match.range) }
+        }
+        if layout {
+            let breaks = try! NSRegularExpression(pattern: #"(?<=\p{L})[-\u00AD][ \t]*\R[ \t]*(?=\p{Ll})"#)
+            for match in breaks.matches(in: result as String, range: all) { mask(match.range, with: "\u{AD}") }
+        }
+        return (result as String, terminal)
+    }
+}
+
 @MainActor
 final class Narration {
     private let document: PDFDocument
     private var page: Int
     private let selection: PDFSelection?
-    private let end: Int
+    private var end: Int
+    private let cleanup: AcademicCleanup
+    private var startOffset: Int
+    private let nearby: (Int) -> String?
     private let ocr: (Int) async throws -> String?
     private var pending: ArraySlice<Sentence> = []
 
     init(document: PDFDocument, page: Int, selection: PDFSelection?, continuous: Bool,
+         cleanup: AcademicCleanup = AcademicCleanup(), startOffset: Int = 0,
+         nearby: @escaping (Int) -> String? = { _ in nil },
          ocr: @escaping (Int) async throws -> String?) {
+        self.cleanup = cleanup
+        self.startOffset = startOffset
+        self.nearby = nearby
         self.document = document
         self.selection = selection?.copy() as? PDFSelection
         self.page = selection?.pages.first.map { document.index(for: $0) } ?? page
@@ -85,6 +174,8 @@ final class Narration {
                 }
                 let part = slice[..<end]
                 let spoken = part.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+                    .replacingOccurrences(of: "\u{AD}", with: "")
+                    .replacingOccurrences(of: #" +(?=[.,;:!?])"#, with: "", options: .regularExpression)
                 if spoken.contains(where: { $0.isLetter || $0.isNumber }) {
                     var span = NSRange(part.startIndex..<end, in: text)
                     span.location += offset
@@ -107,13 +198,26 @@ final class Narration {
                 for i in 0..<selection.numberOfTextRanges(on: p) {
                     let span = selection.range(at: i, on: p)
                     if let range = Range(span, in: text) {
-                        pending.append(contentsOf: Self.sentences(String(text[range]), page: n, offset: span.location))
+                        let cleaned = cleanup.prepare(String(text[range]), fullPage: false).0
+                        pending.append(contentsOf: Self.sentences(cleaned, page: n, offset: span.location))
                     }
                 }
-            } else if let scan = try await ocr(n), !scan.isEmpty {
-                pending = Self.sentences(scan, page: n, scanned: true)[...]
             } else {
-                pending = Self.sentences(text, page: n)[...]
+                let scan = try await ocr(n)
+                let scanned = scan?.isEmpty == false
+                let raw = scanned ? (scan ?? text) : text
+                var adjacent = Set<String>()
+                if cleanup.layout {
+                    for j in [n - 1, n + 1] where j >= 0 && j < document.pageCount {
+                        adjacent.formUnion(AcademicCleanup.edges(nearby(j) ?? document.page(at: j)?.string ?? ""))
+                    }
+                }
+                let (cleaned, terminal) = cleanup.prepare(raw, adjacent: adjacent)
+                if terminal { end = page }
+                let source = cleaned as NSString
+                let offset = (0..<source.length).contains(startOffset) ? startOffset : 0
+                startOffset = 0
+                pending = Self.sentences(source.substring(from: offset), page: n, offset: offset, scanned: scanned)[...]
             }
             await Task.yield()
         }

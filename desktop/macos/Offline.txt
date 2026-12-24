@@ -1,8 +1,10 @@
-Ryzomatic 0.3.0 Offline | Apple Silicon | Built with Llama
+Ryzomatic 0.3.1 Offline | Apple Silicon | Built with Llama
 
 Quit any earlier version, drag Ryzomatic to Applications, and open the copy.
 Choose Built-in for local chat. Select Kokoro or Piper in the voice menu.
 The infinity button continues across pages. A selection plays on its own.
+Open Listening for cleanup preferences, pronunciations and saved positions.
+Command-D saves the current sentence during playback or the current page when idle.
 No separate model, interpreter or server install is needed.
 External Ollama remains optional. This local build is not notarized.
 

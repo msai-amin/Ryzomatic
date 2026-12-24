@@ -60,6 +60,15 @@ struct Reader: View {
     @AppStorage("model") private var model = ""
     @AppStorage("voice") private var voice = Speech.defaultVoice
     @AppStorage("continuousNarration") private var continuous = true
+    @AppStorage("cleanLayout") private var cleanLayout = true
+    @AppStorage("skipCitations") private var skipCitations = false
+    @AppStorage("skipReferences") private var skipReferences = false
+    @AppStorage("pronunciations") private var pronunciationData = Data()
+    @State private var listeningLine: Sentence?
+    @State private var editingWords = false
+    private var words: [String:String] {
+        (try? JSONDecoder().decode([String:String].self, from: pronunciationData)) ?? [:]
+    }
     @AppStorage("rate") private var rate = 1.0
     @AppStorage("lastBook") private var lastBook = ""
     private var index: Int? { books.firstIndex { $0.id == selected } }
@@ -89,6 +98,12 @@ struct Reader: View {
             if bundled { await start() } else { await refresh() }
         }
         .onChange(of: selected) { openBook() }
+        .sheet(isPresented: $editingWords) {
+            DictionaryEditor(entries: words) { updated in
+                do { pronunciationData = try JSONEncoder().encode(updated) }
+                catch { problem = error.localizedDescription }
+            }
+        }
         .task(id: books.map(\.id)) { await indexLibrary() }
         .onChange(of: speech.failure) {
             if let error = speech.failure { problem = error; speech.failure = nil }
@@ -127,7 +142,7 @@ struct Reader: View {
         .alert("Ryzomatic", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK") { problem = nil }
         } message: { Text(problem ?? "") }
-        .confirmationDialog("Remove this local copy, notes and chat? The original file will not change.",
+        .confirmationDialog("Remove this local copy, bookmarks, notes and chat? The original file will not change.",
                             isPresented: $removing, titleVisibility: .visible) {
             Button("Remove from Library", role: .destructive) { remove() }
         }
@@ -175,6 +190,9 @@ struct Reader: View {
                 Text(count > 0 ? "\(page + 1) / \(count)" : "No document").monospacedDigit()
                 Button { pdf.goToNextPage(nil) } label: { Image(systemName: "chevron.right") }.disabled(page + 1 >= count)
                 Spacer()
+                Button(action: bookmark) { Image(systemName: "bookmark") }
+                    .keyboardShortcut("d").disabled(count == 0 || (speech.active && listeningLine == nil))
+                    .help("Save listening bookmark")
                 Button { scanPage() } label: {
                     Image(systemName: recognized == nil ? "text.viewfinder" : "doc.text.viewfinder")
                 }.disabled(scanning || count == 0).help(recognized == nil ? "Recognize page offline" : "Show recognized text")
@@ -231,19 +249,39 @@ struct Reader: View {
         }
     }
 
-    private func narrate() {
+    private func bookmark() {
+        guard let i = index else { return }
+        let n = listeningLine?.page ?? page
+        let offset = listeningLine?.range.location ?? 0
+        let title = listeningLine.map { String($0.text.prefix(90)) } ?? "Page \(n + 1)"
+        var marks = books[i].bookmarks ?? []
+        if !marks.contains(where: { $0.page == n && $0.offset == offset }) {
+            marks.insert(ListeningMark(page: n, offset: offset, title: title), at: 0)
+            books[i].bookmarks = marks
+            save()
+        }
+        panel = 2
+    }
+    private func narrate(from mark: ListeningMark? = nil) {
         guard let document = pdf.document, let i = index else { return }
         let book = books[i]
-        let reader = Narration(document: document, page: page,
-            selection: selection.isEmpty ? nil : pdf.currentSelection, continuous: continuous) { n in
+        if let mark, let target = document.page(at: mark.page) {
+            pdf.clearSelection()
+            pdf.go(to: target)
+        }
+        let cleanup = AcademicCleanup(layout: cleanLayout, citations: skipCitations, references: skipReferences)
+        let reader = Narration(document: document, page: mark?.page ?? page,
+            selection: mark != nil || selection.isEmpty ? nil : pdf.currentSelection, continuous: continuous,
+            cleanup: cleanup, startOffset: mark?.offset ?? 0, nearby: { scans[book.id]?[$0] }) { n in
                 if let cached = scans[book.id] { return cached[n] }
                 if document.page(at: n)?.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false {
                     return nil
                 }
                 return try await research.index(book, in: library)[n]
             }
-        speech.stream(voice: voice, rate: rate, next: { try await reader.next() },
-                      highlight: { reader.highlight($0, in: pdf) }, clear: { pdf.highlightedSelections = [] })
+        speech.stream(voice: voice, rate: rate, dictionary: Pronunciations(words), next: { try await reader.next() },
+                      highlight: { listeningLine = $0; reader.highlight($0, in: pdf) },
+                      clear: { listeningLine = nil; pdf.highlightedSelections = [] })
     }
 
     private var inspector: some View {
@@ -251,8 +289,33 @@ struct Reader: View {
             Picker("Workspace", selection: $panel) {
                 Text("Local chat").tag(0)
                 Text("Notes").tag(1)
+                Text("Listening").tag(2)
             }.pickerStyle(.segmented).labelsHidden()
-            if panel == 1 {
+            if panel == 2 {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Academic cleanup").font(.headline)
+                    Toggle("Repair split words and skip running headers, footers and page numbers", isOn: $cleanLayout)
+                    Toggle("Skip inline citations", isOn: $skipCitations)
+                    Toggle("Stop at references", isOn: $skipReferences)
+                    Button { editingWords = true } label: {
+                        Label("Pronunciations (\(words.count))", systemImage: "character.book.closed")
+                    }
+                }.disabled(speech.active)
+                Divider()
+                HStack {
+                    Text("Listening bookmarks").font(.headline)
+                    Spacer()
+                    Button(action: bookmark) { Image(systemName: "bookmark.fill") }
+                        .disabled(count == 0 || (speech.active && listeningLine == nil)).help("Save listening bookmark")
+                }
+                if let i = index {
+                    BookmarkList(marks: books[i].bookmarks ?? [], play: { narrate(from: $0) }) { updated in
+                        guard let current = index else { return }
+                        books[current].bookmarks = updated
+                        save()
+                    }.id(books[i].id)
+                } else { Spacer() }
+            } else if panel == 1 {
                 if index != nil {
                     TextEditor(text: Binding(get: { index.map { books[$0].notes } ?? "" }, set: { value in
                         if let i = index { books[i].notes = value; save() }
@@ -321,7 +384,7 @@ struct Reader: View {
                                 Text(message.role == "user" ? "You" : "Ryzomatic").bold().foregroundStyle(tint)
                                 Text(message.content).textSelection(.enabled).lineSpacing(3)
                                 if message.role == "assistant" {
-                                    Button { speech.read(message.content, voice: voice, rate: rate) } label: {
+                                    Button { speech.read(message.content, voice: voice, rate: rate, dictionary: Pronunciations(words)) } label: {
                                         Image(systemName: "speaker.wave.2")
                                     }.buttonStyle(.borderless).help("Read answer aloud")
                                 }

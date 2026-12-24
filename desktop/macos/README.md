@@ -1,4 +1,4 @@
-# Ryzomatic for macOS 0.3.0
+# Ryzomatic for macOS 0.3.1
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
@@ -18,7 +18,7 @@ On Apple Silicon, run `bash desktop/macos/offline-dmg.sh` from the repository ro
 The build host needs Homebrew Ollama, uv, jq, the standard llama3.2:1b model
 (ollama pull llama3.2:1b) and the environment from setup-piper.sh. The script
 fetches Ollama, Kokoro ONNX and the voice bank, verifies the runtime and
-model digests, and creates .build/Ryzomatic-0.3.0-arm64-offline.dmg.
+model digests, and creates .build/Ryzomatic-0.3.1-arm64-offline.dmg.
 Move any existing image aside first. See Offline.txt for notices. This is for
 local use, not a notarized public release.
 
@@ -60,6 +60,29 @@ from the repository root. This downloads Python, Piper and the US English
 Lessac medium voice once. Restart the app and select Piper in the voice menu.
 The runtime and weights live under ~/Library/Application Support/Ryzomatic/Piper,
 outside the standard app bundle. The offline DMG needs no setup.
+
+## Listening
+
+The Listening tab contains narration settings and the current document's
+bookmarks. Stop playback to change settings. Cleanup affects speech only,
+not the stored PDF, search index, selection or text supplied to chat.
+
+- Layout cleanup defaults on. It joins words hyphenated across lines and
+  skips likely page numbers and repeated first/last lines on adjacent pages.
+  Disable it for documents where these heuristics remove useful text.
+- Citation skipping is optional. It recognizes bracketed numeric citations
+  and common parenthesized author-year citations, not every citation style.
+- Stop at references is optional. Continuous narration stops at a standalone
+  References, Bibliography or Works Cited heading. Explicit selections remain
+  readable even in those sections.
+- Pronunciations are stored locally for all documents and chat read-aloud.
+  Enter a case-sensitive word or phrase and its spoken spelling, choose Add
+  or Update, then Save. Longer matches win; replacements are not recursive.
+- Command-D saves the currently playing or paused sentence. When idle it
+  saves the start of the current page. Play a bookmark from the Listening
+  tab or use its menu to rename or delete it. Positions use the source page
+  and UTF-16 offset, not elapsed time. Replacing OCR text can shift a position.
+  Removing a document also removes its bookmarks.
 
 ## Library research
 
