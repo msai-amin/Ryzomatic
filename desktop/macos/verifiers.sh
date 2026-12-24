@@ -39,12 +39,8 @@ fi
 asset nli config.json 885d0dceae8fa5c136da9209121ec9eb11160488e840de3bc1f29353674e5712
 asset nli model.onnx a1da6815c8da542d16381c7d84892d409b4b6604d655bb3054ecb15dd8714e6e
 asset nli tokenizer.json 5124ef2ead1a10a717703bc436de7f353da76d6340e4587719b42b1693707964
-cp verify.py precision926.py science926.py science926.json precision925.py precision924.py arbitrate.py fit923.py evidence923.py calibration-std.json science-weights.json "$dest/"
-if [[ "$variant" == pro ]]; then cp calibration-pro.json "$dest/"; fi
-cp "policy-$variant.json" "$dest/policy.json"
-cp "scholar926-$variant.json" "$dest/scholar926.json"
-cp "confidence926-$variant.json" "$dest/confidence926.json"
-cp "confidence-$variant.json" "$dest/confidence.json"
+cp verify.py precision927.py science927.py science927.json precision926.py science926.py precision925.py precision924.py arbitrate.py fit923.py evidence923.py "$dest/"
+cp "confidence927-$variant.json" "$dest/confidence927.json"
 cp .build/Apache-2.0.txt "$dest/nli/LICENSE"
 printf '%s\n' '{"query":"Where is the museum?","texts":["The museum is in London."]}' |
     "$1/Piper/runtime/bin/python" -I -B "$dest/verify.py" | jq -e '.answer=="London"'

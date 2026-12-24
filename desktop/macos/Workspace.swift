@@ -9,12 +9,35 @@ struct Evidence: Codable, Hashable {
     var origin: CitationOrigin? = nil
 
     var answerSpan: String? = nil
+    var supportSentence: String? = nil
+
+    mutating func mark(_ answer:String, question:String) {
+        answerSpan = answer
+        supportSentence = nil
+        guard !answer.isEmpty, quote.components(separatedBy:answer).count > 2 else { return }
+        let terms = Finding.keywords(question)
+        var hits: [(String,Int)] = []
+        quote.enumerateSubstrings(in:quote.startIndex..<quote.endIndex, options:.bySentences) { s,_,_,_ in
+            guard let s, s.contains(answer) else { return }
+            hits.append((s,terms.intersection(Finding.keywords(s)).count))
+        }
+        hits.sort { $0.1 > $1.1 }
+        if hits.count > 1 && hits[0].1 > hits[1].1 { supportSentence = hits[0].0 }
+    }
+
+    var literalRange: NSRange? {
+        guard let a=answerSpan, !a.isEmpty else { return nil }
+        let unit = supportSentence ?? quote
+        guard !unit.isEmpty, unit.components(separatedBy:a).count == 2,
+              quote.components(separatedBy:unit).count == 2 else { return nil }
+        let sentence = (quote as NSString).range(of:unit,options:.literal)
+        guard sentence.location != NSNotFound else { return nil }
+        let hit = (quote as NSString).range(of:a,options:.literal,range:sentence)
+        return hit.location == NSNotFound ? nil : hit
+    }
 
     func focus(in range: NSRange) -> NSRange {
-        guard let answerSpan, !answerSpan.isEmpty, range.length == quote.utf16.count,
-              quote.components(separatedBy: answerSpan).count == 2 else { return range }
-        let local = (quote as NSString).range(of: answerSpan, options: .literal)
-        guard local.location != NSNotFound else { return range }
+        guard range.length == quote.utf16.count, let local=literalRange else { return range }
         return NSRange(location:range.location+local.location,length:local.length)
     }
 
@@ -73,7 +96,7 @@ struct Finding: Codable, Identifiable, Equatable {
         return "\(sources.count) linked passages · check interpretation"
     }
     static func parts(_ question: String) -> [String] {
-        let split = question.replacingOccurrences(of: #"(?i)\s+and\s+(?=(?:what|which|when|where|how|who|why)\b)"#,
+        let split = question.replacingOccurrences(of: #"(?i)(?:\s+(?:and|versus|but)\s+|[?;]\s+)(?=(?:what|which|when|where|how|who|why)\b)"#,
                                                   with: "\n", options: .regularExpression)
         let result = split.split(separator: "\n").map(String.init)
         return (2...4).contains(result.count) ? result : [question]
@@ -114,7 +137,22 @@ extension Ollama {
         for part in Finding.parts(question) {
             try Task.checkCancellation()
             let candidates = try await ranked(part, engine: engine, ids: ids)
-            let finding = try await grounded(model: model, question: part, scope: scope, candidates: candidates)
+            var finding = try await grounded(model: model, question: part, scope: scope, candidates: candidates)
+            if bundled && Self.strict && finding.checks?.first?.category == "Insufficient" {
+                // Search a second pool only for missing evidence, never to bypass
+                // a contradiction or to turn ambiguous answers into a single hit.
+                let first = Set(candidates.map(\.quote))
+                let other = try await engine.expanded(part, within: ids, broaden: true)
+                    .filter { !first.contains($0.quote) }
+                if !other.isEmpty {
+                    let next = try await CrossEncoder.shared.rank(part, other)
+                    let retry = Array(candidates.prefix(4)) + Array(next.prefix(6))
+                    if !next.isEmpty {
+                        finding = try await extract(model:model, question:part, scope:scope, candidates:retry)
+                        finding.checks?[0].audit?.insert("Expanded search after insufficient evidence", at:0)
+                    }
+                }
+            }
             results.append(finding)
         }
         if results.count == 1 { return results[0] }

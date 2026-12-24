@@ -92,6 +92,14 @@ import Foundation
             guard round == "calibration" else { throw LocalError("Trials require calibration split") }
             sample = Array(sample.prefix(10)) + Array(sample.suffix(10))
         }
+        let shortlist = CommandLine.arguments.contains("--shortlist")
+        if shortlist {
+            guard CommandLine.arguments.contains("--925"), !trial else { throw LocalError("Shortlist requires historical development prompts") }
+            let articles = try JSONDecoder().decode(Dataset.self,from:Data(contentsOf:file)).data
+            let groups = articles.enumerated().flatMap { i,article in article.paragraphs.map { _ in i } }
+            sample = sample.filter { groups[$0.0] % 5 < 2 }
+            guard sample.count >= 1000 else { throw LocalError("Insufficient development prompts") }
+        }
         let only4 = CommandLine.arguments.contains("--only4")
         let resultsRoot = trial ? root.appendingPathComponent("trial") : frozen ? root.appendingPathComponent("frozen") : finalRound ? root.appendingPathComponent("final") : CommandLine.arguments.contains("--fresh") ? root.appendingPathComponent("fresh") : round.isEmpty ? root : root.appendingPathComponent(only4 ? round + "-template" : round)
         try FileManager.default.createDirectory(at: resultsRoot, withIntermediateDirectories: true)
@@ -132,7 +140,13 @@ import Foundation
             try await Task.sleep(for: .milliseconds(300))
         }
         let names = CommandLine.arguments.contains("--pro-only") ? ["qwen3:8b"] : CommandLine.arguments.contains("--std-only") ? ["llama3.2:1b"] : trial ? ["llama3.2:1b","qwen3:1.7b","gemma3:4b","qwen3:8b","qwen3:14b","llama3.1:8b"] : only4 || CommandLine.arguments.contains("--stock4") ? ["qwen3:4b"] : ["llama3.2:1b","qwen3:8b"]
-        for model in names {
+        let requested = CommandLine.arguments.last ?? ""
+        if shortlist {
+            let installed = try await client.models()
+            guard ["qwen3:14b","qwen3:4b","qwen3:1.7b","gemma3:12b"].contains(requested),
+                  installed.contains(requested) else { throw LocalError("Requested local model unavailable") }
+        }
+        for model in shortlist ? [requested] : names {
             if trial, !(try await client.models()).contains(model) { print("Missing",model); continue }
             var peak = 0
             let url = resultsRoot.appendingPathComponent(model.replacingOccurrences(of: ":", with: "-") + ".json")
@@ -150,8 +164,8 @@ import Foundation
                 if results.count % 10 == 0 { try JSONEncoder().encode(results).write(to: url, options: .atomic) }
                 if results.count % 100 == 0 { print("Progress", model, results.count); fflush(stdout) }
             }
-            if trial {
-                try JSONEncoder().encode(results).write(to: url,options:.atomic)
+            try JSONEncoder().encode(results).write(to: url, options:.atomic)
+            if trial || shortlist {
                 let bytes = try await client.send("ps",method:"GET")
                 let ps = try JSONSerialization.jsonObject(with: bytes) as? [String:Any]
                 let loaded = (ps?["models"] as? [[String:Any]])?.first { $0["name"] as? String == model }

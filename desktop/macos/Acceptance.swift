@@ -153,7 +153,7 @@ enum Acceptance {
     }
 
     static func corpus(_ research: Research) async throws -> (Library,[Book]) {
-        let base = URL(fileURLWithPath: ".build/926")
+        let base = URL(fileURLWithPath: ".build/927")
         let directory = base.appendingPathComponent("papers")
         let urls = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "pdf" }.sorted { $0.path < $1.path }
@@ -226,9 +226,9 @@ enum Acceptance {
                     let page: Int
                     let reviewed: Bool
                 }
-                let bytes = try Data(contentsOf:URL(fileURLWithPath:"review925.json"))
+                let bytes = try Data(contentsOf:URL(fileURLWithPath:".build/927/review/labels.json"))
                 let labels = try JSONDecoder().decode([Review].self,from:bytes)
-                try require(labels.count == 198 && Set(labels.map(\.question)).count == 198, "Incomplete PDF review")
+                try require(labels.count == 500 && Set(labels.map(\.question)).count == 500, "Incomplete PDF review")
                 for item in labels {
                     guard item.reviewed, item.page>0, !item.question.isEmpty, !item.answer.isEmpty,
                           item.quote.contains(item.answer), let book=all.first(where:{ $0.name==item.file }),
@@ -246,7 +246,7 @@ enum Acceptance {
                         return NSIntersectionRange(focus,expected).length>0 &&
                             (page as NSString).substring(with:focus).contains(item.answer)
                     }
-                    print("METRIC PDF QA",item.id,"correct",finding.answer==item.answer,"located",located)
+                    print("METRIC PDF reviewed",item.id,"correct",finding.answer==item.answer,"located",located)
                 }
             }
             for name in ["1706.03762.pdf","1810.04805.pdf"] {
@@ -311,7 +311,48 @@ enum Acceptance {
         print("METRIC BM25 replacement, scope, NLI, strict span, refusal and telemetry passed")
     }
 
+    private static func independent(_ client: Ollama) async throws {
+        struct Case: Decodable {
+            struct Source: Decodable { let document,text:String }
+            let question,task:String
+            let answers:[String]
+            let sources:[Source]
+        }
+        let path=URL(fileURLWithPath:".build/927/review/independent.jsonl")
+        let lines=try String(contentsOf:path,encoding:.utf8).split(separator:"\n")
+        try require(lines.count==9500, "Missing independent text cases")
+        for (index,line) in lines.enumerated() {
+            let item=try JSONDecoder().decode(Case.self,from:Data(line.utf8))
+            var correct=false
+            if item.task=="claim" {
+                let scores=try await CrossEncoder.verifier.classify(item.question,evidence:item.sources[0].text,scientific:true)
+                let decision=["entailment":scores.entailment,"neutral":scores.neutral,"contradiction":scores.contradiction]
+                correct=decision.max { $0.value < $1.value }?.key==item.answers.first
+            } else {
+                var books:[String:UUID]=[:]
+                let evidence=item.sources.map { source -> Evidence in
+                    let book=books[source.document] ?? UUID()
+                    books[source.document]=book
+                    let origin=CitationOrigin(digest:source.document,label:"1",section:"Body",
+                        method:item.task=="science" ? "PDFKit" : "Text",confidence:nil,boxes:[])
+                    return Evidence(book:book,page:0,quote:source.text,scanned:false,origin:origin)
+                }
+                let finding=try await client.extract(model:Offline.pro ? "qwen3:8b" : "llama3.2:1b",
+                    question:item.question,scope:"Blind",candidates:evidence)
+                if item.answers.isEmpty {
+                    correct=finding.sources.isEmpty && finding.answer==Ollama.refusal
+                } else {
+                    correct=item.answers.contains(finding.answer) && !finding.sources.isEmpty &&
+                        finding.sources.allSatisfy { $0.quote.contains(finding.answer) }
+                }
+            }
+            print("METRIC independent",index,item.task,correct)
+            if index%100==99 { fflush(stdout) }
+        }
+    }
+
     static func compare(_ client: Ollama, cache: URL) async throws {
+        if CommandLine.arguments.contains("--independent") { try await independent(client) }
         try await verification(client)
         let count = try Maintenance.verifyModels(root: Offline.root, cache: cache, repair: false)
         print("METRIC offline resources verified:", count)

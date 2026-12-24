@@ -85,18 +85,13 @@ def decide(signal, proposed, threshold):
 if __name__ == "__main__":
     verifier = Verifier(Path(__file__).resolve().parent)
     sys.path.insert(0,str(Path(__file__).resolve().parent))
-    from precision926 import decide926, preflight
-    from science926 import classify
+    from precision927 import decide927, preflight
+    from science927 import classify
 
     def load(name):
         return json.loads(Path(__file__).with_name(name).read_text())
-    science = load("science926.json")
-
-
-
-
-    fit = load("confidence926.json")
-    fit["scholar"] = load("scholar926.json")
+    science = load("science927.json")
+    fit = load("confidence927.json")
 
     for line in sys.stdin.buffer:
         try:
@@ -107,7 +102,7 @@ if __name__ == "__main__":
                 result = (classify(verifier,payload["claim"],payload["text"],science)
                           if payload.get("scientific") else verifier.nli(payload["text"],payload["claim"]))
             else:
-                result = decide926(verifier,payload["query"],payload["texts"],payload.get("proposed",""),
+                result = decide927(verifier,payload["query"],payload["texts"],payload.get("proposed",""),
                                    fit,books=payload.get("books"),digests=payload.get("digests"),
                                    academic=payload.get("academic"))
 

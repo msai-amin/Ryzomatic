@@ -15,6 +15,11 @@ import Foundation
         let repeated = "Value 42. Value 42."
         var ambiguous = source
         ambiguous.offset = nil
+        var numeric = Evidence(book:UUID(),page:0,quote:"East scored 42. West scored 42.",scanned:false)
+        numeric.mark("42",question:"What score did West receive?")
+        guard numeric.literalRange?.location == 28 else { throw LocalError("Incorrect repeated numeric citation") }
+        numeric.mark("42",question:"Which score?")
+        guard numeric.literalRange == nil else { throw LocalError("Ambiguous number was highlighted") }
         guard let range = source.locate(in:repeated), range.location==10,
               source.focus(in:range)==NSRange(location:16,length:2),
               ambiguous.locate(in:repeated)==nil else { throw LocalError("Unsafe citation") }

@@ -64,7 +64,21 @@ actor CrossEncoder {
         let scores = try JSONDecoder().decode([Double].self, from: exchange(payload))
         guard scores.count == pool.count else { throw LocalError("Incomplete reranking response.") }
         try Task.checkCancellation()
-        let ordered = pool.indices.filter { scores[$0] > -10 }.sorted { scores[$0] - Double($0)*0.025 > scores[$1] - Double($1)*0.025 }
+        let terms = Finding.keywords(question)
+        let tokens = pool.map { Finding.keywords($0.quote) }
+        var frequency: [String:Int] = [:]
+        for row in tokens {
+            for t in terms.intersection(row) { frequency[t,default:0] += 1 }
+        }
+        let weights = frequency.mapValues { log(Double(pool.count+1) / Double($0+1)) }
+        let total = max(1,weights.values.reduce(0,+))
+        let fused = pool.indices.map { i in
+            let match = tokens[i].intersection(terms).reduce(0.0) { $0 + weights[$1,default:0] }
+            return scores[i] + 1.2 * match / total + 0.8 / (1 + Double(i)/6)
+        }
+        let ordered = pool.indices.filter { scores[$0] > -10 }.sorted {
+            fused[$0] == fused[$1] ? $0 < $1 : fused[$0] > fused[$1]
+        }
         var seen = Set<String>()
         var preferred: [Evidence] = [], deferred: [Evidence] = []
         var sources = Set<String>()

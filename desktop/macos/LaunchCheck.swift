@@ -24,6 +24,22 @@ func launch(_ cycle: Int) throws -> Bool {
         }
     }
     try file.createDirectory(at: home, withIntermediateDirectories: true)
+    let populated = CommandLine.arguments.contains("--library")
+    var expected = Set<String>()
+    if populated {
+        let root = home.appendingPathComponent("Library/Application Support/Ryzomatic")
+        try file.createDirectory(at:root,withIntermediateDirectories:true)
+        var books = [[String:Any]]()
+        for n in 1...1000 {
+            let id = UUID().uuidString
+            expected.insert(id)
+            books.append(["id":id,"name":"Study \(n).txt","ext":"txt","page":0,
+                          "notes":"Note \(n)","messages":[]])
+            try Data("Study \(n) measured memory and recall.".utf8)
+                .write(to:root.appendingPathComponent(id+".txt"))
+        }
+        try JSONSerialization.data(withJSONObject:books).write(to:root.appendingPathComponent("library.json"))
+    }
     let binary = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("Contents/MacOS/Ryzomatic")
     let process = Process()
     let live = URL.applicationSupportDirectory.appendingPathComponent("Ryzomatic").path
@@ -38,7 +54,7 @@ func launch(_ cycle: Int) throws -> Bool {
     process.arguments = ["-p", policy, binary.path]
     process.environment = ["HOME":home.path, "CFFIXED_USER_HOME":home.path, "TMPDIR":home.path, "PATH":"/usr/bin:/bin"]
     let external = CommandLine.arguments.contains("--external")
-    if external && cycle % 2 == 1 {
+    if external && (cycle % 2 == 1 || populated) {
         process.arguments?.append(contentsOf:["-onboard091","YES"])
     }
     let probe = CommandLine.arguments.contains("--menu")
@@ -53,7 +69,10 @@ func launch(_ cycle: Int) throws -> Bool {
     let start = clock.now
     try process.run()
     var elapsed: Duration?
-    while process.isRunning && start.duration(to: clock.now) < .seconds(20) {
+    // Workload tests must actually reach the worker. Startup certification
+    // uses the separate, unchanged 20-second menu and signed app runs.
+    let windowLimit = CommandLine.arguments.contains("--work") ? 90 : 20
+    while process.isRunning && start.duration(to: clock.now) < .seconds(windowLimit) {
         let entries = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements], kCGNullWindowID) as? [[String:Any]] ?? []
         if entries.contains(where: { row in
             guard row[kCGWindowOwnerPID as String] as? Int32 == process.processIdentifier,
@@ -88,7 +107,7 @@ func launch(_ cycle: Int) throws -> Bool {
             route = "Command-" + key.uppercased()
             try key.write(to:request,atomically:true,encoding:.utf8)
         } else if external {
-            route = cycle.isMultiple(of:2) ? "external-first-run" : "external-onboarded"
+            route = populated ? "external-library" : (cycle.isMultiple(of:2) ? "external-first-run" : "external-onboarded")
             let app = NSRunningApplication(processIdentifier:pid)
             print("Registered:",app != nil,"Launched:",app?.isFinishedLaunching == true)
             print("External quit delivered:",app?.terminate() == true)
@@ -124,7 +143,13 @@ func launch(_ cycle: Int) throws -> Bool {
     let saved = ["library.json","workspace.json"].allSatisfy { name in
         guard let data = try? Data(contentsOf: library.appendingPathComponent(name)) else { return false }
         if pairedHomes && !cycle.isMultiple(of:2) && data.last == 0x0a { return false }
-        return (try? JSONSerialization.jsonObject(with: data)) != nil
+        guard let decoded=try? JSONSerialization.jsonObject(with:data) else { return false }
+        if populated && name=="library.json" {
+            guard let books=decoded as? [[String:Any]], books.count==expected.count,
+                  Set(books.compactMap { $0["id"] as? String })==expected else { return false }
+            return books.enumerated().allSatisfy { i,row in row["notes"] as? String == "Note \(i+1)" }
+        }
+        return true
     }
     print("Saved both files:", saved)
     if !pairedHomes || !cycle.isMultiple(of:2) { try? file.removeItem(at: home) }

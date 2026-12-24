@@ -5,7 +5,7 @@ private struct CalibrationPanel: View {
     let estimates: [Double]
     private struct Profile: Decodable { let validation: [[Double]] }
     private static let bins: [[Double]] = {
-        let file = Offline.root.appendingPathComponent("Verifier/confidence926.json")
+        let file = Offline.root.appendingPathComponent("Verifier/confidence927.json")
         guard let data = try? Data(contentsOf:file),
               let profile = try? JSONDecoder().decode(Profile.self,from:data) else { return [] }
         return profile.validation.filter { $0.count == 3 && $0.allSatisfy { $0.isFinite } }
@@ -42,9 +42,8 @@ private struct CalibrationPanel: View {
 private struct CitationDetail: View {
     let source: Evidence
     private var excerpt: Text {
-        guard let answer=source.answerSpan, !answer.isEmpty,
-              source.quote.components(separatedBy:answer).count == 2,
-              let range=source.quote.range(of:answer,options:.literal) else { return Text(source.quote) }
+        guard let answer=source.answerSpan, let local=source.literalRange,
+              let range=Range(local,in:source.quote) else { return Text(source.quote) }
         let marked = Text(answer).bold().foregroundColor(.accentColor)
         return Text("\(String(source.quote[..<range.lowerBound]))\(marked)\(String(source.quote[range.upperBound...]))")
 
@@ -53,6 +52,7 @@ private struct CitationDetail: View {
         VStack(alignment:.leading,spacing:5) {
             Text("File page \(source.page+1) · \(source.origin?.section ?? "Excerpt")").font(.headline)
             if let caption=source.origin?.caption { Text(caption).font(.caption) }
+            if let column=source.origin?.column { Text("Column \(column)").font(.caption) }
             if let value=source.answerSpan, let label=PageLayout.cell(value,in:source.quote) { Text(label) }
             excerpt.textSelection(.enabled)
             if let origin=source.origin {

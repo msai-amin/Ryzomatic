@@ -17,11 +17,45 @@ final class ReaderDelegate: NSObject, NSApplicationDelegate {
     private var pendingReply = false
     weak var readerWindow: NSWindow?
 
-    @MainActor func closeFrontWindow() {
-        // Respect sheets and auxiliary windows. Closing the last reader follows
-        // applicationShouldTerminateAfterLastWindowClosed, just like the red button.
-        guard let window = NSApp.keyWindow ?? readerWindow ?? NSApp.mainWindow else { return }
-        (window.attachedSheet ?? window).performClose(nil)
+    // Keep a single Close item. Closing the reader must request quit
+    // while SwiftUI still owns the workspace, so a failed save can cancel it.
+    @MainActor func installCloseRoute() {
+        guard let readerWindow else { return }
+        let button = readerWindow.standardWindowButton(.closeButton)
+        button?.target = self
+        button?.action = #selector(closeFrontWindow(_:))
+        let menus = NSApp.mainMenu?.items.compactMap(\.submenu) ?? []
+        guard menus.count > 1 else { return }
+        let file = menus[1]
+        let existing = file.items.first { $0.keyEquivalent == "w" && $0.keyEquivalentModifierMask == .command }
+        let action = #selector(closeFrontWindow(_:))
+        let item = existing ?? NSMenuItem(title: "Close Window", action: action, keyEquivalent: "w")
+        item.target = self
+        item.action = action
+        if existing == nil {
+            file.insertItem(item, at: 0)
+        }
+    }
+
+    func applicationDidUpdate(_ notification: Notification) {
+        if readerWindow?.isVisible == true, let menu = NSApp.mainMenu, menu.items.count > 1,
+           let file = menu.items[1].submenu,
+           !file.items.contains(where: { $0.action == #selector(closeFrontWindow(_:)) }) {
+            installCloseRoute()
+        }
+    }
+
+    @MainActor @objc private func closeFrontWindow(_ sender: Any?) {
+        guard let window = (sender as? NSButton)?.window ?? NSApp.keyWindow ?? readerWindow ?? NSApp.mainWindow else { return }
+        if window.sheetParent != nil { window.performClose(nil); return }
+        if let sheet = window.attachedSheet { sheet.performClose(nil); return }
+        guard window === readerWindow else { window.performClose(nil); return }
+        guard phase == .ready || phase == .launching else { return }
+        NSApp.terminate(nil)
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        installCloseRoute()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -39,6 +73,7 @@ final class ReaderDelegate: NSObject, NSApplicationDelegate {
         source.resume()
         terminationSignal = source
         phase = .ready
+        installCloseRoute()
 #if NATIVE_QUIT_TEST
         NativeQuitProbe.schedule()
 #endif
@@ -48,6 +83,7 @@ final class ReaderDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if pendingReply { return .terminateLater }
+        if phase == .persisting || phase == .cancelling { return .terminateCancel }
         prepareExit(asyncShutdown: true)
         if saveFailed { return .terminateCancel }
         return phase == .stopping ? .terminateLater : .terminateNow
@@ -101,10 +137,6 @@ struct Ryzomatic: App {
         .defaultSize(width: 1320, height: 830)
         .commands {
             SidebarCommands()
-            CommandGroup(after: .saveItem) {
-                Button("Close Reader") { delegate.closeFrontWindow() }
-                    .keyboardShortcut("w", modifiers: .command)
-            }
         }
     }
 }
@@ -114,7 +146,10 @@ private struct ReaderWindowAnchor: NSViewRepresentable {
         weak var owner: ReaderDelegate?
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            if let window { owner?.readerWindow = window }
+            if let window {
+                owner?.readerWindow = window
+                owner?.installCloseRoute()
+            }
         }
     }
     let delegate: ReaderDelegate
@@ -144,7 +179,9 @@ struct Pages: NSViewRepresentable {
 @MainActor
 struct Reader: View {
     @State private var library = Maintenance.active
-    @State private var lease = LibraryLease()
+    @State private var lease: LibraryLease?
+    @State private var stopping = false
+    @State private var ocrTask: Task<Void, Never>?
     @State private var care = false
     @State private var setup = false
     @AppStorage("onboard091") private var onboard = false
@@ -295,12 +332,17 @@ struct Reader: View {
         .task {
             do {
                 guard !ready else { return }
-                try lease.claim(library.root)
+                let begin = ProcessInfo.processInfo.systemUptime
                 let restored = try await Task.detached(priority: .userInitiated) { [library] in
+                    let lease = LibraryLease()
+                    try lease.claim(library.root)
                     try QuitJournal.recover(library)
-                    return try (library.load(), Workspace.load(library))
+                    return try (library.load(), Workspace.load(library), lease)
                 }.value
                 try Task.checkCancellation()
+                guard !stopping else { return }
+                lease = restored.2
+                NSLog("Library restored in %.3f seconds", ProcessInfo.processInfo.systemUptime - begin)
                 books = restored.0
                 desk = restored.1
                 if voice.hasPrefix("kokoro:") && !Speech.kokoro { voice = Speech.defaultVoice }
@@ -388,7 +430,9 @@ struct Reader: View {
                 catch { problem = error.localizedDescription }
             }
         }
-        .task(id: books.map(\.id)) { if ready { await indexLibrary() } }
+        .task(id: stopping ? [] : books.map(\.id)) {
+            if ready && !stopping { await indexLibrary() }
+        }
         .onChange(of: speech.failure) {
             if let error = speech.failure { problem = error; speech.failure = nil }
         }
@@ -422,12 +466,9 @@ struct Reader: View {
         .onReceive(NotificationCenter.default.publisher(for: .PDFViewSelectionChanged, object: pdf)) { _ in
             selection = pdf.currentSelection?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { notice in
-            guard ready, let window = notice.object as? NSWindow, window == pdf.window else { return }
-            do { try QuitJournal.persist(books,desk,in:library) }
-            catch { problem = error.localizedDescription }
-        }
         .onReceive(NotificationCenter.default.publisher(for: .prepareReaderExit)) { notice in
+            stopping = true
+            ocrTask?.cancel()
             exportQueue.removeAll()
             exportTask?.cancel()
             speech.stop()
@@ -437,8 +478,8 @@ struct Reader: View {
                 do {
                     (notice.object as? ReaderDelegate)?.persisting()
                     try QuitJournal.persist(books, desk, in: library)
-
                 } catch {
+                    stopping = false
                     (notice.object as? ReaderDelegate)?.failedToSave()
                     problem = "Could not save before quitting: " + error.localizedDescription
                 }
@@ -838,7 +879,7 @@ struct Reader: View {
                     Button("Start Ollama") { Task { await start() } }.disabled(starting)
                 }
                 HStack {
-                    Toggle("Strict Academic Mode 2.5", isOn: $strict).disabled(task != nil)
+                    Toggle("Strict Academic Mode 2.6", isOn: $strict).disabled(task != nil)
                     Button { reliability = true } label: { Image(systemName: "chart.bar.xaxis") }
                         .help("Evidence reliability")
                         .sheet(isPresented: $reliability) {
@@ -947,15 +988,15 @@ struct Reader: View {
         if recognized != nil { showOCR = true; return }
         let book = books[i], n = page
         scanning = true
-        Task {
+        ocrTask = Task {
             defer { scanning = false }
             do {
                 let result = try await research.index(book, in: library, rescan: n)
-                guard books.contains(where: { $0.id == book.id }) else { return }
+                guard !Task.isCancelled, books.contains(where: { $0.id == book.id }) else { return }
                 scans[book.id] = result
                 revision += 1
                 if selected == book.id && page == n { showOCR = true }
-            } catch { problem = error.localizedDescription }
+            } catch { if !Task.isCancelled { problem = error.localizedDescription } }
         }
     }
     private func annotate() {

@@ -108,19 +108,19 @@ extension Ollama {
         let (decision, scores) = try await CrossEncoder.verifier.verify(question, candidates: candidates, proposal: proposal)
         guard candidates.prefix(10).indices.contains(decision.index) else { throw LocalError("Invalid verification source.") }
         var source = candidates[decision.index]
-        if source.origin != nil && !decision.answer.isEmpty { source.answerSpan = decision.answer }
+        if source.origin != nil && !decision.answer.isEmpty { source.mark(decision.answer, question:question) }
         let accepted = !decision.answer.isEmpty && decision.answer == decision.span &&
             source.quote.prefix(1800).range(of: decision.answer, options: .literal) != nil
         if accepted {
             var sources = [source]
-            if decision.category == "Corrected" {
+            if decision.category == "Corrected" || decision.category == "Verified" {
                 guard let second = decision.second, candidates.prefix(10).indices.contains(second),
                       candidates[second].book != source.book,
                       let firstHash=source.origin?.digest, let secondHash=candidates[second].origin?.digest,
                       !firstHash.isEmpty, !secondHash.isEmpty, firstHash != secondHash,
                       candidates[second].quote.contains(decision.answer) else { return result }
                 var corroboration = candidates[second]
-                corroboration.answerSpan = decision.answer
+                corroboration.mark(decision.answer, question:question)
                 sources.append(corroboration)
             }
             let label = decision.category == "Corrected" ? "Correction: " : ""

@@ -124,7 +124,7 @@ actor Research {
     func index(_ book: Book, in library: Library, rescan: Int? = nil) throws -> [Int:String] {
         try Task.checkCancellation()
         let file = cache(library, book.id)
-        let revision = (embedding?.revision ?? -1) + 26000
+        let revision = (embedding?.revision ?? -1) + (book.ext.lowercased()=="pdf" ? 27000 : 26000)
         let modified = try library.file(book).resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         let digest = try Maintenance.hash(library.file(book))
         let changed = digests[book.id] != digest
@@ -150,15 +150,15 @@ actor Research {
                     let pdf = book.ext.lowercased()=="pdf"
                     let blocks = pdf && !scan ? PageLayout.blocks(page,text:text,section:&section)
                         : [PageLayout.Block(range:NSRange(location:0,length:text.utf16.count),section:section)]
-                    var caption: String?
                     for block in blocks {
                         let rawBlock = (text as NSString).substring(with:block.range)
+                        var caption: String?
                         if block.section == "Table" || block.section == "Figure" {
                             if let line=rawBlock.split(separator:"\n").first,
                                line.lowercased().hasPrefix(block.section.lowercased()) || line.lowercased().hasPrefix("fig.") {
                                 caption = String(line.prefix(160))
                             }
-                        } else { caption = nil }
+                        }
                         var offset = block.range.location
                         for chunk in chunks((text as NSString).substring(with:block.range)) {
                             try Task.checkCancellation()
@@ -168,7 +168,7 @@ actor Research {
                             let boxes = lines.isEmpty ? selections.map { CitationOrigin.Box($0.bounds(for:page)) } : lines.map { $0.1 }
                             let quality = lines.map { $0.2 }.min() ?? ocr?.1
                             let origin = CitationOrigin(digest:digest,label:page.label ?? String(n+1),section:block.section,
-                                method:scan ? "OCR" : (pdf ? "PDFKit" : "Text"),confidence:quality,boxes:boxes,caption:caption)
+                                method:scan ? "OCR" : (pdf ? "PDFKit" : "Text"),confidence:quality,boxes:boxes,caption:caption,column:block.column)
                             let clean = PageLayout.searchText(chunk)
                             let vector = vectors[clean] ?? encode(clean)
                             if vectors.count > 2048 { vectors.removeAll(keepingCapacity:true) }
@@ -223,7 +223,7 @@ actor Research {
         recent[key] = result
         return result
     }
-    func expanded(_ query: String, within ids: Set<UUID>) throws -> [Evidence] {
+    func expanded(_ query: String, within ids: Set<UUID>, broaden: Bool = false) throws -> [Evidence] {
         guard ids.isSubset(of: Set(data.keys)) else { throw LocalError("Finish indexing before searching the library.") }
         let focus = Finding.keywords(query).sorted().joined(separator: " ")
         let lower = query.lowercased()
@@ -236,13 +236,23 @@ actor Research {
                        "sd":"standard deviation","auc":"area under the curve","hr":"hazard ratio",
                        "participants":"sample size","limitations":"threats to validity",
                        "or":"odds ratio","sensitivity":"true positive rate","specificity":"true negative rate",
-                       "rmse":"root mean squared error","f1":"harmonic mean precision recall","nnt":"number needed to treat"]
+                       "rmse":"root mean squared error","f1":"harmonic mean precision recall","nnt":"number needed to treat",
+                       "cohort":"study population","significance":"p value","baseline":"control group",
+                       "variance":"standard deviation squared","mae":"mean absolute error","pico":"population intervention comparison outcome",
+                       "roc":"receiver operating characteristic"]
         let tokens = words(query)
         let extra = aliases.keys.sorted().compactMap { key -> String? in
             guard let phrase = aliases[key] else { return nil }
             return tokens.contains(key) && (key != "or" || query.contains(" OR ")) ? phrase : lower.contains(phrase) ? key : nil
         }
         if !extra.isEmpty { variations.append(focus + " " + extra.joined(separator:" ")) }
+        let anchors = query.matches(of: #/\b(?:\d+(?:\.\d+)?%?|[A-Z][\w-]{2,})\b/#)
+            .map { String($0.output) }.filter { !Finding.keywords($0).isEmpty }
+        if broaden {
+            variations += anchors.prefix(5)
+            variations += extra
+            variations += Finding.keywords(query).sorted { ($0.count,$0) > ($1.count,$1) }.prefix(3)
+        }
         var scores: [String:Double] = [:]
         var best: [String:Hit] = [:]
         var seen = Set<String>()
@@ -268,13 +278,13 @@ actor Research {
         for (key,hit) in best {
             guard let row = data[hit.book]?.first(where: { $0.page==hit.page && $0.text==hit.excerpt }) else { continue }
             if row.origin?.section == "References" && !lower.contains("reference") { scores[key] = nil }
-            else if row.origin?.section == target { scores[key,default:0] += 0.008 }
+            else if !target.isEmpty && row.origin?.section == target { scores[key,default:0] += 0.008 }
             else if lower.contains("table") && row.origin?.section=="Table" { scores[key,default:0] += 0.012 }
         }
         let ranked = scores.keys.sorted { scores[$0] == scores[$1] ? $0 < $1 : scores[$0]! > scores[$1]! }
         let comparison = !tokens.isDisjoint(with:["versus","compare","contrast","across","vs"])
         let crowded = ranked.count > 10 && scores[ranked[10],default:0] > scores[ranked[0],default:0]*0.8
-        let limit = comparison || !target.isEmpty ? 72 : (crowded || tokens.count > 14 ? 56 : 40)
+        let limit = broaden ? 96 : (comparison || !target.isEmpty ? 72 : (crowded || tokens.count > 14 ? 56 : 40))
         return ranked.prefix(limit).compactMap { key in
             guard let h = best[key], let rows = data[h.book] else { return nil }
             let samePage = rows.filter { $0.page == h.page }
@@ -286,7 +296,8 @@ actor Research {
                 let before = lower > 0 && (upper == samePage.count || i-lower < upper-i)
                 let neighbor = samePage[before ? lower-1 : upper].text
                 let a = samePage[before ? lower-1 : upper-1], b = samePage[before ? lower : upper]
-                if a.origin?.caption != b.origin?.caption || a.origin?.section != b.origin?.section || (a.start ?? 0)+a.text.utf16.count != b.start { break }
+                if a.origin?.column != b.origin?.column || a.origin?.caption != b.origin?.caption ||
+                    a.origin?.section != b.origin?.section || (a.start ?? 0)+a.text.utf16.count != b.start { break }
                 if neighbor.count > budget { break }
                 budget -= neighbor.count
                 if before { lower -= 1 } else { upper += 1 }

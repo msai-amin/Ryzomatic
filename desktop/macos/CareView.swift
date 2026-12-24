@@ -80,7 +80,7 @@ struct CareView: View {
                 if tab == 0 {
                     Section("Apple Silicon · " + (Offline.pro ? "Research Pro" : "Standard")) {
                         LabeledContent("Unified memory", value: ByteCountFormatter.string(fromByteCount: Int64(ProcessInfo.processInfo.physicalMemory), countStyle: .memory))
-                        Toggle("Strict Academic Mode 2.5", isOn: $strict)
+                        Toggle("Strict Academic Mode 2.6", isOn: $strict)
                             .help("Return verbatim evidence or abstain. Free-form AI drafting is disabled.")
                         LabeledContent("Suggested model", value: recommended)
                         Button("Use suggested model") { model = recommended; result = "Selected " + recommended }

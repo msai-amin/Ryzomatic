@@ -1,4 +1,4 @@
-# Ryzomatic for macOS 0.9.2.6
+# Ryzomatic for macOS 0.9.2.7
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
@@ -11,6 +11,23 @@ From the repository root:
 
 The app is ad-hoc signed for the build machine, not notarized for distribution.
 Quit the app before replacing an installed copy.
+
+## 0.9.2.7 release candidate
+
+**Testing only.** Read the [acceptance report](ACCEPTANCE-0.9.2.7.md)
+and [reproduction instructions](TESTING-927.md) before use. Back up your
+library, which the two editions share. Never open both editions at once.
+
+Strict Academic Mode 2.6 separates premise checks from answer selection.
+It preserves independently extracted literal text when the generator disagrees
+and requires a second document with a different fingerprint for Verified or
+Corrected answers. Distinct files do not establish independent authorship.
+Calibration is experimental. More answerable questions were answered correctly,
+but more unanswerable questions also received a response. Check the source.
+
+PDFs rebuild their cached layout once to capture column boundaries.
+Re-index changed sources and rerun older queries for the new citation metadata.
+The first launch of the large Pro bundle can still take longer than 20 seconds.
 
 ## 0.9.2.6 release candidate
 
@@ -161,7 +178,7 @@ On Apple Silicon, run `bash desktop/macos/offline-dmg.sh` from the repository ro
 The build host needs Homebrew Ollama, uv, jq, the standard llama3.2:1b model
 (ollama pull llama3.2:1b) and the environment from setup-piper.sh. The script
 fetches Ollama, Kokoro ONNX and the voice bank, verifies the runtime and
-model digests, and creates .build/Ryzomatic-0.9.2.6-Standard-arm64-offline.dmg.
+model digests, and creates .build/Ryzomatic-0.9.2.7-Standard-arm64-offline.dmg.
 For Research Pro, also run `ollama pull qwen3:8b`, then build with
 `bash desktop/macos/offline-dmg.sh Research-Pro`. The Pro image includes both
 models and their license files. Standard and Research Pro have distinct application names and

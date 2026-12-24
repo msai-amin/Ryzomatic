@@ -94,8 +94,9 @@ cp "$root/Notice.txt" "$stage/Read Me.txt"
 variant=std
 if [[ "$edition" == Research-Pro ]]; then variant=pro; fi
 mkdir -p "$stage/Evaluation"
-cp claims926.csv "trials926-$variant.csv" "science926-$variant.csv" "controls926-$variant.csv" "confidence926-$variant.json" "$stage/Evaluation/"
-cp Evaluation926.txt "$stage/Evaluation/Read Me.txt"
+cp claims927.csv "trials927-$variant.csv" "science927-$variant.csv" "controls927-$variant.csv" "confidence927-$variant.json" \
+   "results927-$variant.csv" intervals927.csv reliability927.html "$stage/Evaluation/"
+cp Evaluation927.txt "$stage/Evaluation/Read Me.txt"
 (cd "$stage/Evaluation" && shasum -a 256 -- *.csv *.json > SHA256SUMS)
 for asset in Ollama/ollama Piper/runtime/bin/python kokoro-v1.0.onnx voices-v1.0.bin narrate.py MiniLM-License.txt models/manifests/registry.ollama.ai/library/all-minilm/22m; do
     test -s "$root/$asset"

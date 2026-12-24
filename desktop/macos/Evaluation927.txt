@@ -1,0 +1,22 @@
+Ryzomatic 0.9.2.7 (20) | Local testing only | Apple Silicon
+Not release approval. This build can accept answers to unanswerable questions.
+Back up your library. Verify all findings and original sources.
+
+results927: repeated 3,000-question SQuAD v2 development comparison with the
+same literal proposal per edition across policies. Not full-library retrieval.
+intervals927: article-cluster bootstrap over 35 shared articles.
+reliability927: ten-bin reliability and risk vs coverage for returned answers.
+confidence927: edition and domain calibration fitted on historical and
+training samples. Confidence is not proof or user-library accuracy.
+trials927: paired development comparison of cached reader/generator outputs
+with local verification. Latencies are not concurrent end-to-end measurements.
+claims927: 188 evidence-labeled SciFact development claims.
+science927: those claims and single-span supplied-evidence QASPER and SciQ.
+controls927: templated premise, correction, conflict, numerical, two-source
+and mismatched-proof diagnostics. Not independent adversarial questions.
+
+No human PDF answers or paper texts are distributed here. The full independent
+10,000-case gate, including 500 human-reviewed questions, is not certified.
+See the source repository's ACCEPTANCE-0.9.2.7.md and TESTING-927.md for
+complete results, limitations, final disk image hashes and reproduction.
+Verify SHA256SUMS in this folder and Checksums.json inside the offline app.
