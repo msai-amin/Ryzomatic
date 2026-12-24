@@ -2,12 +2,24 @@ import NaturalLanguage
 import PDFKit
 
 final class VoiceWorker: @unchecked Sendable {
+    private let automatic: Bool
+    static func detect(_ text: String) -> String {
+        switch NLLanguageRecognizer.dominantLanguage(for: text) {
+        case .spanish: return "ef_dora"
+        case .french: return "ff_siwis"
+        case .italian: return "if_sara"
+        case .portuguese: return "pf_dora"
+        case .hindi: return "hf_alpha"
+        default: return "af_heart"
+        }
+    }
     private let process = Process()
     private let input = Pipe()
     private let output = Pipe()
     private let queue = DispatchQueue(label: "net.ryzomatic.narration", qos: .userInitiated)
 
     init(python: URL, weights: URL, voice: String, rate: Double) throws {
+        automatic = voice == "auto"
         process.executableURL = python
         process.arguments = ["-I", "-B", Offline.root.appendingPathComponent("narrate.py").path,
                              voice, String(rate), weights.path]
@@ -28,11 +40,13 @@ final class VoiceWorker: @unchecked Sendable {
         }
         return bytes
     }
-    func render(_ text: String) async throws -> Data {
+    func render(_ text: String, original: String? = nil) async throws -> Data {
         try await withCheckedThrowingContinuation { continuation in
             queue.async { [self] in
                 do {
-                    var request = try JSONEncoder().encode(text)
+                    var request = try automatic
+                        ? JSONEncoder().encode(["text": text, "voice": Self.detect(original ?? text)])
+                        : JSONEncoder().encode(text)
                     request.append(10)
                     try input.fileHandleForWriting.write(contentsOf: request)
                     let size = try receive(4).reduce(0) { $0 * 256 + Int($1) }
@@ -145,7 +159,7 @@ final class Narration {
     private var pending: ArraySlice<Sentence> = []
 
     init(document: PDFDocument, page: Int, selection: PDFSelection?, continuous: Bool,
-         cleanup: AcademicCleanup = AcademicCleanup(), startOffset: Int = 0,
+         cleanup: AcademicCleanup = AcademicCleanup(), startOffset: Int = 0, endPage: Int? = nil,
          nearby: @escaping (Int) -> String? = { _ in nil },
          ocr: @escaping (Int) async throws -> String?) {
         self.cleanup = cleanup
@@ -155,7 +169,7 @@ final class Narration {
         self.selection = selection?.copy() as? PDFSelection
         self.page = selection?.pages.first.map { document.index(for: $0) } ?? page
         end = selection?.pages.last.map { document.index(for: $0) + 1 }
-            ?? (continuous ? document.pageCount : page + 1)
+            ?? (continuous ? min(document.pageCount, endPage ?? document.pageCount) : page + 1)
         self.ocr = ocr
     }
 

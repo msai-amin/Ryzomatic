@@ -191,7 +191,22 @@ final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVA
         "am_adam","am_echo","am_eric","am_fenrir","am_liam","am_michael","am_onyx","am_puck","am_santa",
         "bf_alice","bf_emma","bf_isabella","bf_lily","bm_daniel","bm_fable","bm_george","bm_lewis"
     ]
-    static var defaultVoice: String { kokoro ? "kokoro:af_heart" : installed ? piperID : "" }
+    static let groups: [(name: String, ids: [String])] = [
+        ("English (US)", english.filter { $0.hasPrefix("a") }),
+        ("English (UK)", english.filter { $0.hasPrefix("b") }),
+        ("Spanish", ["ef_dora", "em_alex", "em_santa"]),
+        ("French", ["ff_siwis"]), ("Italian", ["if_sara", "im_nicola"]),
+        ("Portuguese (Brazil)", ["pf_dora", "pm_alex", "pm_santa"]),
+        ("Hindi", ["hf_alpha", "hf_beta", "hm_omega", "hm_psi"])
+    ]
+    static var defaultVoice: String { kokoro ? "kokoro:auto" : installed ? piperID : "" }
+    static func makeWorker(voice: String, rate: Double) throws -> VoiceWorker {
+        guard voice == piperID || (kokoro && voice.hasPrefix("kokoro:")) else {
+            throw LocalError("Choose a bundled neural voice.")
+        }
+        return try VoiceWorker(python: python, weights: weights,
+                               voice: voice == piperID ? "piper" : String(voice.dropFirst(7)), rate: rate)
+    }
     let voices = AVSpeechSynthesisVoice.speechVoices().sorted { $0.name < $1.name }
     private let synth = AVSpeechSynthesizer()
     private var worker: VoiceWorker?
@@ -225,14 +240,13 @@ final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVA
             do {
                 try Task.checkCancellation()
                 if voice.hasPrefix("kokoro:") || voice == Self.piperID {
-                    worker = try VoiceWorker(python: Self.python, weights: Self.weights,
-                        voice: voice == Self.piperID ? "piper" : String(voice.dropFirst(7)), rate: rate)
+                    worker = try Self.makeWorker(voice: voice, rate: rate)
                 }
                 // One sentence plays while the worker prepares the following one.
                 while !Task.isCancelled, let line = try await next() {
                     try Task.checkCancellation()
                     let spoken = dictionary.apply(line.text)
-                    let audio = try await worker?.render(spoken)
+                    let audio = try await worker?.render(spoken, original: line.text)
                     try Task.checkCancellation()
                     if let audio, audio.count <= 44 { continue }
                     try await waitForPlayback()

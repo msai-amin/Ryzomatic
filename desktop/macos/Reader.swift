@@ -66,6 +66,11 @@ struct Reader: View {
     @AppStorage("pronunciations") private var pronunciationData = Data()
     @State private var listeningLine: Sentence?
     @State private var editingWords = false
+    @AppStorage("accessibleReading") private var accessible = false
+    @State private var exportOptions = false
+    @State private var exportTask: Task<Void, Never>?
+    @State private var exportStatus = ""
+    @State private var exported: URL?
     private var words: [String:String] {
         (try? JSONDecoder().decode([String:String].self, from: pronunciationData)) ?? [:]
     }
@@ -98,6 +103,13 @@ struct Reader: View {
             if bundled { await start() } else { await refresh() }
         }
         .onChange(of: selected) { openBook() }
+        .sheet(isPresented: $exportOptions) {
+            if let i = index {
+                ExportOptions(title: books[i].title, count: count, hasSelection: !selection.isEmpty,
+                    voice: voice.hasPrefix("kokoro:") || voice == Speech.piperID ? voice : Speech.defaultVoice,
+                    speed: rate, first: page + 1, last: count, start: exportBook)
+            }
+        }
         .sheet(isPresented: $editingWords) {
             DictionaryEditor(entries: words) { updated in
                 do { pronunciationData = try JSONEncoder().encode(updated) }
@@ -136,6 +148,7 @@ struct Reader: View {
             selection = pdf.currentSelection?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+            exportTask?.cancel()
             speech.stop()
             if process?.isRunning == true { process?.terminate() }
         }
@@ -186,33 +199,67 @@ struct Reader: View {
     private var reader: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Button { pdf.goToPreviousPage(nil) } label: { Image(systemName: "chevron.left") }.disabled(page == 0)
+                Button { speech.stop(); pdf.goToPreviousPage(nil) } label: { Image(systemName: "chevron.left") }
+                    .disabled(page == 0).accessibilityLabel("Previous page").keyboardShortcut(.leftArrow, modifiers: [.command, .option])
                 Text(count > 0 ? "\(page + 1) / \(count)" : "No document").monospacedDigit()
-                Button { pdf.goToNextPage(nil) } label: { Image(systemName: "chevron.right") }.disabled(page + 1 >= count)
+                Button { speech.stop(); pdf.goToNextPage(nil) } label: { Image(systemName: "chevron.right") }
+                    .disabled(page + 1 >= count).accessibilityLabel("Next page").keyboardShortcut(.rightArrow, modifiers: [.command, .option])
                 Spacer()
+                Toggle(isOn: $accessible) { Image(systemName: "textformat.size") }
+                    .toggleStyle(.button).keyboardShortcut("r", modifiers: [.command, .shift])
+                    .help("Accessible reading view").accessibilityLabel("Accessible reading view")
+                    .onChange(of: accessible) { pdf.clearSelection() }
+                if Speech.installed {
+                    Button { exportOptions = true } label: { Image(systemName: "square.and.arrow.up") }
+                        .help("Export audiobook").accessibilityLabel("Export audiobook")
+                        .keyboardShortcut("e", modifiers: [.command, .shift]).disabled(count == 0 || exportTask != nil)
+                }
                 Button(action: bookmark) { Image(systemName: "bookmark") }
                     .keyboardShortcut("d").disabled(count == 0 || (speech.active && listeningLine == nil))
-                    .help("Save listening bookmark")
+                    .help("Save listening bookmark").accessibilityLabel("Save listening bookmark")
                 Button { scanPage() } label: {
                     Image(systemName: recognized == nil ? "text.viewfinder" : "doc.text.viewfinder")
                 }.disabled(scanning || count == 0).help(recognized == nil ? "Recognize page offline" : "Show recognized text")
+                    .accessibilityLabel(recognized == nil ? "Recognize page offline" : "Show recognized text")
                 if scanning { ProgressView().controlSize(.small) }
-                Button { pdf.zoomOut(nil) } label: { Image(systemName: "minus.magnifyingglass") }.help("Zoom out")
-                Button { pdf.autoScales = true } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }.help("Fit")
-                Button { pdf.zoomIn(nil) } label: { Image(systemName: "plus.magnifyingglass") }.help("Zoom in")
+                if !accessible {
+                    Button { pdf.zoomOut(nil) } label: { Image(systemName: "minus.magnifyingglass") }.help("Zoom out").accessibilityLabel("Zoom out")
+                    Button { pdf.autoScales = true } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }.help("Fit").accessibilityLabel("Fit page")
+                    Button { pdf.zoomIn(nil) } label: { Image(systemName: "plus.magnifyingglass") }.help("Zoom in").accessibilityLabel("Zoom in")
+                }
             }.buttonStyle(.borderless).padding(14)
             Divider()
-            Pages(view: pdf).overlay {
+            Pages(view: pdf).accessibilityHidden(accessible).overlay {
                 if count == 0 {
                     ContentUnavailableView("Open a document", systemImage: "books.vertical",
                         description: Text("PDF, plain text or Markdown"))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(.background)
+                } else if accessible {
+                    let n = listeningLine?.page ?? page
+                    let raw = selected.flatMap { scans[$0]?[n] } ?? pdf.document?.page(at: n)?.string ?? ""
+                    AccessiblePage(text: raw, page: n, active: listeningLine).id(n)
                 }
             }
-            if let caption = speech.caption {
+            if let caption = speech.caption, !accessible {
                 Text(caption).textSelection(.enabled).padding(8).frame(maxWidth: .infinity)
                     .background(Color.yellow.opacity(0.2))
+            }
+            if exportTask != nil || exported != nil {
+                HStack {
+                    if exportTask != nil { ProgressView().controlSize(.small) }
+                    Text(exportStatus).lineLimit(1)
+                    Spacer()
+                    if let exported {
+                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([exported]) }
+                    }
+                    Button {
+                        exportTask?.cancel()
+                        exported = nil
+                    } label: { Image(systemName: "xmark.circle") }
+                    .accessibilityLabel(exportTask == nil ? "Dismiss export" : "Cancel export")
+                    .help(exportTask == nil ? "Dismiss export" : "Cancel export")
+                }.padding(8)
             }
             Divider()
             HStack(spacing: 6) {
@@ -223,29 +270,47 @@ struct Reader: View {
                     if speech.preparing && !speech.paused { ProgressView().controlSize(.small).frame(width: 14) }
                     else { Image(systemName: speech.active && !speech.paused ? "pause.fill" : "play.fill").frame(width: 14) }
                 }.disabled(!speech.active && count == 0).help(speech.active ? (speech.paused ? "Resume" : "Pause") : "Read aloud")
+                .keyboardShortcut("p", modifiers: [.command, .option])
+                .accessibilityLabel(speech.active ? (speech.paused ? "Resume" : "Pause") : "Read aloud")
                 Button { speech.stop() } label: { Image(systemName: "stop.fill") }.disabled(!speech.active).help("Stop")
+                    .keyboardShortcut(".", modifiers: .command).accessibilityLabel("Stop narration")
                 Toggle(isOn: $continuous) { Image(systemName: "infinity") }
                     .toggleStyle(.button).disabled(speech.active || !selection.isEmpty)
                     .help(continuous ? "Continuous reading on" : "Read this page only")
+                    .accessibilityLabel("Continuous reading")
                 Picker("Voice", selection: $voice) {
-                    if Speech.kokoro {
-                        Section("Kokoro") {
-                            ForEach(Speech.english, id: \.self) { id in
-                                Text("Kokoro · \(id.dropFirst(3).capitalized) (\(id.first == "a" ? "US" : "UK"))")
-                                    .tag("kokoro:" + id)
-                            }
-                        }
-                    }
+                    NeuralChoices()
                     Text("System voice").tag("")
-                    if Speech.installed || voice == Speech.piperID {
-                        Text("Piper · Lessac Neural (US)").tag(Speech.piperID)
-                    }
                     ForEach(speech.voices, id: \.identifier) { v in Text("\(v.name) · \(v.language)").tag(v.identifier) }
                 }.labelsHidden().frame(minWidth: 96, maxWidth: .infinity).disabled(speech.active)
                 Picker("Speed", selection: $rate) {
                     ForEach([0.75, 1, 1.25, 1.5, 2], id: \.self) { speed in Text("\(speed.formatted())x").tag(speed) }
                 }.labelsHidden().frame(width: 75).disabled(speech.active)
             }.padding(12)
+        }
+    }
+
+    private func exportBook(_ url: URL, _ narrator: String, _ speed: Double, _ pages: Range<Int>?) {
+        guard let doc = pdf.document, let i = index, exportTask == nil else { return }
+        let chosen = pages == nil ? pdf.currentSelection : nil
+        guard pages != nil || chosen != nil else { problem = "Select text before exporting."; return }
+        let book = books[i]
+        let reader = makeReader(doc, book: book, start: pages?.lowerBound ?? page, selection: chosen,
+                                continuous: true, offset: 0, end: pages?.upperBound)
+        let dictionary = Pronunciations(words)
+        exported = nil
+        exportStatus = "Preparing audiobook..."
+        exportTask = Task {
+            defer { exportTask = nil }
+            do {
+                try await Audiobook.export(reader, to: url, voice: narrator, rate: speed, dictionary: dictionary) { n in
+                    exportStatus = "Exporting · Page \(n + 1) of \(pages?.upperBound ?? doc.pageCount)"
+                }
+                exported = url
+                exportStatus = "Audiobook saved"
+            } catch {
+                if !Task.isCancelled { problem = error.localizedDescription }
+            }
         }
     }
 
@@ -269,19 +334,24 @@ struct Reader: View {
             pdf.clearSelection()
             pdf.go(to: target)
         }
+        let reader = makeReader(document, book: book, start: mark?.page ?? page,
+            selection: mark != nil || selection.isEmpty ? nil : pdf.currentSelection,
+            continuous: continuous, offset: mark?.offset ?? 0)
+        speech.stream(voice: voice, rate: rate, dictionary: Pronunciations(words), next: { try await reader.next() },
+                      highlight: { listeningLine = $0; reader.highlight($0, in: pdf) },
+                      clear: { listeningLine = nil; pdf.highlightedSelections = [] })
+    }
+    private func makeReader(_ document: PDFDocument, book: Book, start: Int, selection: PDFSelection?,
+                            continuous: Bool, offset: Int, end: Int? = nil) -> Narration {
         let cleanup = AcademicCleanup(layout: cleanLayout, citations: skipCitations, references: skipReferences)
-        let reader = Narration(document: document, page: mark?.page ?? page,
-            selection: mark != nil || selection.isEmpty ? nil : pdf.currentSelection, continuous: continuous,
-            cleanup: cleanup, startOffset: mark?.offset ?? 0, nearby: { scans[book.id]?[$0] }) { n in
+        return Narration(document: document, page: start, selection: selection, continuous: continuous,
+            cleanup: cleanup, startOffset: offset, endPage: end, nearby: { scans[book.id]?[$0] }) { n in
                 if let cached = scans[book.id] { return cached[n] }
                 if document.page(at: n)?.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false {
                     return nil
                 }
                 return try await research.index(book, in: library)[n]
             }
-        speech.stream(voice: voice, rate: rate, dictionary: Pronunciations(words), next: { try await reader.next() },
-                      highlight: { listeningLine = $0; reader.highlight($0, in: pdf) },
-                      clear: { listeningLine = nil; pdf.highlightedSelections = [] })
     }
 
     private var inspector: some View {
@@ -466,6 +536,7 @@ struct Reader: View {
         }
     }
     private func remove() {
+        guard exportTask == nil else { problem = "Finish or cancel audiobook export first."; return }
         guard let i = index else { return }
         do {
             let book = books[i]

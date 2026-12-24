@@ -1,8 +1,60 @@
 import Foundation
 import AppKit
 import PDFKit
+import AVFoundation
 
 @main struct Smoke {
+    @MainActor static func multilingual(_ doc: PDFDocument, root: URL) async throws {
+        let samples = [
+            ("af_heart", "The library opens every morning at nine o'clock."),
+            ("ef_dora", "La biblioteca está abierta todas las mañanas para los estudiantes."),
+            ("ff_siwis", "La bibliothèque est ouverte tous les matins pour les étudiants."),
+            ("if_sara", "La biblioteca è aperta tutte le mattine per gli studenti."),
+            ("pf_dora", "A biblioteca está aberta todas as manhãs para os estudantes."),
+            ("hf_alpha", "पुस्तकालय हर सुबह विद्यार्थियों के लिए खुलता है।")
+        ]
+        let worker = try Speech.makeWorker(voice: "kokoro:auto", rate: 1)
+        defer { worker.stop() }
+        for (voice, sample) in samples {
+            let detected = VoiceWorker.detect(sample)
+            guard detected == voice else { throw LocalError("Expected \(voice), detected \(detected)") }
+            let audio = try await worker.render(sample)
+            precondition(audio.count > 1000 && audio.dropFirst(44).contains { $0 != 0 })
+            print("Rendered \(voice): \(audio.count) bytes")
+            fflush(stdout)
+        }
+        worker.stop()
+        let output = root.appendingPathComponent("Listening test.m4b")
+        let reader = Narration(document: doc, page: 0, selection: nil, continuous: true, ocr: { samples[$0 + 1].1 })
+        var pages = Set<Int>()
+        try await Audiobook.export(reader, to: output, voice: "kokoro:auto", rate: 1.25,
+                                  dictionary: Pronunciations()) { pages.insert($0) }
+        let file = try AVAudioFile(forReading: output)
+        precondition(pages == [0, 1] && file.length > 24000)
+        let pcm = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 24000)!
+        try file.read(into: pcm)
+        precondition((0..<Int(pcm.frameLength)).contains { abs(pcm.floatChannelData![0][$0]) > 0.005 })
+        let original = try Data(contentsOf: output)
+        let limited = Narration(document: doc, page: 0, selection: nil, continuous: true, endPage: 1, ocr: { _ in nil })
+        let first = try await limited.next()
+        let end = try await limited.next()
+        precondition(first?.page == 0 && end == nil)
+        var reachedSecondPage = false
+        let cancel = Task {
+            let source = Narration(document: doc, page: 0, selection: nil, continuous: true, ocr: { _ in nil })
+            try await Audiobook.export(source, to: output, voice: Speech.piperID, rate: 1,
+                dictionary: Pronunciations()) { page in
+                    if page == 1 {
+                        reachedSecondPage = true
+                        withUnsafeCurrentTask { $0?.cancel() }
+                    }
+                }
+        }
+        if case .success = await cancel.result { throw LocalError("Cancellation failed") }
+        let preserved = try Data(contentsOf: output)
+        precondition(reachedSecondPage && preserved == original)
+        print("M4B decode, page range and cancellation passed.")
+    }
     @MainActor static func listening(_ library: Library, _ sample: Book, _ doc: PDFDocument) async throws {
         let rules = AcademicCleanup(layout: true, citations: true, references: true)
         let raw = "Science Review\nThe experi-\nment worked [2, 4–6]. Next result (Li et al., 2022).\nPage 8"
@@ -133,6 +185,7 @@ import PDFKit
         precondition(!speech.voices.isEmpty)
         if CommandLine.arguments.contains("--offline") || CommandLine.arguments.contains("--narration") {
             document.insert(restored.page(at: 0)!, at: 1)
+            try await multilingual(document, root: root)
             try await narration(document)
             if CommandLine.arguments.contains("--narration") { return }
         }

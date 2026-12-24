@@ -1,4 +1,4 @@
-# Ryzomatic for macOS 0.3.1
+# Ryzomatic for macOS 0.4.0
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
@@ -18,7 +18,7 @@ On Apple Silicon, run `bash desktop/macos/offline-dmg.sh` from the repository ro
 The build host needs Homebrew Ollama, uv, jq, the standard llama3.2:1b model
 (ollama pull llama3.2:1b) and the environment from setup-piper.sh. The script
 fetches Ollama, Kokoro ONNX and the voice bank, verifies the runtime and
-model digests, and creates .build/Ryzomatic-0.3.1-arm64-offline.dmg.
+model digests, and creates .build/Ryzomatic-0.4.0-arm64-offline.dmg.
 Move any existing image aside first. See Offline.txt for notices. This is for
 local use, not a notarized public release.
 
@@ -34,12 +34,13 @@ To exercise a mounted image from this directory, use a fresh test directory:
 
     testdir=$(mktemp -d)
     ln -s "/Volumes/Ryzomatic Offline/Ryzomatic.app/Contents/Resources/Offline" "$testdir/Offline"
-    swiftc Local.swift Narration.swift Research.swift Smoke.swift -o "$testdir/smoke"
+    swiftc Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o "$testdir/smoke"
     env PATH=/usr/bin:/bin "$testdir/smoke" --offline
 
 This runs muted multi-page Kokoro playback, checks selection boundaries,
 highlights and pause/resume, renders Piper speech, initializes the app's
-server data and asks the bundled Llama model a passage question.
+server data and asks the bundled Llama model a passage question. It also checks
+six-language speech, AAC decoding, page range limits and export cancellation.
 
 ## Reading and speech
 
@@ -49,17 +50,44 @@ page. The infinity toggle continues onto subsequent pages. The reader follows
 the active sentence with a PDF highlight or a caption for OCR text. The
 speaker beside an answer reads the answer independently.
 
-The offline DMG includes 28 English Kokoro voices (US and UK), Piper Lessac
-and access to macOS voices. Set the voice and rate before starting. Neural
+The offline DMG includes 41 Kokoro voices: English (28 US and UK), Spanish (3),
+French (1), Italian (2), Brazilian Portuguese (3) and Hindi (4). Auto language
+selects a voice for each sentence using Apple's local language recognizer and
+defaults to US English for unknown or unsupported languages. Short or mixed
+sentences can be misidentified. Select a specific voice to override detection.
+This does not translate documents. Piper Lessac and system voices remain
+available. Set the voice and rate before starting. Neural
 playback keeps one model process alive per session, streaming one sentence
 at a time with one sentence of lookahead. Long sentences are split into
 shorter spans. Audio stays in memory.
 
-For local neural speech, install uv and run `bash desktop/macos/setup-piper.sh`
+For the standard build only, install uv and run `bash desktop/macos/setup-piper.sh`
 from the repository root. This downloads Python, Piper and the US English
 Lessac medium voice once. Restart the app and select Piper in the voice menu.
 The runtime and weights live under ~/Library/Application Support/Ryzomatic/Piper,
 outside the standard app bundle. The offline DMG needs no setup.
+
+## Accessible reading
+
+Command-Shift-R switches between PDF and reflowed text, including indexed
+OCR. Adjust text size (16-44 pt), line spacing, high contrast and sentence
+following in the reading view. Playback marks the sentence with a bar, a
+highlight and a selected accessibility trait. Display settings persist locally.
+
+- Command-Option-P: play, pause or resume.
+- Command-period: stop.
+- Command-Option-Left/Right: previous or next page.
+- Command-D: save a listening bookmark.
+
+## Audiobook export
+
+Command-Shift-E opens M4B export. Choose the whole book, a page range
+(inclusive, starting at 1) or a selection made in the PDF view. Choose
+Kokoro or Piper and the desired speed. macOS system voices are playback-only.
+Export uses the same OCR, cleanup and pronunciation rules as narration.
+The result is a single AAC audio track without chapter markers. A temporary
+file in the destination directory is finalized before replacing the target.
+Cancel with the X in the progress row. No audio is sent to a server.
 
 ## Listening
 
@@ -124,7 +152,7 @@ copy and associated records, not the original. No sync with the web app.
 
 After building, from this directory:
 
-    swiftc Local.swift Narration.swift Research.swift Smoke.swift -o .build/smoke
+    swiftc Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o .build/smoke
     .build/smoke
     .build/smoke llama3.2:1b
 

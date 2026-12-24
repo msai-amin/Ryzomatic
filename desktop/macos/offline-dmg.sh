@@ -36,6 +36,10 @@ rsync -a --exclude=__pycache__ --exclude=site-packages "$py/lib/python3.12/" "$s
 rsync -a --exclude=__pycache__ --exclude='_virtualenv.*' "$piper/runtime/lib/python3.12/site-packages/" "$stdlib/site-packages/"
 uv pip install --python "$piper/runtime/bin/python" --target .build/kokoro-deps --only-binary :all: kokoro-onnx==0.5.0
 rsync -a --exclude=__pycache__ --exclude=/bin .build/kokoro-deps/ "$stdlib/site-packages/"
+# eSpeak has a short path buffer. The phonemizer resolves this link before use.
+loader="$stdlib/site-packages/espeakng_loader"
+mv "$loader/espeak-ng-data" "$root/"
+ln -s ../../../../../../espeak-ng-data "$loader/espeak-ng-data"
 cp .build/kokoro-v1.0.onnx .build/voices-v1.0.bin "$root/"
 if [[ ! -s .build/Apache-2.0.txt ]]; then
     curl -fsSL https://www.apache.org/licenses/LICENSE-2.0.txt -o .build/Apache-2.0.txt
