@@ -27,7 +27,12 @@ struct Pages: NSViewRepresentable {
 struct Reader: View {
     private let library = Library(root: URL.applicationSupportDirectory.appendingPathComponent("Ryzomatic"))
     @State private var bundled = Offline.available
-    private var ollama: Ollama { Ollama(bundled: bundled) }
+    @AppStorage("modelProfiles") private var profiles = Data()
+    @State private var managingModels = false
+    private var ollama: Ollama {
+        let configuration = ModelProfile.decode(profiles)[ModelProfile.key(model, bundled: bundled)]
+        return Ollama(bundled: bundled, tuning: configuration)
+    }
     @StateObject private var speech = Speech()
     @State private var research = Research()
     @State private var scans: [UUID:[Int:String]] = [:]
@@ -140,6 +145,9 @@ struct Reader: View {
             guard ready else { return }
             do { try desk.save(library) } catch { problem = error.localizedDescription }
         }
+        .sheet(isPresented: $managingModels, onDismiss: { Task { await refresh() } }) {
+            ModelManager(client: ollama, active: $model, profiles: $profiles)
+        }
         .sheet(isPresented: $showingReferences) {
             ReferenceManager(desk: $desk, books: books, current: selected) {
                 guard let i = index, let doc = pdf.document else { return nil }
@@ -178,7 +186,7 @@ struct Reader: View {
         .sheet(isPresented: $exploring) {
             if let id = selected ?? books.first?.id {
                 Explore(engine: research, books: books, progress: progress, revision: revision,
-                        navigate: jump, graph: graph, focus: id)
+                        navigate: jump, papers: desk.references ?? [], reveal: reveal, graph: graph, focus: id)
             }
         }
         .sheet(isPresented: $showOCR, onDismiss: { ocrQuote = nil }) {
@@ -223,6 +231,9 @@ struct Reader: View {
         ToolbarItemGroup {
             Button { palette = true } label: { Image(systemName: "command") }
                 .help("Command palette").keyboardShortcut("k")
+            Button { manageModels() } label: { Image(systemName: "cpu") }
+                .help("Model manager").keyboardShortcut("m", modifiers: [.command, .shift])
+                .disabled(starting || task != nil)
             if Offline.available {
                 Button { showingReferences = true } label: { Label("References", systemImage: "text.quote") }
                     .help("References and bibliography").keyboardShortcut("b", modifiers: [.command, .shift])
@@ -285,6 +296,7 @@ struct Reader: View {
     }
     private func runCommand(_ command: DeskCommand) {
         switch command {
+        case .models: manageModels()
         case .references: showingReferences = true
         case .add: importBooks()
         case .search, .graph: graph = command == .graph; exploring = true
@@ -531,6 +543,8 @@ struct Reader: View {
                         }.labelsHidden().disabled(task != nil)
                     }
                     Spacer()
+                    Button { manageModels() } label: { Image(systemName: "slider.horizontal.3") }
+                        .disabled(starting || task != nil).help("Model manager")
                     Button { Task { await refresh() } } label: { Image(systemName: "arrow.clockwise") }
                         .disabled(starting || task != nil).help("Refresh Ollama models")
                 }
@@ -792,6 +806,14 @@ struct Reader: View {
             }
             if let quote, quote.book == book.id { showSource(quote, in: doc) }
         } catch { problem = error.localizedDescription }
+    }
+    private func manageModels() {
+        guard !starting, task == nil else { problem = "Wait for the current model request to finish."; return }
+        guard connected, !bundled || process?.isRunning == true else {
+            problem = "Start the local server in Ask before opening Model manager."
+            return
+        }
+        managingModels = true
     }
     private func refresh() async {
         do {

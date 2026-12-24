@@ -1,6 +1,10 @@
-Ryzomatic 0.5.1 Offline | Apple Silicon | Built with Llama
+Ryzomatic 0.6.0 Offline | Apple Silicon | Built with Llama
 
 Quit any earlier version, drag Ryzomatic to Applications, and open the copy.
+Graph opens the knowledge map. Select nodes or browse the relationship list.
+Topic clusters and similar documents are inferred, not verified citations.
+Command-Shift-M opens Model manager. Llama 3.2 1B is included. Import other
+trusted single-file GGUF models from disk or use an external local Ollama.
 Ask searches indexed documents locally. Expand a source to inspect its quote
 and open the original page. Check claims against the excerpts before citing.
 Command-Shift-H annotates a selection or page. Marks exports Markdown.

@@ -4,6 +4,53 @@ import PDFKit
 import AVFoundation
 
 @main struct Smoke {
+    static func shutdown(_ server: Process?) async throws {
+        guard let server, server.isRunning else { return }
+        let pid = server.processIdentifier
+        server.terminate()
+        // Don't block the main run loop on Foundation's process termination notification.
+        for _ in 0..<100 {
+            if !server.isRunning || (kill(pid, 0) == -1 && errno == ESRCH) { return }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        throw LocalError("Temporary model server did not exit within ten seconds.")
+    }
+    static func manage(_ client: Ollama) async throws {
+        let base = "llama3.2:1b"
+        let profile = ModelProfile(context: 4096, limit: 256, temperature: 0, topP: 0.95, minutes: 5)
+        let profiles = try JSONEncoder().encode([ModelProfile.key(base, bundled: true): profile])
+        precondition(ModelProfile.decode(profiles)["offline:" + base] == profile)
+        let inventory = try await client.inventory()
+        let maximum = try await client.maxContext(base)
+        precondition(inventory.contains { $0.name == base && ($0.size ?? 0) > 0 } && (maximum ?? 0) >= 4096)
+        try await client.residency(base, load: true, profile: profile)
+        let loaded = try await client.inventory(running: true)
+        precondition(loaded.contains { $0.name == base && ($0.size ?? 0) > 0 })
+        let result = try await Ollama(bundled: true, tuning: profile).ask(model: base, history: [],
+            source: "The Observatory is in Lisbon.", question: "Which city is the Observatory in?")
+        precondition(result.contains("Lisbon"))
+        try await client.residency(base, load: false, profile: profile)
+        print("Model inventory, context, memory, profile, tuned inference and unload passed.")
+        fflush(stdout)
+        do {
+            try await client.removeImport(base)
+            preconditionFailure("Bundled model was removable")
+        } catch is LocalError {}
+        let folder = Offline.root.appendingPathComponent("models/blobs")
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        let gguf = files.first { $0.lastPathComponent.hasPrefix("sha256-74701a8c") }!
+        let name = try await client.importFile(gguf, label: "Smoke Import")
+        precondition(name == "ryzomatic-smoke-import:latest")
+        try await client.residency(name, load: true, profile: profile)
+        let live = try await client.inventory(running: true)
+        precondition(live.contains { $0.name == name })
+        try await client.residency(name, load: false, profile: profile)
+        try await client.removeImport(name)
+        let remaining = try await client.models()
+        precondition(remaining.contains(base) && !remaining.contains(name))
+        print("Private GGUF import and removal passed.")
+        fflush(stdout)
+    }
     @MainActor static func references(_ library: Library, _ book: Book) async throws {
         let fixture = #"[{"key":"ABCD2345","data":{"itemType":"journalArticle","title":"Reading studies","date":"2023-03-20","publicationTitle":"Science","volume":"4","issue":"2","pages":"1-9","DOI":"https://doi.org/10.1234/test","creators":[{"creatorType":"author","firstName":"Ana","lastName":"Reed"}]}},{"data":{"itemType":"attachment","title":"Attachment"}}]"#
         let parsed = try await CitationEngine.parse(fixture, format: "zotero")
@@ -247,6 +294,18 @@ import AVFoundation
         try library.save([annotated, copy, cars, scan])
         let reloaded = try library.load()
         precondition(reloaded.first?.highlights == [annotation])
+        let study = Paper(book: annotated.id, key: "Reed2020", title: "Observatories", authors: "Reed, Ana", doi: "10.1234/example")
+        let citing = Book(name: "Reference.txt", ext: "txt")
+        try "Site measurements: 10.1234/example.".write(to: library.file(citing), atomically: true, encoding: .utf8)
+        _ = try await engine.index(citing, in: library)
+        let graph = try await engine.knowledge(reloaded + [citing], papers: [study])
+        for kind in NodeKind.allCases { precondition(graph.nodes.values.contains { $0.kind == kind }) }
+        let ref = Knowledge.reference(study.id)
+        let mention = graph.edges[Knowledge.document(citing.id)]?[ref]
+        precondition(mention?.evidence?.quote.contains("10.1234/example") == true)
+        precondition(graph.edges[ref]?[Knowledge.document(sample.id)]?.label == "Linked document")
+        precondition(graph.edges[Knowledge.document(sample.id)]?[Knowledge.concept("fieldwork")]?.evidence == spans[0])
+        print("Six graph types, topic clustering, DOI links and annotation evidence passed.")
         let parent = Shelf(title: "Study", members: [sample.id])
         let child = Shelf(title: "Scans", parent: parent.id, members: [scan.id])
         var desk = Workspace(shelves: [parent, child], favorites: [sample.id], queue: [scan.id])
@@ -288,10 +347,10 @@ import AVFoundation
             if CommandLine.arguments.contains("--narration") { return }
         }
         if let name = CommandLine.arguments.dropFirst().first {
-            let bundled = name == "--offline" || name == "--research"
+            let bundled = name == "--offline" || name == "--research" || name == "--models"
             let client = Ollama(bundled: bundled)
-            let server = bundled ? try await Offline.launch() : nil
-            defer { if server?.isRunning == true { server?.terminate(); server?.waitUntilExit() } }
+            let server = bundled ? try await Offline.launch(home: root.appendingPathComponent("Test server")) : nil
+            defer { if let server, server.isRunning, kill(server.processIdentifier, 0) == 0 { server.terminate() } }
             if bundled {
                 precondition(Offline.available && Speech.installed)
                 for _ in 0..<40 {
@@ -299,6 +358,8 @@ import AVFoundation
                     if (try? await client.models())?.contains("llama3.2:1b") == true { break }
                 }
                 guard server?.isRunning == true else { throw LocalError("Bundled server failed") }
+                if name != "--research" { try await manage(client) }
+                if name == "--models" { try await shutdown(server); return }
                 let finding = try await client.grounded(model: "llama3.2:1b", question: question, scope: "Library", candidates: candidates)
                 print("Library answer:", finding.answer, "Sources:", finding.sources.map(\.quote))
                 fflush(stdout)
@@ -312,7 +373,7 @@ import AVFoundation
                 guard multi.answer.localizedCaseInsensitiveContains("Lisbon"), multi.answer.localizedCaseInsensitiveContains("gasoline"),
                       multi.sources.count == 2, multi.sources.contains(where: { $0.book == cars.id }),
                       multi.sources.contains(where: { $0.quote.contains("Lisbon") }) else { throw LocalError("Missing cross-document evidence") }
-                if name == "--research" { return }
+                if name == "--research" { try await shutdown(server); return }
                 let wav = root.appendingPathComponent("test.wav")
                 let worker = Process()
                 worker.executableURL = Speech.python
@@ -328,6 +389,7 @@ import AVFoundation
             print("Local model answer: \(answer.prefix(120))")
             fflush(stdout)
             guard answer.localizedCaseInsensitiveContains("Lisbon") else { throw LocalError("Missing city") }
+            try await shutdown(server)
         }
     }
 }

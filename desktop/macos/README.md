@@ -1,4 +1,4 @@
-# Ryzomatic for macOS 0.5.1
+# Ryzomatic for macOS 0.6.0
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
@@ -18,7 +18,7 @@ On Apple Silicon, run `bash desktop/macos/offline-dmg.sh` from the repository ro
 The build host needs Homebrew Ollama, uv, jq, the standard llama3.2:1b model
 (ollama pull llama3.2:1b) and the environment from setup-piper.sh. The script
 fetches Ollama, Kokoro ONNX and the voice bank, verifies the runtime and
-model digests, and creates .build/Ryzomatic-0.5.1-arm64-offline.dmg.
+model digests, and creates .build/Ryzomatic-0.6.0-arm64-offline.dmg.
 Move any existing image aside first. See Offline.txt for notices. This is for
 local use, not a notarized public release.
 
@@ -34,7 +34,7 @@ To exercise a mounted image from this directory, use a fresh test directory:
 
     testdir=$(mktemp -d)
     ln -s "/Volumes/Ryzomatic Offline/Ryzomatic.app/Contents/Resources/Offline" "$testdir/Offline"
-    swiftc Citations.swift Workspace.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o "$testdir/smoke"
+    swiftc Models.swift Knowledge.swift Citations.swift Workspace.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o "$testdir/smoke"
     env PATH=/usr/bin:/bin "$testdir/smoke" --offline
 
 This runs muted multi-page Kokoro playback, checks selection boundaries,
@@ -44,6 +44,10 @@ six-language speech, AAC decoding, page range limits, export cancellation,
 collection boundaries, annotation storage and cross-document citation links.
 Use --references instead of --offline to check the packaged citation processor,
 format conversions, a synthetic Zotero response and temporary vault exports.
+Use --models to exercise graph construction, context and memory reporting,
+inference, load/unload and GGUF import/removal in a temporary model library.
+This test reuses the bundled model weights under a second name. It does not
+modify the user's Ollama store or require a download.
 
 ## References (offline edition)
 
@@ -198,9 +202,24 @@ is unavailable, only keyword matching is used. Select a result to open its
 page. Results show the best passage per page, up to 100 pages. Notes and
 chat are not indexed.
 
-Graph connects documents by shared terms and embedding similarity. Select
-a neighbor to recenter the graph. These links suggest related reading, not
-verified citations or factual relationships.
+## Knowledge graph 2.0
+
+Select Graph to explore documents, concepts, topic clusters, authors,
+references and annotations. Click a node to recenter, drag nodes or the
+background to rearrange the view, and pinch or use the magnifiers to zoom.
+The canvas shows up to ten neighbors with different types represented.
+The side list contains all matching connections. Search all nodes by name,
+filter by type or choose a different document. Layout changes are temporary.
+
+The graph uses reference metadata and annotation tags, plus up to twelve
+weighted terms per document. Shared concepts with the same set of two or
+more documents form a topic cluster. Similarity and cluster edges are
+suggestions, not proof of a citation. A linked record describes the document
+itself; a mention is a matching DOI or @citationKey in another document.
+Mentions are limited to identifiers present in the local reference manager.
+The viewfinder beside a relationship opens the indexed evidence when
+available. Check OCR against the original scan. Authors with identical names
+are grouped; spelling variants are not automatically reconciled.
 
 On import or first launch, Vision recognizes pages without selectable text
 offline. The viewfinder button runs OCR on a page with incomplete text or
@@ -208,6 +227,28 @@ displays a cached scan. Recognized text feeds search, page chat and speech,
 without modifying the PDF. Check scans against the original for OCR errors.
 Wait for indexing to finish for complete results. Unencrypted text and
 vectors are cached in per-document .research.plist files beside the library.
+
+## Model manager
+
+Command-Shift-M or the CPU button opens the manager for the currently
+connected server. The offline edition includes Llama 3.2 1B. To add a model,
+select the built-in server, then Import GGUF and choose a trusted single-file
+chat model compatible with Ollama. No automatic downloads, cloud models or
+split files. Model files may require substantial additional disk space.
+Use Apply and use to save a profile and activate the selected model.
+
+Settings include context length, maximum output, temperature, top P and
+how long to keep a model resident after a request. Profiles are stored
+separately by server mode and model name on this Mac. They affect chat and
+research, not speech or the search embeddings. Low temperatures work best
+for structured citations. Models must support JSON chat for research.
+
+Load and Unload control the private runtime. Remove is available only for
+imports in Ryzomatic's own namespace and leaves the source file untouched.
+External Ollama models can be selected and tuned but are managed externally.
+The four-second memory monitor reports Ollama model allocations, not whole
+system memory pressure. GPU memory on Apple Silicon shares physical RAM;
+do not add the GPU figure to the total. Hardware guidance is approximate.
 
 ## Local chat
 
@@ -235,7 +276,7 @@ upgrading; avoid running different app versions against it simultaneously.
 
 After building, from this directory:
 
-    swiftc Citations.swift Workspace.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o .build/smoke
+    swiftc Models.swift Knowledge.swift Citations.swift Workspace.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o .build/smoke
     .build/smoke
     .build/smoke llama3.2:1b
 

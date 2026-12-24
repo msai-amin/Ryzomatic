@@ -6,11 +6,12 @@ struct Explore: View {
     let progress: String
     let revision: Int
     let navigate: (UUID, Int) -> Void
+    let papers: [Paper]
+    let reveal: (Evidence) -> Void
     @State var graph: Bool
     @State var focus: UUID
     @State private var query = ""
     @State private var hits: [Hit] = []
-    @State private var edges: [Connection] = []
     @State private var semantic = true
     @State private var pending = false
     @Environment(\.dismiss) private var dismiss
@@ -28,23 +29,21 @@ struct Explore: View {
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }
             if !semantic { Text("English embeddings unavailable. Using keyword matching.").foregroundStyle(.orange) }
-            if graph { network } else { results }
+            if graph {
+                NetworkView(engine: engine, books: books, papers: papers, revision: revision,
+                            navigate: navigate, reveal: reveal, center: Knowledge.document(focus))
+            } else { results }
         }
-        .padding(22).frame(width: 825, height: 545)
+        .padding(18).frame(width: 950, height: 570)
         .task { semantic = await engine.semantic }
         .task(id: "\(graph):\(focus):\(revision):\(query)") {
+            guard !graph else { return }
             pending = true
-            if graph {
-                let value = await engine.links(focus)
-                guard !Task.isCancelled else { return }
-                edges = value
-            } else {
                 try? await Task.sleep(for: .milliseconds(220))
                 guard !Task.isCancelled else { return }
                 let value = await engine.search(query)
                 guard !Task.isCancelled else { return }
                 hits = value
-            }
             pending = false
         }
     }
@@ -70,53 +69,6 @@ struct Explore: View {
                         }.padding(.vertical, 6).contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }.listStyle(.plain)
-            }
-        }
-    }
-    private var network: some View {
-        VStack {
-            HStack {
-                Picker("Focus", selection: $focus) {
-                    ForEach(books) { book in Text(book.title).tag(book.id) }
-                }
-                Button("Open document") { navigate(focus, 0); dismiss() }
-            }
-            if pending { Spacer(); ProgressView(); Spacer() }
-            else if edges.isEmpty { ContentUnavailableView("No related documents yet", systemImage: "point.3.connected.trianglepath.dotted") }
-            else {
-                HStack {
-                    GeometryReader { geo in
-                        let cx = geo.size.width / 2, cy = geo.size.height / 2
-                        let neighbors = Array(edges.prefix(8))
-                        ZStack {
-                            ForEach(Array(neighbors.enumerated()), id: \.element.id) { n, edge in
-                                let angle = Double(n) * 2 * .pi / Double(neighbors.count)
-                                let x = cx + (cx - 60) * cos(angle)
-                                let y = cy + (cy - 36) * sin(angle)
-                                Path { path in
-                                    path.move(to: CGPoint(x: cx, y: cy))
-                                    path.addLine(to: CGPoint(x: x, y: y))
-                                }.stroke(.secondary.opacity(0.5), lineWidth: CGFloat(max(1, edge.score * 3)))
-                                Button { focus = edge.id } label: {
-                                    Text(title(edge.id)).lineLimit(2).frame(width: 94, height: 38)
-                                }.buttonStyle(.bordered).position(x: x, y: y).help(title(edge.id))
-                            }
-                            Text(title(focus)).bold().lineLimit(3).multilineTextAlignment(.center)
-                                .frame(width: 110).padding(10).background(.tint, in: RoundedRectangle(cornerRadius: 8))
-                                .foregroundStyle(.white).position(x: cx, y: cy)
-                        }
-                    }
-                    Divider()
-                    List(edges) { edge in
-                        Button { focus = edge.id } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(title(edge.id)).bold().lineLimit(2)
-                                Text(edge.terms.isEmpty ? "Semantic similarity" : edge.terms.joined(separator: " · "))
-                                    .foregroundStyle(.secondary).font(.caption)
-                            }.multilineTextAlignment(.leading).padding(.vertical, 6)
-                        }.buttonStyle(.plain)
-                    }.frame(width: 235).listStyle(.plain)
-                }
             }
         }
     }

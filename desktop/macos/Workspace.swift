@@ -111,6 +111,7 @@ extension Ollama {
         var request = Request(model: model, messages: [Turn(role: "system", content: instruction), Turn(role: "user", content: prompt)])
         request.format = "json"
         request.options = ["temperature": 0, "num_predict": 600]
+        tuning?.apply(to: &request)
         let data = try await send("chat", body: JSONEncoder().encode(request))
         let json = try JSONDecoder().decode(Answer.self, from: data).message.content
         return .resolve(json, question: question, scope: scope, candidates: candidates)

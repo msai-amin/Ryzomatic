@@ -82,8 +82,7 @@ enum Offline {
     static let server = root.appendingPathComponent("Ollama/ollama")
     static var available: Bool { FileManager.default.isExecutableFile(atPath: server.path) }
     static let port = Int.random(in: 49152...65535)
-    static func launch() async throws -> Process {
-        let home = URL.applicationSupportDirectory.appendingPathComponent("Ryzomatic/Server")
+    static func launch(home: URL = URL.applicationSupportDirectory.appendingPathComponent("Ryzomatic/Server")) async throws -> Process {
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         // Ollama migrates manifests on startup. Never point it at the signed bundle.
         let models = home.appendingPathComponent("llama3.2-1b-74701a8c")
@@ -111,10 +110,20 @@ enum Offline {
 }
 
 final class Ollama: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
-    struct Model: Decodable {
+    struct Model: Decodable, Identifiable {
+        struct Details: Decodable {
+            let parameter_size: String?
+            let quantization_level: String?
+            let family: String?
+        }
+        var id: String { name }
         let name: String
         let remote_model: String?
         let remote_host: String?
+        var size: Int64?
+        var size_vram: Int64?
+        var context_length: Int?
+        var details: Details?
         var local: Bool {
             remote_model == nil && remote_host == nil && !name.lowercased().contains("cloud")
         }
@@ -125,11 +134,16 @@ final class Ollama: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         let model: String
         let messages: [Turn]
         let stream = false
-        var options = ["num_predict": 1024]
+        var options: [String:Double] = ["num_predict": 1024]
         var format: String?
+        var keep_alive: String?
     }
     private let base: URL
-    init(bundled: Bool = false) {
+    let bundled: Bool
+    let tuning: ModelProfile?
+    init(bundled: Bool = false, tuning: ModelProfile? = nil) {
+        self.bundled = bundled
+        self.tuning = tuning
         base = URL(string: "http://127.0.0.1:\(bundled ? Offline.port : 11434)/api/")!
         super.init()
     }
@@ -138,11 +152,11 @@ final class Ollama: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
                     completionHandler: @escaping (URLRequest?) -> Void) {
         completionHandler(nil)
     }
-    func send(_ path: String, body: Data? = nil) async throws -> Data {
+    func send(_ path: String, body: Data? = nil, method: String = "POST") async throws -> Data {
         var req = URLRequest(url: base.appendingPathComponent(path))
         req.timeoutInterval = body == nil ? 4 : 240
         if let body {
-            req.httpMethod = "POST"
+            req.httpMethod = method
             req.httpBody = body
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
@@ -156,8 +170,7 @@ final class Ollama: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         return data
     }
     func models() async throws -> [String] {
-        let data = try await send("tags")
-        return try JSONDecoder().decode(Tags.self, from: data).models.filter(\.local).map(\.name).sorted()
+        try await inventory().map(\.name)
     }
     func ask(model: String, history: [Turn], source: String, question: String) async throws -> String {
         guard try await models().contains(model) else { throw LocalError("Select an installed local model.") }
@@ -166,6 +179,7 @@ final class Ollama: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         let recent = history.suffix(4).map { Turn(role: $0.role, content: String($0.content.prefix(750))) }
         var request = Request(model: model, messages: [system] + recent + [prompt])
         if model == "llama3.2:1b" { request.options["temperature"] = 0 }
+        tuning?.apply(to: &request)
         let body = try JSONEncoder().encode(request)
         let data = try await send("chat", body: body)
         let result = try JSONDecoder().decode(Answer.self, from: data).message.content

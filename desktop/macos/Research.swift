@@ -184,6 +184,61 @@ actor Research {
             Evidence(book: $0.book, page: $0.page, quote: $0.excerpt, scanned: $0.scanned)
         }
     }
+    func knowledge(_ books: [Book], papers: [Paper]) throws -> Knowledge {
+        var graph = Knowledge()
+        graph.addMetadata(books, papers: papers)
+        var doi: [String:Paper] = [:], keys: [String:Paper] = [:]
+        for paper in papers {
+            if !paper.doi.isEmpty { doi[paper.doi.lowercased()] = paper }
+            keys[paper.key.lowercased()] = paper
+        }
+        let markers = try NSRegularExpression(pattern: #"(?i)\b10\.\d{4,9}/[-._;()/:a-z0-9]+|(?<![\w.])@[\p{L}\p{N}_:.+-]+"#)
+        var frequencies: [String:Int] = [:]
+        for book in books {
+            for term in summaries[book.id]?.terms ?? [] { frequencies[term, default: 0] += 1 }
+        }
+        for book in books {
+            let doc = Knowledge.document(book.id)
+            let terms = summaries[book.id]?.terms ?? []
+            var counts: [String:Int] = [:], first: [String:Evidence] = [:]
+            for row in data[book.id] ?? [] {
+                try Task.checkCancellation()
+                let source = Evidence(book: book.id, page: row.page, quote: row.text, scanned: row.scanned)
+                for term in terms.intersection(words(row.text)) {
+                    counts[term, default: 0] += 1
+                    if first[term] == nil { first[term] = source }
+                }
+                if !papers.isEmpty {
+                    let text = row.text as NSString
+                    for match in markers.matches(in: row.text, range: NSRange(location: 0, length: text.length)) {
+                        let token = text.substring(with: match.range).lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".,;:"))
+                        let paper = token.hasPrefix("@") ? keys[String(token.dropFirst())] : doi[token]
+                        if let paper, paper.book != book.id {
+                            graph.connect(doc, Knowledge.reference(paper.id), "Mentions reference", "Mentioned in", source)
+                        }
+                    }
+                }
+            }
+            func weight(_ term: String) -> Double {
+                let frequency = frequencies[term, default: 1]
+                return Double(counts[term, default: 0]) * (1 + log(Double(books.count + 1) / Double(frequency + 1)))
+            }
+            let ranked = counts.keys.sorted { weight($0) == weight($1) ? $0 < $1 : weight($0) > weight($1) }
+            for term in ranked.prefix(12) {
+                let key = Knowledge.concept(term)
+                graph.add(.init(id: key, kind: .concept, title: term))
+                graph.connect(doc, key, "Contains", "Appears in", first[term])
+            }
+            for mark in book.highlights ?? [] {
+                for term in words(mark.source.quote + " " + mark.note).intersection(terms) {
+                    graph.connect("mark:" + mark.id.uuidString, Knowledge.concept(term), "Discusses", "Annotation", mark.source)
+                }
+            }
+        }
+        graph.cluster()
+        return graph
+    }
+
     func links(_ id: UUID) -> [Connection] {
         guard let center = summaries[id] else { return [] }
         return summaries.compactMap { other, item -> Connection? in
