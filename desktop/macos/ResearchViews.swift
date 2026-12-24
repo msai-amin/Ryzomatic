@@ -205,7 +205,25 @@ struct FindingsView: View {
                         }.buttonStyle(.borderless)
                         Text(finding.question).font(.headline).textSelection(.enabled)
                         Text(finding.indicator).font(.caption.bold()).foregroundStyle(.secondary)
+                        if let checks = finding.checks {
+                            ForEach(checks.indices,id: \.self) { i in
+                                let check = checks[i]
+                                if let category = check.category {
+                                    Text(category + " · " + check.reason)
+                                        .font(.callout).foregroundStyle(check.accepted ? Color.secondary : .orange)
+                                        .textSelection(.enabled)
+                                }
+                            }
+                        }
                         Text(finding.answer).lineSpacing(3).textSelection(.enabled)
+                        if let checks = finding.checks, checks.contains(where: { $0.accepted }) {
+                            DisclosureGroup("Extended evidence") {
+                                ForEach(Array(finding.sources.enumerated()), id: \.offset) { n, source in
+                                    Text("[\(n+1)] " + Integrity.section(source.quote) + " · p. \(source.page+1)").bold()
+                                    Text(source.quote).textSelection(.enabled)
+                                }
+                            }
+                        }
                         ForEach(Array(finding.sources.enumerated()), id: \.offset) { n, source in
                             let title = books.first { $0.id == source.book }?.title ?? "Unavailable"
                             DisclosureGroup {

@@ -84,21 +84,30 @@ struct Library {
 final class OwnedWorkers: @unchecked Sendable {
     static let shared = OwnedWorkers()
     private let lock = NSLock()
-    private var closing = false
+    private enum Phase { case idle, active, stopping, stopped }
+    private var phase = Phase.idle
     private var children: [Process] = []
 
     func run(_ child: Process) throws {
         lock.lock()
         defer { lock.unlock() }
-        guard !closing else { throw CancellationError() }
+        guard phase == .idle || phase == .active else { throw CancellationError() }
         children.removeAll { !$0.isRunning }
         try child.run()
+        phase = .active
         children.append(child)
     }
 
     func shutdown() {
         lock.lock()
-        closing = true
+        guard phase != .stopping && phase != .stopped else { lock.unlock(); return }
+        phase = .stopping
+        defer {
+            lock.lock()
+            children.removeAll()
+            phase = .stopped
+            lock.unlock()
+        }
         let running = children.filter { $0.isRunning }
         lock.unlock()
         for child in running where child.isRunning { child.terminate() }
@@ -107,6 +116,7 @@ final class OwnedWorkers: @unchecked Sendable {
             Thread.sleep(forTimeInterval: 0.02)
         }
         for child in running where child.isRunning { kill(child.processIdentifier, SIGKILL) }
+        for child in running { child.waitUntilExit() }
     }
 }
 

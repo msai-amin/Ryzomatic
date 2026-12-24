@@ -1,7 +1,7 @@
 import AppKit
 
 // Run with swift LaunchCheck.swift <packaged app>. Use a disposable home, never the live library.
-func launch() throws -> Bool {
+func launch(_ cycle: Int) throws -> Bool {
     let file = FileManager.default
     let home = file.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try file.createDirectory(at: home, withIntermediateDirectories: true)
@@ -40,19 +40,47 @@ func launch() throws -> Bool {
     let launched = file.fileExists(atPath: home.appendingPathComponent("Library/Application Support/Ryzomatic/.reader.lock").path)
     print("Isolated library opened:", launched)
     if process.isRunning {
-        _ = NSRunningApplication(processIdentifier: process.processIdentifier)?.terminate()
-        for _ in 0..<25 where process.isRunning { Thread.sleep(forTimeInterval: 0.02) }
-        if process.isRunning { process.terminate() }
+        let pid = process.processIdentifier
+        let keyboard = cycle < 2 && CGPreflightPostEventAccess()
+        var route = "application"
+        if keyboard {
+            route = cycle == 0 ? "Command-Q" : "Command-W"
+            let key: CGKeyCode = cycle == 0 ? 12 : 13
+            for down in [true,false] {
+                let event = CGEvent(keyboardEventSource:nil, virtualKey:key,keyDown:down)
+                event?.flags = .maskCommand
+                event?.postToPid(pid)
+            }
+        } else if cycle < 2 || cycle % 10 == 0 {
+            _ = NSRunningApplication(processIdentifier: pid)?.terminate()
+        } else {
+            route = "SIGTERM"
+            process.terminate()
+        }
+        print("Request:",route)
+        for _ in 0..<150 where process.isRunning { Thread.sleep(forTimeInterval: 0.02) }
+        if process.isRunning {
+            print("Fallback:",route)
+            process.terminate()
+            for _ in 0..<150 where process.isRunning { Thread.sleep(forTimeInterval: 0.02) }
+            if process.isRunning { kill(pid,SIGKILL) }
+        }
     }
     process.waitUntilExit()
+    let library = home.appendingPathComponent("Library/Application Support/Ryzomatic")
+    let saved = ["library.json","workspace.json"].allSatisfy { name in
+        guard let data = try? Data(contentsOf: library.appendingPathComponent(name)) else { return false }
+        return (try? JSONSerialization.jsonObject(with: data)) != nil
+    }
+    print("Saved both files:", saved)
     try? file.removeItem(at: home)
     print("Exit status:", process.terminationStatus)
-    return launched && elapsed != nil
+    return launched && elapsed != nil && saved && process.terminationStatus == 0
 }
 let count = CommandLine.arguments.count > 2 ? Int(CommandLine.arguments[2]) ?? 1 : 1
 var successes = 0
-for _ in 0..<count {
-    if try autoreleasepool(invoking: launch) { successes += 1 }
+for cycle in 0..<count {
+    if try autoreleasepool(invoking: { try launch(cycle) }) { successes += 1 }
     fflush(stdout)
 }
 print("Successful launches:", successes, "of", count)

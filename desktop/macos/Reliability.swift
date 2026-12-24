@@ -28,6 +28,11 @@ struct ReliabilityView: View {
                         if let confidence = check.confidence {
                             Text("Estimated span accuracy: \(confidence, format: .percent.precision(.fractionLength(0)))")
                         }
+                        if let category = check.category { Text(category).bold() }
+                        if let s = check.signals, let a = s.answerability, let r = s.relevance,
+                           let p = s.support, let o = s.opposition {
+                            Text("Answerable \(a, format: .percent) · Relevant \(r, format: .percent) · Support \(p, format: .percent) · Opposition \(o, format: .percent)")
+                        }
                         Text(check.reason).foregroundStyle(check.accepted ? Color.primary : .orange)
                         if let scores = check.scores, let rank = check.rank, let margin = check.margin {
                             Text("Passage \(rank) of \(check.candidates) · Reader margin \(margin, specifier: "%.2f") · Generator agreement: \(check.agreement ? "yes" : "no")")

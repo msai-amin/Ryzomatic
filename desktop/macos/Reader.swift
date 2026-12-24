@@ -3,7 +3,48 @@ import PDFKit
 import UniformTypeIdentifiers
 
 final class ReaderDelegate: NSObject, NSApplicationDelegate {
-    func applicationWillTerminate(_ notification: Notification) { OwnedWorkers.shared.shutdown() }
+    private var terminationSignal: DispatchSourceSignal?
+    private var stopping = false
+    private var saveFailed = false
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // SIGTERM can arrive with an active sheet. Run cleanup on the main
+        // queue, without depending on a second interactive quit request.
+        signal(SIGTERM, SIG_IGN)
+        let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        source.setEventHandler { [weak self] in
+            guard let self else { return }
+            self.prepareExit()
+            if self.saveFailed { OwnedWorkers.shared.shutdown() }
+            exit(self.saveFailed ? EXIT_FAILURE : EXIT_SUCCESS)
+        }
+        source.resume()
+        terminationSignal = source
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        prepareExit()
+        return saveFailed ? .terminateCancel : .terminateNow
+    }
+
+    private func prepareExit() {
+        guard !stopping else { return }
+        stopping = true
+        saveFailed = false
+        NotificationCenter.default.post(name: .prepareReaderExit, object: self)
+        if saveFailed { stopping = false; return }
+        OwnedWorkers.shared.shutdown()
+    }
+
+    func failedToSave() {
+        saveFailed = true
+    }
+}
+
+private extension Notification.Name {
+    static let prepareReaderExit = Notification.Name("Ryzomatic.prepareReaderExit")
 }
 
 #if !LAYOUT_CHECK
@@ -278,12 +319,21 @@ struct Reader: View {
         .onReceive(NotificationCenter.default.publisher(for: .PDFViewSelectionChanged, object: pdf)) { _ in
             selection = pdf.currentSelection?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .prepareReaderExit)) { notice in
             exportQueue.removeAll()
             exportTask?.cancel()
             speech.stop()
-            if ready { save() }
-            OwnedWorkers.shared.shutdown()
+            task?.cancel()
+            resumeSave?.cancel()
+            if ready {
+                do {
+                    try library.save(books)
+                    try desk.save(library)
+                } catch {
+                    (notice.object as? ReaderDelegate)?.failedToSave()
+                    problem = "Could not save before quitting: " + error.localizedDescription
+                }
+            }
         }
         .alert("Ryzomatic", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK") { problem = nil }
@@ -662,7 +712,7 @@ struct Reader: View {
                     Button("Start Ollama") { Task { await start() } }.disabled(starting)
                 }
                 HStack {
-                    Toggle("Strict Academic Mode 2.1", isOn: $strict).disabled(task != nil)
+                    Toggle("Strict Academic Mode 2.2", isOn: $strict).disabled(task != nil)
                     Button { reliability = true } label: { Image(systemName: "chart.bar.xaxis") }
                         .help("Evidence reliability")
                         .sheet(isPresented: $reliability) {

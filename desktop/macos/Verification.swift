@@ -19,6 +19,8 @@ struct EvidenceCheck: Codable, Equatable {
     let accepted: Bool
     var confidence: Double?
     var explanation: String?
+    var category: String?
+    var signals: ConfidenceSignals?
     var reason: String {
         if let explanation { return explanation }
         if candidates == 0 { return "No passages retrieved" }
@@ -27,27 +29,45 @@ struct EvidenceCheck: Codable, Equatable {
     }
 }
 
+struct ConfidenceSignals: Codable, Equatable {
+    let answerability, relevance, support, opposition: Double?
+}
+
 struct SpanDecision: Decodable {
+    struct Alternative: Decodable { let index: Int; let span: String }
+    let category: String
+    let alternatives: [Alternative]?
     let index: Int
     let answer, span, reason: String
     let confidence: Double
     let generated, extracted: Bool?
+    let answerability, relevance, support, opposition: Double?
     let margin: Double
 }
 
 extension CrossEncoder {
     func assess(_ rows: [Project.Insight]) throws -> [Project.Insight] {
-        try rows.map { row in
-            guard let source = row.sources.first else { return row }
+        try rows.flatMap { row -> [Project.Insight] in
+            guard !row.sources.isEmpty else { return [row] }
             let claim = row.text.replacing(#/\[@[^\]]+\]/#, with: "")
-            let scores = try classify(claim, evidence: source.quote)
-            return Project.Insight(id: row.id, title: scores.verdict + " (NLI) · " + row.title,
-                                   text: row.text, sources: row.sources)
+            let parts = claim.replacing(#/;\s+|,\s+(?:but|whereas|while)\s+/#, with: "\n").split(separator: "\n")
+            return try parts.map { part in
+                let unit = String(part)
+                let scores = try row.sources.map { try classify(unit, evidence: $0.quote, scientific: true) }
+                let labels = Set(scores.map(\.verdict))
+                let label = labels.contains("Supported") && labels.contains("Contradicted") ? "Conflicting studies" :
+                    scores.max { max($0.contradiction,$0.entailment) < max($1.contradiction,$1.entailment) }!.verdict
+                let flags = Integrity.issues(unit, row.sources.map(\.quote).joined(separator: " "))
+                let heading = [Integrity.section(unit), label, row.title] + flags
+                return Project.Insight(title: heading.joined(separator: " · "), text: unit, sources: row.sources)
+            }
+
+
         }
     }
 
-    func classify(_ claim: String, evidence: String) throws -> InferenceScores {
-        let payload = try JSONEncoder().encode(["claim": String(claim.prefix(800)), "text": String(evidence.prefix(1800))])
+    func classify(_ claim: String, evidence: String, scientific: Bool = false) throws -> InferenceScores {
+        let payload = try JSONSerialization.data(withJSONObject: ["scientific": scientific, "claim": String(claim.prefix(800)), "text": String(evidence.prefix(1800))])
         return try JSONDecoder().decode(InferenceScores.self, from: exchange(payload))
     }
 
@@ -65,7 +85,7 @@ extension Ollama {
         var result = Finding(question: question, scope: scope, answer: Self.refusal, sources: [])
         guard !candidates.isEmpty else {
             result.checks = [.init(question: question, candidates: 0, rank: nil, margin: nil,
-                                   scores: nil, agreement: false, accepted: false)]
+                                   scores: nil, agreement: false, accepted: false, category: "Insufficient")]
             return result
         }
         let draft = try await proposeSpan(model: model, question: question, scope: scope, candidates: candidates)
@@ -78,10 +98,20 @@ extension Ollama {
         if accepted {
             result = Finding(question: question, scope: scope, answer: decision.answer, sources: [source], direct: true)
         }
+        var reason = decision.reason
+        for alternative in decision.alternatives ?? [] where candidates.prefix(4).indices.contains(alternative.index) {
+            let e = candidates[alternative.index]
+            if e.quote.contains(alternative.span) {
+                reason += " · p. \(e.page+1): \(alternative.span.prefix(120))"
+            }
+        }
+        let signals = ConfidenceSignals(answerability: decision.answerability, relevance: decision.relevance,
+                                        support: decision.support, opposition: decision.opposition)
         result.checks = [.init(question: question, candidates: candidates.count, rank: decision.index + 1,
                                margin: decision.margin, scores: scores,
                                agreement: decision.generated == true && decision.extracted == true,
-                               accepted: accepted, confidence: decision.confidence, explanation: decision.reason)]
+                               accepted: accepted, confidence: decision.confidence, explanation: reason,
+                               category: decision.category, signals: signals)]
         return result
     }
 }

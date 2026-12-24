@@ -77,8 +77,20 @@ import Foundation
                 sample += (0..<250).map { group[$0 * group.count / 250] }
             }
         }
+        let frozen = CommandLine.arguments.contains("--frozen")
+        if frozen {
+            let ids = try JSONDecoder().decode([String].self, from: Data(contentsOf: URL(fileURLWithPath: "questions923.json")))
+            let byID = Dictionary(uniqueKeysWithValues: pairs.map { ($0.1.id,$0) })
+            sample = ids.compactMap { byID[$0] }
+            guard Set(ids).count == 1000, sample.count == 1000 else { throw LocalError("Invalid frozen set") }
+        }
+        let trial = CommandLine.arguments.contains("--trial")
+        if trial {
+            guard round == "calibration" else { throw LocalError("Trials require calibration split") }
+            sample = Array(sample.prefix(10)) + Array(sample.suffix(10))
+        }
         let only4 = CommandLine.arguments.contains("--only4")
-        let resultsRoot = finalRound ? root.appendingPathComponent("final") : CommandLine.arguments.contains("--fresh") ? root.appendingPathComponent("fresh") : round.isEmpty ? root : root.appendingPathComponent(only4 ? round + "-template" : round)
+        let resultsRoot = trial ? root.appendingPathComponent("trial") : frozen ? root.appendingPathComponent("frozen") : finalRound ? root.appendingPathComponent("final") : CommandLine.arguments.contains("--fresh") ? root.appendingPathComponent("fresh") : round.isEmpty ? root : root.appendingPathComponent(only4 ? round + "-template" : round)
         try FileManager.default.createDirectory(at: resultsRoot, withIntermediateDirectories: true)
         print("Dataset:", pages.count, "passages", sample.count, "questions")
         if CommandLine.arguments.contains("--retrieval") {
@@ -109,27 +121,38 @@ import Foundation
             print("SCORE top ten",ranks.values.filter { $0 > 0 }.count,"of",ranks.count)
             return
         }
-        let server = try await Offline.launch(home: root.appendingPathComponent(only4 ? "Server4" : "Server"))
+        let server = try await Offline.launch(home: root.appendingPathComponent(trial ? "TrialServer" : only4 ? "Server4" : "Server"))
         defer { if server.isRunning { server.terminate() } }
         let client = Ollama(bundled: true)
         for _ in 0..<100 {
             if (try? await client.models().contains("qwen3:8b")) == true { break }
             try await Task.sleep(for: .milliseconds(300))
         }
-        let names = only4 || CommandLine.arguments.contains("--stock4") ? ["qwen3:4b"] : ["llama3.2:1b","qwen3:8b"]
+        let names = trial ? ["llama3.2:1b","qwen3:1.7b","gemma3:4b","qwen3:8b","qwen3:14b","llama3.1:8b"] : only4 || CommandLine.arguments.contains("--stock4") ? ["qwen3:4b"] : ["llama3.2:1b","qwen3:8b"]
         for model in names {
+            if trial, !(try await client.models()).contains(model) { print("Missing",model); continue }
+            var peak = 0
             let url = resultsRoot.appendingPathComponent(model.replacingOccurrences(of: ":", with: "-") + ".json")
             var results = (try? JSONDecoder().decode([Row].self, from: Data(contentsOf: url))) ?? []
             for (index,q) in sample.dropFirst(results.count) {
                 let evidence = Evidence(book: UUID(), page: index, quote: pages[index].context, scanned: false)
                 let begin = Date()
                 let answer = try await client.proposeSpan(model: model, question: q.question, scope: "SQuAD 2.0", candidates: [evidence])
+                peak = max(peak,ProcessInfo.processInfo.thermalState.rawValue)
                 let refused = answer.sources.isEmpty
                 let traced = !refused && answer.sources == [evidence] && evidence.quote.contains(answer.answer)
                 let correct = q.is_impossible ? refused : !refused && q.answers.contains { normalized($0.text) == normalized(answer.answer) }
                 results.append(.init(id: q.id, index: index, impossible: q.is_impossible, refused: refused, correct: correct, traced: traced, duration: Date().timeIntervalSince(begin), span: refused ? nil : answer.answer))
                 if results.count % 10 == 0 { try JSONEncoder().encode(results).write(to: url, options: .atomic) }
                 if results.count % 100 == 0 { print("Progress", model, results.count); fflush(stdout) }
+            }
+            if trial {
+                try JSONEncoder().encode(results).write(to: url,options:.atomic)
+                let bytes = try await client.send("ps",method:"GET")
+                let ps = try JSONSerialization.jsonObject(with: bytes) as? [String:Any]
+                let loaded = (ps?["models"] as? [[String:Any]])?.first { $0["name"] as? String == model }
+                print("Trial",model,"bytes",loaded?["size"] ?? 0,"thermal",peak,"seconds",results.reduce(0) { $0+$1.duration })
+                _ = try await client.send("generate", body: JSONSerialization.data(withJSONObject:["model":model,"keep_alive":0]))
             }
             print("SCORE", model, "answerable exact", results.filter { !$0.impossible && $0.correct }.count,
                   "refusal", results.filter { $0.impossible && $0.refused }.count, "traced", results.filter(\.traced).count,

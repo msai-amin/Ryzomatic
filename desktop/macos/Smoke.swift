@@ -400,6 +400,10 @@ import AVFoundation
         defer { try? FileManager.default.removeItem(at: root) }
         let empty = try library.load()
         precondition(empty.isEmpty)
+        if CommandLine.arguments.contains("--index-corpus") {
+            _ = try await Acceptance.corpus(Research())
+            return
+        }
         if CommandLine.arguments.contains("--endurance") {
             try await Acceptance.endurance(library)
             return

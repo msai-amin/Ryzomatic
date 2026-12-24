@@ -16,7 +16,10 @@ root = base / "data"
 edition = sys.argv[3] if len(sys.argv)>3 else None
 v = Verifier(Path(".build/922/proModels") if edition=="pro" else base)
 if edition:
-    from arbitrate import options, choose
+    from evidence923 import resolve, scientific
+    cal = json.loads((here/"calibration-std.json").read_text())
+    if edition=="pro": cal.update(json.loads((here/"calibration-pro.json").read_text()))
+    weights = json.loads((here/"science-weights.json").read_text())
     policy = json.loads((here/("policy-"+edition+".json")).read_text())
 
 
@@ -35,7 +38,7 @@ def science():
         key, annotations = next(iter(c["evidence"].items()))
         annotation = annotations[0]
         proof = " ".join(docs[key][i] for i in annotation["sentences"])
-        scores = v.nli(proof, c["claim"])
+        scores = scientific(v,c["claim"],proof,weights) if edition else v.nli(proof,c["claim"])
         predicted = max(scores, key=scores.get)
         gold = {"SUPPORT":"entailment", "CONTRADICT":"contradiction"}[annotation["label"]]
         rows.append(["SciFact", c["id"], gold, predicted, int(gold == predicted)])
@@ -56,14 +59,14 @@ def science():
     for name, group in [("QASPER",questions), ("SciQ",simple)]:
         for key, question, context, expected in group[:100]:
             if edition:
-                answer = choose(options(v,question[:800],[context[:1800]],""),policy)["answer"]
+                answer = resolve(v,question[:800],[context[:1800]],"",policy,cal)["answer"]
             else:
                 result = v.check(question, [context])
                 answer = decide(result, "", threshold)
             rows.append([name,key,"extractive", "answered" if answer else "abstained", int(norm(answer)==norm(expected))])
         subset = [r for r in rows if r[0] == name]
         print(name, len(subset), sum(x[-1] for x in subset), flush=True)
-    with (Path(".build/922/science-"+edition+".csv") if edition else root / "science.csv").open("w", newline="") as f:
+    with (Path("science923-"+edition+".csv") if edition else root / "science.csv").open("w", newline="") as f:
         writer = csv.writer(f,lineterminator="\n")
         writer.writerow(["dataset","id","target","decision","correct"])
         writer.writerows(rows)

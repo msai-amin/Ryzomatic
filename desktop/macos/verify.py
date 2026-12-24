@@ -72,16 +72,23 @@ def decide(signal, proposed, threshold):
 if __name__ == "__main__":
     verifier = Verifier(Path(__file__).resolve().parent)
     sys.path.insert(0,str(Path(__file__).resolve().parent))
-    from arbitrate import options, choose
+    from evidence923 import resolve, scientific
+    def load(name):
+        return json.loads(Path(__file__).with_name(name).read_text())
+    calibration = load("calibration-std.json")
+    if Path(__file__).with_name("calibration-pro.json").exists():
+        calibration.update(load("calibration-pro.json"))
+    science = load("science-weights.json")
     policy = json.loads(Path(__file__).with_name("policy.json").read_text())
     for line in sys.stdin.buffer:
         try:
             payload = json.loads(line)
             if "claim" in payload:
-                result = verifier.nli(payload["text"], payload["claim"])
+                result = (scientific(verifier,payload["claim"],payload["text"],science)
+                          if payload.get("scientific") else verifier.nli(payload["text"],payload["claim"]))
             else:
-                rows = options(verifier,payload["query"],payload["texts"],payload.get("proposed",""))
-                result = choose(rows,policy)
+                result = resolve(verifier,payload["query"],payload["texts"],payload.get("proposed",""),policy,calibration)
+
             print(json.dumps(result, allow_nan=False), flush=True)
         except Exception as error:
             print(json.dumps({"error": type(error).__name__}), flush=True)

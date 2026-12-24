@@ -1,4 +1,4 @@
-# Ryzomatic for macOS 0.9.2.2
+# Ryzomatic for macOS 0.9.2.3
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
@@ -11,6 +11,23 @@ From the repository root:
 
 The app is ad-hoc signed for the build machine, not notarized for distribution.
 Quit the app before replacing an installed copy.
+
+## 0.9.2.3 release candidate
+
+**Not cleared for production.** See the [paired scorecard](ACCEPTANCE-0.9.2.3.md).
+Strict Academic Mode 2.2 in Settings or Ask distinguishes Verified, Supported,
+Ambiguous, Contradicted and Insufficient. Verified indicates corroboration by
+model signals, not proof of truth. Supported excerpts require interpretation.
+The other three states withhold an answer. Open Extended evidence for the
+source text or the chart for model estimates. Estimates trained on short
+English QA and scientific claims may transfer poorly to a real library.
+Manuscript checks can split claims and flag opposing evidence and statistical
+or causal inconsistencies. Inspect source pages before using the results.
+
+Closing the last window quits the app. The reader cancels work and attempts
+to save the library and workspace before shutting down local workers. Avoid
+force-quitting during writes. The local gate is `python3 release923.py`; it
+requires evaluation artifacts and does not control the remote repository.
 
 ## 0.9.2.2 release candidate
 
@@ -99,7 +116,7 @@ On Apple Silicon, run `bash desktop/macos/offline-dmg.sh` from the repository ro
 The build host needs Homebrew Ollama, uv, jq, the standard llama3.2:1b model
 (ollama pull llama3.2:1b) and the environment from setup-piper.sh. The script
 fetches Ollama, Kokoro ONNX and the voice bank, verifies the runtime and
-model digests, and creates .build/Ryzomatic-0.9.2.2-Standard-arm64-offline.dmg.
+model digests, and creates .build/Ryzomatic-0.9.2.3-Standard-arm64-offline.dmg.
 For Research Pro, also run `ollama pull qwen3:8b`, then build with
 `bash desktop/macos/offline-dmg.sh Research-Pro`. The Pro image includes both
 models and their license files. Standard and Research Pro have distinct application names and

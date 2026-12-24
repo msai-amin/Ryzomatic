@@ -1,6 +1,13 @@
 import Foundation
 
 enum Integrity {
+    static func section(_ claim: String) -> String {
+        let words = Finding.keywords(claim)
+        if !words.isDisjoint(with: ["methods","participants","randomized","sample","recruited","protocol"]) { return "Methods" }
+        if !words.isDisjoint(with: ["conclude","suggests","implies","conclusion","recommend"]) { return "Conclusions" }
+        if claim.contains(where: { $0.isNumber }) || !words.isDisjoint(with: ["results","observed","found"]) { return "Results" }
+        return "Claim"
+    }
     static func sentences(_ paragraph: String) -> [String] {
         // Do not split after a decimal, abbreviation or the page marker inside a citation.
         let joined = paragraph.replacingOccurrences(of: #"([.!?])\s+(\[@[^\]]+\])"#, with: " $2$1", options: .regularExpression)

@@ -152,6 +152,36 @@ enum Acceptance {
         fflush(stdout)
     }
 
+    static func corpus(_ research: Research) async throws -> (Library,[Book]) {
+        let base = URL(fileURLWithPath: ".build/923")
+        let directory = base.appendingPathComponent("papers")
+        let urls = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "pdf" }.sorted { $0.path < $1.path }
+        try require(urls.count == 50, "Expected 50 academic PDFs")
+        let library = Library(root: base.appendingPathComponent("PaperLibrary"))
+        _ = try library.load()
+        var books: [Book] = []
+        var pages = 0, traced = 0
+        for (i,url) in urls.enumerated() {
+            var book = Book(name: url.lastPathComponent, ext: "pdf")
+            book.id = UUID(uuidString: String(format:"00000000-0000-0000-0000-%012d",i+1))!
+            if !FileManager.default.fileExists(atPath: library.file(book).path) {
+                try FileManager.default.copyItem(at: url,to: library.file(book))
+            }
+            _ = try await research.index(book,in:library)
+            let passages = await research.passages(book.id)
+            guard let row = passages.first else { throw LocalError("Empty paper " + book.name) }
+            let doc = try library.read(book)
+            pages += doc.pageCount
+            if doc.page(at: row.page)?.string?.contains(row.text) == true { traced += 1 }
+            books.append(book)
+            print("Indexed",books.count,book.name,doc.pageCount)
+            fflush(stdout)
+        }
+        print("METRIC corpus",books.count,"pages",pages,"first passages located",traced)
+        return (library,books)
+    }
+
     static func papers(_ client: Ollama, library: Library) async throws {
         let fixtures = [
             ("transformer", "What BLEU score did the Transformer achieve on the WMT 2014 English to German translation task?", "28.4"),
@@ -159,6 +189,16 @@ enum Acceptance {
         ]
         let research = Research()
         var books: [Book] = []
+        var corpusIDs = Set<UUID>()
+        if CommandLine.arguments.contains("--corpus") {
+            let (store,all) = try await corpus(research)
+            corpusIDs = Set(all.map(\.id))
+            for name in ["1706.03762.pdf","1810.04805.pdf"] {
+                guard let b = all.first(where: { $0.name == name }) else { throw LocalError("Missing reference paper") }
+                try FileManager.default.copyItem(at: store.file(b),to: library.file(b))
+                books.append(b)
+            }
+        } else {
         for (name,_,_) in fixtures {
             let book = Book(name: name + ".pdf",ext: "pdf")
             let url = URL(fileURLWithPath: ".build/922/" + name + ".pdf")
@@ -166,8 +206,9 @@ enum Acceptance {
             _ = try await research.index(book,in: library)
             books.append(book)
         }
+        }
         for (i,fixture) in fixtures.enumerated() {
-            let candidates = try await client.ranked(fixture.1,engine: research, ids: Set(books.map(\.id)))
+            let candidates = try await client.ranked(fixture.1,engine: research, ids: corpusIDs.isEmpty ? Set(books.map(\.id)) : corpusIDs)
             let model = Offline.pro ? "qwen3:8b" : "llama3.2:1b"
             let answer = try await client.extract(model:model,question:fixture.1,scope:"papers",candidates:candidates)
             var trace = false
