@@ -152,6 +152,33 @@ enum Acceptance {
         fflush(stdout)
     }
 
+    static func papers(_ client: Ollama, library: Library) async throws {
+        let fixtures = [
+            ("transformer", "What BLEU score did the Transformer achieve on the WMT 2014 English to German translation task?", "28.4"),
+            ("bert", "What GLUE score did BERT achieve?", "80.5")
+        ]
+        let research = Research()
+        var books: [Book] = []
+        for (name,_,_) in fixtures {
+            let book = Book(name: name + ".pdf",ext: "pdf")
+            let url = URL(fileURLWithPath: ".build/922/" + name + ".pdf")
+            try FileManager.default.copyItem(at: url,to: library.file(book))
+            _ = try await research.index(book,in: library)
+            books.append(book)
+        }
+        for (i,fixture) in fixtures.enumerated() {
+            let candidates = try await client.ranked(fixture.1,engine: research, ids: Set(books.map(\.id)))
+            let model = Offline.pro ? "qwen3:8b" : "llama3.2:1b"
+            let answer = try await client.extract(model:model,question:fixture.1,scope:"papers",candidates:candidates)
+            var trace = false
+            if let e = answer.sources.first, e.book == books[i].id,
+               let page = try library.read(books[i]).page(at:e.page)?.string {
+                trace = e.locate(in:page) != nil && e.quote.contains(answer.answer)
+            }
+            print("METRIC PDF QA", fixture.0, "correct",answer.answer.contains(fixture.2),"located",trace,answer.checks?.first?.reason ?? "")
+        }
+    }
+
     static func verification(_ client: Ollama) async throws {
         let text = "The museum is in London."
         let evidence = Evidence(book: UUID(), page: 0, quote: text, scanned: false)
@@ -174,6 +201,13 @@ enum Acceptance {
             let restored = try JSONDecoder().decode(Finding.self, from: JSONEncoder().encode(finding))
             try require(restored == finding, "Verification persistence failed")
         }
+        let premise = Evidence(book: UUID(), page: 0, quote: "Alice hired Bob in 2010. The sample weighed 20 mg.", scanned: false)
+        for q in ["When was Charlie hired?", "Who did Bob hired Alice to assist?", "Who was hired in 2011?",
+                  "Who was not hired?", "Who weighed the 20 kg sample?"] {
+            let (decision, _) = try await CrossEncoder.verifier.verify(q, candidates: [premise], proposal: "Bob")
+            try require(decision.answer.isEmpty, "False premise accepted")
+        }
+        print("METRIC adversarial 5/5")
         print("METRIC BM25 replacement, scope, NLI, strict span, refusal and telemetry passed")
     }
 

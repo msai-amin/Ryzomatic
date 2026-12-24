@@ -16,7 +16,7 @@ struct ReliabilityView: View {
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }
             if rows.isEmpty {
-                ContentUnavailableView("No Strict 2.0 checks yet", systemImage: "chart.bar.xaxis")
+                ContentUnavailableView("No strict checks yet", systemImage: "chart.bar.xaxis")
             } else {
                 Text("Evidence coverage: \(accepted.count)/\(rows.count) answered  ·  \(supported) supported by NLI  ·  \(conflicts) potential conflicts")
                 Text("Reader margin compares the best span with no answer. NLI estimates support for the question and span, not factual accuracy.")
@@ -25,6 +25,9 @@ struct ReliabilityView: View {
                     let check = rows[index]
                     VStack(alignment: .leading, spacing: 5) {
                         Text(check.question).bold()
+                        if let confidence = check.confidence {
+                            Text("Estimated span accuracy: \(confidence, format: .percent.precision(.fractionLength(0)))")
+                        }
                         Text(check.reason).foregroundStyle(check.accepted ? Color.primary : .orange)
                         if let scores = check.scores, let rank = check.rank, let margin = check.margin {
                             Text("Passage \(rank) of \(check.candidates) · Reader margin \(margin, specifier: "%.2f") · Generator agreement: \(check.agreement ? "yes" : "no")")

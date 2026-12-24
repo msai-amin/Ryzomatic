@@ -1,4 +1,4 @@
-# Ryzomatic for macOS 0.9.2.1
+# Ryzomatic for macOS 0.9.2.2
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
@@ -11,6 +11,21 @@ From the repository root:
 
 The app is ad-hoc signed for the build machine, not notarized for distribution.
 Quit the app before replacing an installed copy.
+
+## 0.9.2.2 release candidate
+
+**Not cleared for production.** See [the scorecard](ACCEPTANCE-0.9.2.2.md).
+Strict Academic Mode 2.1 checks generator and reader spans separately. It can
+withhold an answer for a possible premise conflict, an unresolved disagreement
+or insufficient confidence. Inspect the chart in Ask and verify the original
+page. Scores estimate span accuracy, not truth. These checks are English-only
+heuristics and can reject correct text. Pro uses a larger DeBERTa reader.
+
+Built-in AI starts on demand when typing in Ask, opening a research workspace
+or using Model Manager. Start Ollama in Ask can also initialize it explicitly.
+An interrupted first cache copy is retried on the next start. Run the local
+release gate with `python3 release922.py` after collecting the test artifacts;
+the gate reports failures separately from creation of test disk images.
 
 ## 0.9.2.1 release candidate
 
@@ -84,7 +99,7 @@ On Apple Silicon, run `bash desktop/macos/offline-dmg.sh` from the repository ro
 The build host needs Homebrew Ollama, uv, jq, the standard llama3.2:1b model
 (ollama pull llama3.2:1b) and the environment from setup-piper.sh. The script
 fetches Ollama, Kokoro ONNX and the voice bank, verifies the runtime and
-model digests, and creates .build/Ryzomatic-0.9.2.1-Standard-arm64-offline.dmg.
+model digests, and creates .build/Ryzomatic-0.9.2.2-Standard-arm64-offline.dmg.
 For Research Pro, also run `ollama pull qwen3:8b`, then build with
 `bash desktop/macos/offline-dmg.sh Research-Pro`. The Pro image includes both
 models and their license files. Standard and Research Pro have distinct application names and

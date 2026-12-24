@@ -80,6 +80,36 @@ struct Library {
     }
 }
 
+// Keep process ownership independent of SwiftUI view and sheet lifetimes.
+final class OwnedWorkers: @unchecked Sendable {
+    static let shared = OwnedWorkers()
+    private let lock = NSLock()
+    private var closing = false
+    private var children: [Process] = []
+
+    func run(_ child: Process) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !closing else { throw CancellationError() }
+        children.removeAll { !$0.isRunning }
+        try child.run()
+        children.append(child)
+    }
+
+    func shutdown() {
+        lock.lock()
+        closing = true
+        let running = children.filter { $0.isRunning }
+        lock.unlock()
+        for child in running where child.isRunning { child.terminate() }
+        for _ in 0..<50 {
+            if !running.contains(where: { $0.isRunning }) { return }
+            Thread.sleep(forTimeInterval: 0.02)
+        }
+        for child in running where child.isRunning { kill(child.processIdentifier, SIGKILL) }
+    }
+}
+
 enum Offline {
     static let root = Bundle.main.resourceURL!.appendingPathComponent("Offline")
     static var pro: Bool { FileManager.default.fileExists(atPath: root.appendingPathComponent("Qwen3-License.txt").path) }
@@ -134,7 +164,8 @@ enum Offline {
                 try manifest.write(to: target, options: .atomic)
                 return
             }
-            let staging = home.appendingPathComponent(UUID().uuidString)
+            let staging = home.appendingPathComponent(models.lastPathComponent + ".initializing")
+            if fm.fileExists(atPath: staging.path) { try fm.removeItem(at: staging) }
             defer { try? fm.removeItem(at: staging) }
             try fm.copyItem(at: root.appendingPathComponent("models"), to: staging)
             try fm.moveItem(at: staging, to: models)
@@ -149,7 +180,7 @@ enum Offline {
             "OLLAMA_MODELS": models.path,
             "OLLAMA_NOPRUNE": "1", "OLLAMA_NUM_PARALLEL": "1", "OLLAMA_CONTEXT_LENGTH": "8192"
         ]
-        try process.run()
+        try OwnedWorkers.shared.run(process)
         return process
     }
 }

@@ -2,10 +2,15 @@ import SwiftUI
 import PDFKit
 import UniformTypeIdentifiers
 
+final class ReaderDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillTerminate(_ notification: Notification) { OwnedWorkers.shared.shutdown() }
+}
+
 #if !LAYOUT_CHECK
 @main
 #endif
 struct Ryzomatic: App {
+    @NSApplicationDelegateAdaptor(ReaderDelegate.self) private var delegate
     var body: some Scene {
         Window("Ryzomatic", id: "reader") {
             Reader().frame(minWidth: 1020, minHeight: 640)
@@ -181,7 +186,7 @@ struct Reader: View {
                     }
                 }
             } catch { problem = "Library could not be opened: \(error.localizedDescription)"; return }
-            if bundled { await start() } else { await refresh() }
+            if bundled { status = "Local AI on demand" } else { await refresh() }
         }
         .onChange(of: selected) { openBook() }
         .onChange(of: desk) {
@@ -278,7 +283,7 @@ struct Reader: View {
             exportTask?.cancel()
             speech.stop()
             if ready { save() }
-            if process?.isRunning == true { process?.terminate() }
+            OwnedWorkers.shared.shutdown()
         }
         .alert("Ryzomatic", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK") { problem = nil }
@@ -300,12 +305,12 @@ struct Reader: View {
                 .help("Model manager").keyboardShortcut("m", modifiers: [.command, .shift])
                 .disabled(starting || task != nil)
             if Offline.available {
-                Button { showingLab = true } label: { Label("Research Lab", systemImage: "books.vertical") }
+                Button { withAI { showingLab = true } } label: { Label("Research Lab", systemImage: "books.vertical") }
                     .keyboardShortcut("j", modifiers: [.command, .shift]).help("Research Lab").disabled(!ready || task != nil)
-                Button { showingProjects = true } label: { Label("Projects", systemImage: "folder.badge.plus") }
+                Button { withAI { showingProjects = true } } label: { Label("Projects", systemImage: "folder.badge.plus") }
                     .keyboardShortcut("p", modifiers: [.command, .shift])
                     .help("Research projects").disabled(!ready || task != nil)
-                Button { showingStudio = true } label: { Label("Review Studio", systemImage: "text.book.closed") }
+                Button { withAI { showingStudio = true } } label: { Label("Review Studio", systemImage: "text.book.closed") }
                     .keyboardShortcut("l", modifiers: [.command, .shift])
                     .help("Review Studio").disabled(!ready || task != nil)
                 Button { showingReferences = true } label: { Label("References", systemImage: "text.quote") }
@@ -369,9 +374,9 @@ struct Reader: View {
     }
     private func runCommand(_ command: DeskCommand) {
         switch command {
-        case .lab: if ready && task == nil { showingLab = true }
-        case .projects: if ready && task == nil { showingProjects = true }
-        case .reviews: if ready && task == nil { showingStudio = true }
+        case .lab: if ready && task == nil { withAI { showingLab = true } }
+        case .projects: if ready && task == nil { withAI { showingProjects = true } }
+        case .reviews: if ready && task == nil { withAI { showingStudio = true } }
         case .models: manageModels()
         case .references: showingReferences = true
         case .add: importBooks()
@@ -657,7 +662,7 @@ struct Reader: View {
                     Button("Start Ollama") { Task { await start() } }.disabled(starting)
                 }
                 HStack {
-                    Toggle("Strict Academic Mode 2.0", isOn: $strict).disabled(task != nil)
+                    Toggle("Strict Academic Mode 2.1", isOn: $strict).disabled(task != nil)
                     Button { reliability = true } label: { Image(systemName: "chart.bar.xaxis") }
                         .help("Evidence reliability")
                         .sheet(isPresented: $reliability) {
@@ -694,6 +699,9 @@ struct Reader: View {
                 HStack(alignment: .bottom) {
                     TextField(chatScope == "passage" ? "Ask about this passage" : "Ask your sources", text: $question, axis: .vertical)
                         .lineLimit(1...6).textFieldStyle(.roundedBorder).onSubmit(ask)
+                        .onChange(of: question.isEmpty) {
+                            if !question.isEmpty && bundled && !connected && !starting { Task { await start() } }
+                        }
                     if task != nil {
                         Button { cancel() } label: { Image(systemName: "stop.circle") }.help("Cancel response")
                     } else {
@@ -927,7 +935,16 @@ struct Reader: View {
             if let quote, quote.book == book.id { showSource(quote, in: doc) }
         } catch { problem = error.localizedDescription }
     }
+    private func withAI(_ action: @escaping @MainActor () -> Void) {
+        if bundled && process?.isRunning != true {
+            Task { await start(); if connected { action() } }
+        } else { action() }
+    }
     private func manageModels() {
+        if bundled && !starting && process?.isRunning != true {
+            withAI { managingModels = true }
+            return
+        }
         guard !starting, task == nil else { problem = "Wait for the current model request to finish."; return }
         guard connected, !bundled || process?.isRunning == true else {
             problem = "Start the local server in Ask before opening Model manager."
@@ -954,6 +971,7 @@ struct Reader: View {
         }
     }
     private func start() async {
+        guard ready, !starting else { return }
         starting = true
         defer { starting = false }
         if bundled {
@@ -984,7 +1002,7 @@ struct Reader: View {
                 problem = "Start your external Ollama server, then refresh the model list."
                 return
             }
-            if process?.isRunning != true { try server.run(); process = server }
+            if process?.isRunning != true { try OwnedWorkers.shared.run(server); process = server }
             for _ in 0..<12 {
                 try await Task.sleep(for: .milliseconds(500))
                 await refresh()

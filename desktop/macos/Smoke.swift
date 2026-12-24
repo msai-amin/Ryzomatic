@@ -527,6 +527,9 @@ import AVFoundation
                 }
                 guard server?.isRunning == true else { throw LocalError("Bundled server failed") }
                 if name == "--offline" {
+                    if CommandLine.arguments.contains("--papers") {
+                        try await Acceptance.papers(client, library: library)
+                    }
                     try await Acceptance.compare(client, cache: Offline.cache(root.appendingPathComponent("Test server")))
                 }
                 if name == "--reviews" || name == "--offline" {

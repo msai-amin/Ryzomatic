@@ -18,7 +18,7 @@ actor CrossEncoder {
         child.standardInput = input
         child.standardOutput = output
         signal(SIGPIPE, SIG_IGN)
-        try child.run()
+        try OwnedWorkers.shared.run(child)
         worker = child
     }
 

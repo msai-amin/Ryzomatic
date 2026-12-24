@@ -13,7 +13,11 @@ from verify import Verifier, decide
 
 base = Path(sys.argv[1])
 root = base / "data"
-v = Verifier(base)
+edition = sys.argv[3] if len(sys.argv)>3 else None
+v = Verifier(Path(".build/922/proModels") if edition=="pro" else base)
+if edition:
+    from arbitrate import options, choose
+    policy = json.loads((here/("policy-"+edition+".json")).read_text())
 
 
 def norm(s):
@@ -51,12 +55,15 @@ def science():
               if x["support"] and x["correct_answer"].lower() in x["support"].lower()]
     for name, group in [("QASPER",questions), ("SciQ",simple)]:
         for key, question, context, expected in group[:100]:
-            result = v.check(question, [context])
-            answer = decide(result, "", threshold)
+            if edition:
+                answer = choose(options(v,question[:800],[context[:1800]],""),policy)["answer"]
+            else:
+                result = v.check(question, [context])
+                answer = decide(result, "", threshold)
             rows.append([name,key,"extractive", "answered" if answer else "abstained", int(norm(answer)==norm(expected))])
         subset = [r for r in rows if r[0] == name]
         print(name, len(subset), sum(x[-1] for x in subset), flush=True)
-    with (root / "science.csv").open("w", newline="") as f:
+    with (Path(".build/922/science-"+edition+".csv") if edition else root / "science.csv").open("w", newline="") as f:
         writer = csv.writer(f,lineterminator="\n")
         writer.writerow(["dataset","id","target","decision","correct"])
         writer.writerows(rows)

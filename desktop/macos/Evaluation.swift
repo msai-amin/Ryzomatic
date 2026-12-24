@@ -41,8 +41,44 @@ import Foundation
                 sample += (0..<count).map { group[$0 * group.count / count] }
             }
         }
+        if CommandLine.arguments.contains("--fresh") {
+            var excluded = Set(sample.map { $0.0 })
+            let original = excluded
+            for flag in [false,true] {
+                for residue in [true,false] {
+                    let group = pairs.filter { !original.contains($0.0) && ($0.0 % 5 == 0) == residue && $0.1.is_impossible == flag }
+                    let n = residue ? 50 : 250
+                    for i in 0..<n { excluded.insert(group[i * group.count / n].0) }
+                }
+            }
+            sample = []
+            for flag in [false,true] {
+                let group = pairs.filter { !excluded.contains($0.0) && $0.1.is_impossible == flag }
+                guard group.count >= 250 else { throw LocalError("Not enough fresh questions") }
+                sample += (0..<250).map { group[$0 * group.count / 250] }
+            }
+        }
+        let finalRound = CommandLine.arguments.contains("--final")
+        if finalRound {
+            let freshRoot = root.appendingPathComponent("fresh/llama3.2-1b.json")
+            let fresh = try JSONDecoder().decode([Row].self, from: Data(contentsOf: freshRoot))
+            let old = root.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("921/data")
+            var excluded = Set(fresh.map { $0.id })
+            for split in ["holdout","calibration"] {
+                let path = old.appendingPathComponent(split + "/llama3.2-1b.json")
+                let rows = try JSONDecoder().decode([Row].self, from: Data(contentsOf: path))
+                excluded.formUnion(rows.map { $0.id })
+            }
+            excluded.formUnion(sample.map { $0.1.id })
+            sample = []
+            for flag in [false,true] {
+                let group = pairs.filter { !excluded.contains($0.1.id) && $0.1.is_impossible == flag }
+                guard group.count >= 250 else { throw LocalError("Insufficient remaining questions") }
+                sample += (0..<250).map { group[$0 * group.count / 250] }
+            }
+        }
         let only4 = CommandLine.arguments.contains("--only4")
-        let resultsRoot = round.isEmpty ? root : root.appendingPathComponent(only4 ? round + "-template" : round)
+        let resultsRoot = finalRound ? root.appendingPathComponent("final") : CommandLine.arguments.contains("--fresh") ? root.appendingPathComponent("fresh") : round.isEmpty ? root : root.appendingPathComponent(only4 ? round + "-template" : round)
         try FileManager.default.createDirectory(at: resultsRoot, withIntermediateDirectories: true)
         print("Dataset:", pages.count, "passages", sample.count, "questions")
         if CommandLine.arguments.contains("--retrieval") {

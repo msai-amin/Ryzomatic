@@ -26,7 +26,7 @@ final class VoiceWorker: @unchecked Sendable {
         process.standardInput = input
         process.standardOutput = output
         signal(SIGPIPE, SIG_IGN)
-        try process.run()
+        try OwnedWorkers.shared.run(process)
     }
     func stop() {
         if process.isRunning { process.terminate() }

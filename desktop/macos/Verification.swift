@@ -17,7 +17,10 @@ struct EvidenceCheck: Codable, Equatable {
     let scores: InferenceScores?
     let agreement: Bool
     let accepted: Bool
+    var confidence: Double?
+    var explanation: String?
     var reason: String {
+        if let explanation { return explanation }
         if candidates == 0 { return "No passages retrieved" }
         if accepted { return agreement ? "Exact span confirmed" : "Independent reader span only" }
         return scores?.verdict == "Contradicted" ? "Possible false premise or conflict" : "No sufficiently confident span"
@@ -26,7 +29,9 @@ struct EvidenceCheck: Codable, Equatable {
 
 struct SpanDecision: Decodable {
     let index: Int
-    let answer, span: String
+    let answer, span, reason: String
+    let confidence: Double
+    let generated, extracted: Bool?
     let margin: Double
 }
 
@@ -75,8 +80,8 @@ extension Ollama {
         }
         result.checks = [.init(question: question, candidates: candidates.count, rank: decision.index + 1,
                                margin: decision.margin, scores: scores,
-                               agreement: !proposal.isEmpty && proposal.caseInsensitiveCompare(decision.span) == .orderedSame,
-                               accepted: accepted)]
+                               agreement: decision.generated == true && decision.extracted == true,
+                               accepted: accepted, confidence: decision.confidence, explanation: decision.reason)]
         return result
     }
 }

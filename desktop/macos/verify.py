@@ -71,15 +71,17 @@ def decide(signal, proposed, threshold):
 
 if __name__ == "__main__":
     verifier = Verifier(Path(__file__).resolve().parent)
-    threshold = json.loads(Path(__file__).with_name("policy.json").read_text())["threshold"]
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from arbitrate import options, choose
+    policy = json.loads(Path(__file__).with_name("policy.json").read_text())
     for line in sys.stdin.buffer:
         try:
             payload = json.loads(line)
             if "claim" in payload:
                 result = verifier.nli(payload["text"], payload["claim"])
             else:
-                result = verifier.check(payload["query"], payload["texts"])
-                result["answer"] = decide(result, payload.get("proposed", ""), threshold)
+                rows = options(verifier,payload["query"],payload["texts"],payload.get("proposed",""))
+                result = choose(rows,policy)
             print(json.dumps(result, allow_nan=False), flush=True)
         except Exception as error:
             print(json.dumps({"error": type(error).__name__}), flush=True)
