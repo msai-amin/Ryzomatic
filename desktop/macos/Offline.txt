@@ -1,4 +1,6 @@
-Ryzomatic 0.6.0 Offline | Apple Silicon | Built with Llama
+Ryzomatic 0.7.0 Offline | Apple Silicon | Built with Llama
+
+Review Studio (Command-Shift-L): select at least two indexed documents, enter a topic and choose Synthesis or Literature review. Inspect page citations before using drafts. Export Markdown or the CSV evidence matrix.
 
 Quit any earlier version, drag Ryzomatic to Applications, and open the copy.
 Graph opens the knowledge map. Select nodes or browse the relationship list.

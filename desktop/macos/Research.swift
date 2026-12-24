@@ -184,6 +184,65 @@ actor Research {
             Evidence(book: $0.book, page: $0.page, quote: $0.excerpt, scanned: $0.scanned)
         }
     }
+    func extractStudies(_ question: String, books: [Book], papers: [Paper]) throws -> [Study] {
+        let terms = Finding.keywords(question).subtracting(["compare","contrast","summarize","papers","studies",
+            "documents","results","findings","methods","evidence","review","across","between","research","literature"])
+        let vector = encode(question)
+        var seen = Set<String>()
+        var output: [Study] = []
+        for book in books {
+            try Task.checkCancellation()
+            guard let rows = data[book.id] else { throw LocalError("Finish indexing \(book.title) first.") }
+            var study = Study(id: book.id, title: book.title, paper: papers.first { $0.book == book.id })
+            var ranking: [Int:Float] = [:]
+            var relevant = terms.isEmpty
+            for row in rows {
+                try Task.checkCancellation()
+                let overlap = terms.intersection(words(row.text)).count
+                let semantic = similarity(vector, row.vector)
+                if overlap > 0 || semantic >= 0.55 { relevant = true }
+                ranking[row.page] = max(ranking[row.page] ?? 0, Float(overlap) + semantic)
+            }
+            if relevant {
+                // Rejoin index chunks so the matrix contains exact page text, not model paraphrases.
+                let pages = Dictionary(grouping: rows, by: \.page)
+                var best: [Study.Field:Float] = [:]
+                for n in pages.keys.sorted() {
+                    try Task.checkCancellation()
+                    guard let page = pages[n] else { continue }
+                    let text = page.map(\.text).joined()
+                    // Ignore PDF line wraps for segmentation, retaining original UTF-16 offsets for citation jumps.
+                    let flat = text.replacingOccurrences(of: #"[\r\n\u2028]"#, with: " ", options: .regularExpression)
+                    flat.enumerateSubstrings(in: flat.startIndex..<flat.endIndex, options: .bySentences) { _, range, _, stop in
+                        if Task.isCancelled { stop = true; return }
+                        let sentence = (text as NSString).substring(with: NSRange(range, in: flat))
+                        let quote = String(sentence.trimmingCharacters(in: .whitespacesAndNewlines).prefix(420))
+                        let tokens = self.words(quote)
+                        guard tokens.count >= 3 else { return }
+                        let overlap = terms.intersection(tokens).count
+                        let score = Float(overlap) + min(1, ranking[n, default: 0]) * 0.25
+                        let excerpt = Evidence(book: book.id, page: n, quote: quote, scanned: page.first?.scanned == true)
+                        for field in Study.Field.allCases {
+                            let cues = field.cues.intersection(tokens).count
+                            guard field == .finding || cues > 0 else { continue }
+                            let value = score + min(3, Float(cues)) * (field == .finding ? 0.8 : 1.2)
+                            if value > (best[field] ?? -1) {
+                                best[field] = value
+                                study[field] = excerpt
+                            }
+                        }
+                    }
+                }
+            }
+            if let quote = study.finding?.quote {
+                let normalized = quote.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
+                study.duplicate = !seen.insert(normalized).inserted
+            }
+            output.append(study)
+        }
+        return output
+    }
+
     func knowledge(_ books: [Book], papers: [Paper]) throws -> Knowledge {
         var graph = Knowledge()
         graph.addMetadata(books, papers: papers)

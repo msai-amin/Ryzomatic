@@ -49,6 +49,7 @@ struct Reader: View {
     @State private var chatScope = "library"
     @State private var editingMark: Highlight?
     @State private var palette = false
+    @State private var showingStudio = false
     @State private var showingReferences = false
     @State private var additionalQuotes: [Evidence] = []
     @State private var overlays: [PDFAnnotation] = []
@@ -148,6 +149,11 @@ struct Reader: View {
         .sheet(isPresented: $managingModels, onDismiss: { Task { await refresh() } }) {
             ModelManager(client: ollama, active: $model, profiles: $profiles)
         }
+        .sheet(isPresented: $showingStudio) {
+            ReviewStudio(books: books, indexed: Set(scans.keys), desk: $desk, engine: research,
+                client: ollama, model: connected && models.contains(model) && (!bundled || process?.isRunning == true) ? model : nil,
+                initialScope: Set(books.filter { filter.includes($0, in: desk) }.map(\.id)), reveal: reveal)
+        }
         .sheet(isPresented: $showingReferences) {
             ReferenceManager(desk: $desk, books: books, current: selected) {
                 guard let i = index, let doc = pdf.document else { return nil }
@@ -221,7 +227,7 @@ struct Reader: View {
         .alert("Ryzomatic", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK") { problem = nil }
         } message: { Text(problem ?? "") }
-        .confirmationDialog("Remove this local copy, annotations, bookmarks, notes and chats citing it? The original file will not change.",
+        .confirmationDialog("Remove this local copy, annotations, bookmarks, notes, chats and reviews using it? The original file will not change.",
                             isPresented: $removing, titleVisibility: .visible) {
             Button("Remove from Library", role: .destructive) { remove() }
         }
@@ -235,6 +241,9 @@ struct Reader: View {
                 .help("Model manager").keyboardShortcut("m", modifiers: [.command, .shift])
                 .disabled(starting || task != nil)
             if Offline.available {
+                Button { showingStudio = true } label: { Label("Review Studio", systemImage: "text.book.closed") }
+                    .keyboardShortcut("l", modifiers: [.command, .shift])
+                    .help("Review Studio").disabled(!ready || task != nil)
                 Button { showingReferences = true } label: { Label("References", systemImage: "text.quote") }
                     .help("References and bibliography").keyboardShortcut("b", modifiers: [.command, .shift])
                     .disabled(!ready)
@@ -296,6 +305,7 @@ struct Reader: View {
     }
     private func runCommand(_ command: DeskCommand) {
         switch command {
+        case .reviews: if ready && task == nil { showingStudio = true }
         case .models: manageModels()
         case .references: showingReferences = true
         case .add: importBooks()

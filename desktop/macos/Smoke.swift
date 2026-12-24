@@ -15,6 +15,44 @@ import AVFoundation
         }
         throw LocalError("Temporary model server did not exit within ten seconds.")
     }
+    @MainActor static func reviews(_ client: Ollama, library: Library) async throws {
+        let engine = Research()
+        let first = "The trial enrolled 40 participants. Daily reading improved recall by 20 percent. Small sample size limited generalizability."
+        let second = "The survey included 60 students. Weekly reading improved recall by 10 percent. Selection bias limited the survey."
+        var books: [Book] = []
+        for (i, text) in [first, second, first, "Automobiles burn gasoline on the highway."].enumerated() {
+            let book = Book(name: "=Study \(i).txt", ext: "txt")
+            try text.write(to: library.file(book), atomically: true, encoding: .utf8)
+            _ = try await engine.index(book, in: library)
+            books.append(book)
+        }
+        let paper = Paper(book: books[0].id, key: "Reed2020", title: "Reading", authors: "Reed, Ana")
+        let question = "How did reading affect recall?"
+        let studies = try await engine.extractStudies(question, books: books, papers: [paper])
+        precondition(studies.filter(\.included).count == 2 && studies[2].duplicate && studies[3].finding == nil)
+        precondition(studies[0].finding?.quote.contains("percent") == true)
+        precondition(studies[0].method?.quote.contains("40") == true && studies[1].limitation?.quote.contains("bias") == true)
+        let fake = Ollama.reviewSection("Test", paragraph: "Daily reading improved recall by 99 percent.",
+                                        sources: [studies[0].finding!])
+        precondition(!fake.generated && !fake.text.contains("99"))
+        for mode in [Review.Mode.literature, .synthesis] {
+            let result = try await client.review(question: question, mode: mode, model: "llama3.2:1b", studies: studies) { _ in }
+            let draft = result.sections[0]
+            print("Review draft:", draft.text, "Generated:", result.sections.map(\.generated))
+            fflush(stdout)
+            precondition(result.sections.count == (mode == .literature ? 3 : 1))
+            precondition(draft.generated && draft.evidence.count == 2 && draft.text.lowercased().contains("recall"))
+            precondition(result.markdown.contains("[2, p. 1]") && result.markdown.contains("Reed, Ana"))
+            precondition(result.csv.contains("'=Study") && result.csv.contains("Repeated excerpt"))
+            var desk = Workspace()
+            desk.reviews = [result]
+            let reopened = try JSONDecoder().decode(Workspace.self, from: JSONEncoder().encode(desk))
+            precondition(reopened.reviews == [result])
+            desk.forget(books[1].id)
+            precondition(desk.reviews?.isEmpty == true)
+        }
+        print("Offline synthesis and literature reviews passed")
+    }
     static func manage(_ client: Ollama) async throws {
         let base = "llama3.2:1b"
         let profile = ModelProfile(context: 4096, limit: 256, temperature: 0, topP: 0.95, minutes: 5)
@@ -347,7 +385,7 @@ import AVFoundation
             if CommandLine.arguments.contains("--narration") { return }
         }
         if let name = CommandLine.arguments.dropFirst().first {
-            let bundled = name == "--offline" || name == "--research" || name == "--models"
+            let bundled = name == "--offline" || name == "--research" || name == "--models" || name == "--reviews"
             let client = Ollama(bundled: bundled)
             let server = bundled ? try await Offline.launch(home: root.appendingPathComponent("Test server")) : nil
             defer { if let server, server.isRunning, kill(server.processIdentifier, 0) == 0 { server.terminate() } }
@@ -358,6 +396,10 @@ import AVFoundation
                     if (try? await client.models())?.contains("llama3.2:1b") == true { break }
                 }
                 guard server?.isRunning == true else { throw LocalError("Bundled server failed") }
+                if name == "--reviews" || name == "--offline" {
+                    try await reviews(client, library: library)
+                    if name == "--reviews" { try await shutdown(server); return }
+                }
                 if name != "--research" { try await manage(client) }
                 if name == "--models" { try await shutdown(server); return }
                 let finding = try await client.grounded(model: "llama3.2:1b", question: question, scope: "Library", candidates: candidates)

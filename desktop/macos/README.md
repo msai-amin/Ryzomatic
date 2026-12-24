@@ -1,4 +1,4 @@
-# Ryzomatic for macOS 0.6.0
+# Ryzomatic for macOS 0.7.0
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
@@ -18,7 +18,7 @@ On Apple Silicon, run `bash desktop/macos/offline-dmg.sh` from the repository ro
 The build host needs Homebrew Ollama, uv, jq, the standard llama3.2:1b model
 (ollama pull llama3.2:1b) and the environment from setup-piper.sh. The script
 fetches Ollama, Kokoro ONNX and the voice bank, verifies the runtime and
-model digests, and creates .build/Ryzomatic-0.6.0-arm64-offline.dmg.
+model digests, and creates .build/Ryzomatic-0.7.0-arm64-offline.dmg.
 Move any existing image aside first. See Offline.txt for notices. This is for
 local use, not a notarized public release.
 
@@ -34,7 +34,7 @@ To exercise a mounted image from this directory, use a fresh test directory:
 
     testdir=$(mktemp -d)
     ln -s "/Volumes/Ryzomatic Offline/Ryzomatic.app/Contents/Resources/Offline" "$testdir/Offline"
-    swiftc Models.swift Knowledge.swift Citations.swift Workspace.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o "$testdir/smoke"
+    swiftc Models.swift Knowledge.swift Citations.swift Workspace.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o "$testdir/smoke"
     env PATH=/usr/bin:/bin "$testdir/smoke" --offline
 
 This runs muted multi-page Kokoro playback, checks selection boundaries,
@@ -179,6 +179,24 @@ including tags, and exports visible results to Markdown. Highlights are
 applied to the in-memory PDF, never to the original. OCR marks show text
 rather than approximating coordinates on a scan.
 
+## Review Studio
+
+Open Review Studio (Command-Shift-L), choose an indexed collection or individual
+documents, and enter a research question. Synthesis compares main passages.
+Literature review also compares designs and limitations. The evidence matrix
+shows source text, page numbers, OCR provenance and screening status. Click a
+citation to read the original. Reopen the studio to return to the saved draft.
+Edit sections, add notes, duplicate to revise the scope, or export Markdown
+with references and CSV evidence. Removing a book removes its associated reviews.
+
+Screening ranks passages by topic similarity, shared words and English cues.
+An identical normalized main excerpt counts once. At least two distinct matches
+are required. Groups of up to five documents are compared separately. Labels
+refer to the passages supplied to the local model, not verified entailment.
+Basic vocabulary and numeric checks fall back to excerpts on failure. Check
+all claims, especially disagreement, missing information and OCR, before use.
+This is not a systematic search or a study quality assessment.
+
 ## Library research
 
 Ask defaults to the whole library. Choose a document, collection or active
@@ -276,7 +294,7 @@ upgrading; avoid running different app versions against it simultaneously.
 
 After building, from this directory:
 
-    swiftc Models.swift Knowledge.swift Citations.swift Workspace.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o .build/smoke
+    swiftc Models.swift Knowledge.swift Citations.swift Workspace.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o .build/smoke
     .build/smoke
     .build/smoke llama3.2:1b
 
