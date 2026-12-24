@@ -1,4 +1,4 @@
-# Ryzomatic for macOS 0.9.2.7
+# Ryzomatic for macOS 0.9.2.8 Visualization Preview
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
@@ -14,7 +14,14 @@ Quit the app before replacing an installed copy.
 
 ## Visualize a book
 
-In the development app, select a formula and choose the function icon in
+Both **Standard** and **Research Pro** offline preview DMGs include Manim
+0.19.0, a private Python 3.12 runtime and the native libraries for all
+three animation modes. No setup, network connection, separate Python, TeX
+or FFmpeg installation is needed. Try `Visualization Examples.txt` on the
+disk image. Quit the other edition first; both share your library.
+See [offline test results and checksums](TESTING-VISUALIZATION.md).
+
+Select a formula and choose the function icon in
 the reader, **Visualize** in the command palette, or Command-Option-V.
 Without a selection, the source is the current page (including offline OCR
 when available). The formula menu lists detected expressions and examples.
@@ -34,15 +41,15 @@ functions defined on only part of the real line.
 **Render with Manim** creates a silent 1280 x 720 animation and opens an
 in-app player with Save MP4. Rendering uses a fixed scene, never executable
 text or TeX supplied by a book. Only the formula, plot range and mode are
-needed by the render worker. The normal app build includes the Python
-scripts, not a portable Manim installation. Existing DMGs are unchanged.
+needed by the render worker. Terms is a native chart, not a movie mode.
 
-For Manim on another Mac, install the Command Line Tools and Homebrew
+**Development builds only:** `build.sh` includes the scripts but not the
+portable runtime. For local rendering, install the Command Line Tools and Homebrew
 packages `uv cairo pango pkg-config`, then run `bash desktop/macos/setup-manim.sh`
 once with internet access. It installs Manim 0.19.0 in a dedicated Python
 3.12 environment under `~/Library/Application Support/Ryzomatic Tools/Manim`.
-After setup, rendering works offline. Without it, the native preview can
-use the offline edition's Piper Python or the Command Line Tools Python.
+After setup, rendering works offline. Without it, the development app can
+use the Command Line Tools Python for native previews.
 
 From `desktop/macos`, run `python3 -IB test_visualize.py` for sampler tests.
 For integration, compile the core sources in [TESTING-927.md](TESTING-927.md)
@@ -53,7 +60,7 @@ the sheet and check cancellation and movie playback using AVFoundation.
 
 ## 0.9.2.8 development: M1 and M2
 
-The next offline build adds **Strict Academic Mode 2.7 Preview** under
+These offline preview builds include **Strict Academic Mode 2.7 Preview** under
 Settings > Strict Academic Mode > Verification. The default verifier remains
 2.6. This preview is not in the 0.9.2.7 disk images. See the
 [paired results and local checks](TESTING-928.md) before testing it.

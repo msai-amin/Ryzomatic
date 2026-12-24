@@ -120,7 +120,7 @@ private struct PlotCanvas: View {
     }
 }
 
-private struct TermChart: View {
+struct TermChart: View {
     let terms: [(String, Int)]
     init(_ text: String) {
         let stop = Set("the and for that with this are was from not but all has have its can they their will you our which when were what into these those there than also such one about".split(separator:" ").map(String.init))
@@ -288,7 +288,8 @@ struct VisualizeView: View {
             } else if engine.canRender {
                 Button("Render with Manim", systemImage:"film") { render() }.buttonStyle(.borderedProminent)
             } else {
-                Text("Manim not installed").foregroundStyle(.secondary).help("Run setup-manim.sh in desktop/macos.")
+                Text(Offline.available ? "Manim missing. Reinstall the offline app." : "Manim not installed")
+                    .foregroundStyle(.secondary).help("Check the visualization runtime.")
             }
         }
     }

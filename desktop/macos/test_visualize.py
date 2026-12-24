@@ -23,6 +23,11 @@ class Visualization(unittest.TestCase):
             with self.subTest(formula=formula):
                 self.assertAlmostEqual(function(formula)[0](2), expected)
 
+    def test_pdfkit_power_continuation(self):
+        self.assertEqual(candidates("f(x) = x³\n− 6x\ny = x²\n+ 2x²\n- 1"),
+                         ["f(x) = x³ − 6x", "y = x² + 2x² - 1"])
+        self.assertEqual(candidates("y = x²\n- a caption\ny = sin(x)"), ["y = x²", "y = sin(x)"])
+
     def test_no_executable_or_ambiguous_input(self):
         for text in ["__import__('os')", "x.__class__", "open(x)", "x[0]", "1 if x else 2",
                      "x//2", "cos(x,2)", "[x]", "x**(1e500)", "x+"*120+"x", "sin x^2",

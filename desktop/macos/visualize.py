@@ -94,8 +94,24 @@ def function(formula):
 
 def candidates(source):
     found = []
-    for line in source[:24000].splitlines()[:500]:
+    # PDFKit can place the baseline after a raised power on a new line.
+    # Join only an operator continuation; don't absorb a subsequent equation.
+    lines = source[:24000].splitlines()[:500]
+    for i, line in enumerate(lines):
         line = line.strip()
+        if not line:
+            continue
+        while i + 1 < len(lines) and line[-1] in POWERS and len(line) <= 220:
+            continuation = lines[i+1].strip()
+            if not re.match(r"^[+\-−×*/÷]", continuation) or "=" in continuation:
+                break
+            try:
+                function(line + " " + continuation)
+            except ValueError:
+                break
+            line += " " + continuation
+            i += 1
+            lines[i] = ""
         options = re.findall(r"\${1,2}([^$\n]+)\${1,2}|\\\((.+?)\\\)|\\\[(.+?)\\\]", line)
         parts = [next(filter(bool, group)) for group in options] if options else re.split(r";\s*", line)
         for part in parts:

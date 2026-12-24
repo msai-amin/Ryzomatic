@@ -50,11 +50,15 @@ struct VisualEngine: Sendable {
     let resources: URL
     init(resources: URL = Offline.root) { self.resources = resources }
 
-    private var manim: URL? {
+    private var bundledManim: URL { resources.appendingPathComponent("Manim/bin/python") }
+    private var offlineEdition: Bool {
+        FileManager.default.fileExists(atPath: resources.appendingPathComponent("Ollama/ollama").path)
+    }
+    var manim: URL? {
+        if FileManager.default.isExecutableFile(atPath: bundledManim.path) { return bundledManim }
+        guard !offlineEdition else { return nil }
         let local = URL.applicationSupportDirectory.appendingPathComponent("Ryzomatic Tools/Manim/bin/python")
-        return [resources.appendingPathComponent("Manim/bin/python"), local].first {
-            FileManager.default.isExecutableFile(atPath: $0.path)
-        }
+        return FileManager.default.isExecutableFile(atPath: local.path) ? local : nil
     }
     var canRender: Bool { manim != nil }
 
@@ -99,7 +103,7 @@ struct VisualEngine: Sendable {
         let bundled = resources.appendingPathComponent("Piper/runtime/bin/python")
         let python = manim ?? (FileManager.default.isExecutableFile(atPath: bundled.path)
                               ? bundled : URL(fileURLWithPath: "/usr/bin/python3"))
-        guard !movie || canRender else { throw LocalError("Install the local Manim environment first.") }
+        guard !movie || canRender else { throw LocalError("The Manim runtime is missing.") }
         let script = resources.appendingPathComponent("visualize.py")
         let input = try JSONEncoder().encode(request)
         let child = Process()
@@ -117,7 +121,7 @@ struct VisualEngine: Sendable {
             child.standardInput = source
             child.standardOutput = pipe
             child.standardError = FileHandle.nullDevice
-            child.environment = ["PATH": "/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin",
+            child.environment = ["PATH": "/usr/bin:/bin",
                                  "HOME": output.directory.path, "TMPDIR": output.directory.path,
                                  "LANG": "en_US.UTF-8", "OPENBLAS_NUM_THREADS": "1"]
             try Task.checkCancellation()
