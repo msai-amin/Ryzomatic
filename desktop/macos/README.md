@@ -12,6 +12,45 @@ From the repository root:
 The app is ad-hoc signed for the build machine, not notarized for distribution.
 Quit the app before replacing an installed copy.
 
+## Visualize a book
+
+In the development app, select a formula and choose the function icon in
+the reader, **Visualize** in the command palette, or Command-Option-V.
+Without a selection, the source is the current page (including offline OCR
+when available). The formula menu lists detected expressions and examples.
+On text-only pages the Terms view shows frequent words after filtering
+common English words. No library index, model server or network is used.
+
+Curve, Tangent and Signed area share a movable point, adjustable x range,
+playback and an editable formula. The sampler accepts single-variable
+expressions like `y = 2x² - 1`, `f(x) = sin(x)`, `g(t) = cos(2t)`, and
+simple LaTeX such as `\frac{x^2}{2}`. Trigonometry uses radians. Check
+PDF/OCR transcription before relying on a plot. This is not a symbolic solver:
+slopes and signed integrals are numerical approximations on 480 intervals.
+Very narrow features and discontinuities may be missed. Area starts at the
+left bound and is unavailable after a detected gap. Adjust the range for
+functions defined on only part of the real line.
+
+**Render with Manim** creates a silent 1280 x 720 animation and opens an
+in-app player with Save MP4. Rendering uses a fixed scene, never executable
+text or TeX supplied by a book. Only the formula, plot range and mode are
+needed by the render worker. The normal app build includes the Python
+scripts, not a portable Manim installation. Existing DMGs are unchanged.
+
+For Manim on another Mac, install the Command Line Tools and Homebrew
+packages `uv cairo pango pkg-config`, then run `bash desktop/macos/setup-manim.sh`
+once with internet access. It installs Manim 0.19.0 in a dedicated Python
+3.12 environment under `~/Library/Application Support/Ryzomatic Tools/Manim`.
+After setup, rendering works offline. Without it, the native preview can
+use the offline edition's Piper Python or the Command Line Tools Python.
+
+From `desktop/macos`, run `python3 -IB test_visualize.py` for sampler tests.
+For integration, compile the core sources in [TESTING-927.md](TESTING-927.md)
+with `Visualization.swift VisualizeView.swift VisualizationCheck.swift`.
+Place a link named `Offline` next to the test binary pointing to the app's
+`Contents/Resources/Offline`. Run the binary with `--ui --movie` to capture
+the sheet and check cancellation and movie playback using AVFoundation.
+
 ## 0.9.2.8 development: M1 and M2
 
 The next offline build adds **Strict Academic Mode 2.7 Preview** under

@@ -2,6 +2,7 @@ import SwiftUI
 import PDFKit
 
 enum DeskCommand: String, CaseIterable {
+    case visualize = "Visualize · Formulas, Manim and word frequencies"
     case lab = "Research Lab · Agent, deep reading, audio and memory"
     case projects = "Projects · Screen, write and verify"
     case reviews = "Review Studio · Synthesis and literature reviews"

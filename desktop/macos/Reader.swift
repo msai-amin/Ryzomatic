@@ -240,6 +240,7 @@ struct Reader: View {
     @State private var query = ""
     @State private var passage = ""
     @State private var selection = ""
+    @State private var visualSource: VisualSource?
     @State private var page = 0
     @State private var count = 0
     @State private var problem: String?
@@ -415,6 +416,9 @@ struct Reader: View {
                     query = ""
                 })
         }
+        .sheet(item: $visualSource) { item in
+            VisualizeView(source: item)
+        }
         .sheet(item: $editingMark) { mark in
             HighlightEditor(item: mark, save: storeMark)
         }
@@ -575,6 +579,7 @@ struct Reader: View {
     }
     private func runCommand(_ command: DeskCommand) {
         switch command {
+        case .visualize: visualize()
         case .lab: if ready && task == nil { withAI { showingLab = true } }
         case .projects: if ready && task == nil { withAI { showingProjects = true } }
         case .reviews: if ready && task == nil { withAI { showingStudio = true } }
@@ -587,6 +592,11 @@ struct Reader: View {
             panel = command == .ask ? 0 : command == .notes ? 1 : command == .marks ? 3 : 2
         case .reading: accessible.toggle()
         }
+    }
+    private func visualize() {
+        guard let i = index, count > 0 else { return }
+        let location = selection.isEmpty && recognized != nil ? "OCR · Page \(page+1)" : scope
+        visualSource = VisualSource(title: books[i].title, location: location, text: source)
     }
     private func closeComparison() {
         comparison = nil
@@ -603,13 +613,16 @@ struct Reader: View {
 
     private var reader: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
+            HStack(spacing: 9) {
                 Button { speech.stop(); pdf.goToPreviousPage(nil) } label: { Image(systemName: "chevron.left") }
                     .disabled(page == 0).accessibilityLabel("Previous page").keyboardShortcut(.leftArrow, modifiers: [.command, .option])
                 Text(count > 0 ? "\(page + 1) / \(count)" : "No document").monospacedDigit()
                 Button { speech.stop(); pdf.goToNextPage(nil) } label: { Image(systemName: "chevron.right") }
                     .disabled(page + 1 >= count).accessibilityLabel("Next page").keyboardShortcut(.rightArrow, modifiers: [.command, .option])
                 Spacer()
+                Button(action: visualize) { Image(systemName: "function") }
+                    .keyboardShortcut("v", modifiers: [.command, .option]).disabled(count == 0)
+                    .help("Visualize selection or page").accessibilityLabel("Visualize selection or page")
                 Toggle(isOn: $accessible) { Image(systemName: "textformat.size") }
                     .toggleStyle(.button).keyboardShortcut("r", modifiers: [.command, .shift])
                     .help("Accessible reading view").accessibilityLabel("Accessible reading view")
