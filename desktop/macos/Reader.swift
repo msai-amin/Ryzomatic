@@ -1,0 +1,371 @@
+import SwiftUI
+import PDFKit
+import UniformTypeIdentifiers
+
+@main
+struct Ryzomatic: App {
+    var body: some Scene {
+        Window("Ryzomatic", id: "reader") {
+            Reader().frame(minWidth: 970, minHeight: 590)
+        }
+        .defaultSize(width: 1320, height: 830)
+    }
+}
+
+struct Pages: NSViewRepresentable {
+    let view: PDFView
+    func makeNSView(context: Context) -> PDFView {
+        view.autoScales = true
+        view.displayMode = .singlePageContinuous
+        view.displaysPageBreaks = true
+        return view
+    }
+    func updateNSView(_ nsView: PDFView, context: Context) {}
+}
+
+@MainActor
+struct Reader: View {
+    private let library = Library(root: URL.applicationSupportDirectory.appendingPathComponent("Ryzomatic"))
+    private let ollama = Ollama()
+    @StateObject private var speech = Speech()
+    @State private var pdf = PDFView()
+    @State private var books: [Book] = []
+    @State private var selected: UUID?
+    @State private var ready = false
+    @State private var query = ""
+    @State private var passage = ""
+    @State private var selection = ""
+    @State private var page = 0
+    @State private var count = 0
+    @State private var problem: String?
+    @State private var models: [String] = []
+    @State private var status = "Checking Ollama..."
+    @State private var connected = false
+    @State private var starting = false
+    @State private var process: Process?
+    @State private var panel = 0
+    @State private var question = ""
+    @State private var task: Task<Void, Never>?
+    @State private var removing = false
+    @State private var chatError = ""
+    @AppStorage("model") private var model = ""
+    @AppStorage("voice") private var voice = ""
+    @AppStorage("rate") private var rate = 1.0
+    @AppStorage("lastBook") private var lastBook = ""
+    private var index: Int? { books.firstIndex { $0.id == selected } }
+    private var source: String { selection.isEmpty ? passage : selection }
+    private var scope: String { selection.isEmpty ? "Page \(page + 1)" : "Selection" }
+    private var tint: Color { Color(red: 0.12, green: 0.49, blue: 0.41) }
+
+    var body: some View {
+        NavigationSplitView {
+            sidebar.navigationSplitViewColumnWidth(min: 185, ideal: 225, max: 320)
+        } detail: {
+            HSplitView {
+                reader.frame(minWidth: 410)
+                inspector.frame(minWidth: 285, idealWidth: 335, maxWidth: 520)
+            }
+        }
+        .tint(tint)
+        .navigationTitle(index.map { books[$0].title } ?? "Ryzomatic")
+        .task {
+            do {
+                books = try library.load()
+                ready = true
+                selected = books.first(where: { $0.id.uuidString == lastBook })?.id ?? books.first?.id
+            } catch { problem = "Library could not be opened: \(error.localizedDescription)" }
+            await refresh()
+        }
+        .onChange(of: selected) { openBook() }
+        .onReceive(NotificationCenter.default.publisher(for: .PDFViewPageChanged, object: pdf)) { _ in
+            guard let doc = pdf.document, let current = pdf.currentPage, let i = index else { return }
+            let n = doc.index(for: current)
+            guard n < doc.pageCount else { return }
+            page = n
+            passage = current.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if books[i].page != n { books[i].page = n; save() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .PDFViewSelectionChanged, object: pdf)) { _ in
+            selection = pdf.currentSelection?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+            if process?.isRunning == true { process?.terminate() }
+        }
+        .alert("Ryzomatic", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK") { problem = nil }
+        } message: { Text(problem ?? "") }
+        .confirmationDialog("Remove this local copy, notes and chat? The original file will not change.",
+                            isPresented: $removing, titleVisibility: .visible) {
+            Button("Remove from Library", role: .destructive) { remove() }
+        }
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("Ryzomatic", systemImage: "point.3.connected.trianglepath.dotted")
+                .font(.title2.bold()).padding(.horizontal)
+            Button(action: importBooks) {
+                Label("Import document", systemImage: "plus").frame(maxWidth: .infinity)
+            }.buttonStyle(.borderedProminent).controlSize(.large).padding(.horizontal)
+                .keyboardShortcut("o").disabled(!ready)
+            TextField("Search library", text: $query).textFieldStyle(.roundedBorder).padding(.horizontal)
+            List(selection: $selected) {
+                Section("On this Mac") {
+                    ForEach(books.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }) { book in
+                        Label(book.title, systemImage: book.ext == "pdf" ? "doc.richtext" : "doc.text")
+                            .lineLimit(2).help(book.name).tag(book.id)
+                    }
+                }
+            }
+            HStack {
+                Text("\(books.count) documents").foregroundStyle(.secondary)
+                Spacer()
+                Button { removing = true } label: { Image(systemName: "trash") }
+                    .disabled(index == nil).help("Remove local copy")
+            }.padding()
+        }.padding(.top, 12)
+    }
+
+    private var reader: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Button { pdf.goToPreviousPage(nil) } label: { Image(systemName: "chevron.left") }.disabled(page == 0)
+                Text(count > 0 ? "\(page + 1) / \(count)" : "No document").monospacedDigit()
+                Button { pdf.goToNextPage(nil) } label: { Image(systemName: "chevron.right") }.disabled(page + 1 >= count)
+                Spacer()
+                Button { pdf.zoomOut(nil) } label: { Image(systemName: "minus.magnifyingglass") }.help("Zoom out")
+                Button { pdf.autoScales = true } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }.help("Fit")
+                Button { pdf.zoomIn(nil) } label: { Image(systemName: "plus.magnifyingglass") }.help("Zoom in")
+            }.buttonStyle(.borderless).padding(14)
+            Divider()
+            Pages(view: pdf).overlay {
+                if count == 0 {
+                    ContentUnavailableView("Open a document", systemImage: "books.vertical",
+                        description: Text("PDF, plain text or Markdown"))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(.background)
+                }
+            }
+            Divider()
+            HStack {
+                Button {
+                    if speech.active { speech.toggle() }
+                    else { speech.read(source, voice: voice, rate: rate) }
+                } label: {
+                    Image(systemName: speech.active && !speech.paused ? "pause.fill" : "play.fill")
+                }.disabled(!speech.active && source.isEmpty).help("Read selection or page aloud")
+                Button { speech.stop() } label: { Image(systemName: "stop.fill") }.disabled(!speech.active).help("Stop")
+                Picker("Voice", selection: $voice) {
+                    Text("System voice").tag("")
+                    ForEach(speech.voices, id: \.identifier) { v in Text("\(v.name) · \(v.language)").tag(v.identifier) }
+                }.labelsHidden().disabled(speech.active)
+                Picker("Speed", selection: $rate) {
+                    ForEach([0.75, 1, 1.25, 1.5, 2], id: \.self) { speed in Text("\(speed.formatted())x").tag(speed) }
+                }.labelsHidden().frame(width: 75).disabled(speech.active)
+            }.padding(12)
+        }
+    }
+
+    private var inspector: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Picker("Workspace", selection: $panel) {
+                Text("Local chat").tag(0)
+                Text("Notes").tag(1)
+            }.pickerStyle(.segmented).labelsHidden()
+            if panel == 1 {
+                if index != nil {
+                    TextEditor(text: Binding(get: { index.map { books[$0].notes } ?? "" }, set: { value in
+                        if let i = index { books[i].notes = value; save() }
+                    })).font(.body).id(selected)
+                    Button("Insert selection") {
+                        if let i = index { books[i].notes += "\n\n\(selection)\n"; save() }
+                    }.disabled(selection.isEmpty)
+                } else { Text("Select a document for notes.").foregroundStyle(.secondary); Spacer() }
+            } else {
+                HStack {
+                    Image(systemName: "cpu").foregroundStyle(tint)
+                    if models.isEmpty { Text(status).font(.callout) }
+                    else {
+                        Picker("Model", selection: $model) {
+                            ForEach(models, id: \.self) { Text($0).tag($0) }
+                        }.labelsHidden().disabled(task != nil)
+                    }
+                    Spacer()
+                    Button { Task { await refresh() } } label: { Image(systemName: "arrow.clockwise") }
+                        .disabled(starting || task != nil).help("Refresh Ollama models")
+                }
+                if !connected {
+                    Button("Start Ollama") { Task { await start() } }.disabled(starting)
+                }
+                Divider()
+                conversation
+                if !chatError.isEmpty { Text(chatError).foregroundStyle(.red).font(.caption) }
+                if count > 0 {
+                    Text(source.isEmpty ? "No selectable text on this page" : "\(scope) · \(min(source.count, 6000)) characters")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                HStack(alignment: .bottom) {
+                    TextField("Ask about this passage", text: $question, axis: .vertical)
+                        .lineLimit(1...6).textFieldStyle(.roundedBorder).onSubmit(ask)
+                    if task != nil {
+                        Button { cancel() } label: { Image(systemName: "stop.circle") }.help("Cancel response")
+                    } else {
+                        Button(action: ask) { Image(systemName: "arrow.up.circle.fill").font(.title2) }
+                            .buttonStyle(.plain).foregroundStyle(tint).disabled(!canAsk).help("Send")
+                    }
+                }
+            }
+        }.padding(16)
+    }
+
+    private var conversation: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 18) {
+                    if let i = index {
+                        let messages = books[i].messages
+                        ForEach(messages.indices, id: \.self) { n in
+                            let message = messages[n]
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(message.role == "user" ? "You" : "Ryzomatic").bold().foregroundStyle(tint)
+                                Text(message.content).textSelection(.enabled).lineSpacing(3)
+                                if message.role == "assistant" {
+                                    Button { speech.read(message.content, voice: voice, rate: rate) } label: {
+                                        Image(systemName: "speaker.wave.2")
+                                    }.buttonStyle(.borderless).help("Read answer aloud")
+                                }
+                            }
+                        }
+                    }
+                    if task != nil { ProgressView().controlSize(.small) }
+                    Color.clear.frame(height: 1).id("end")
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }.id(selected).onChange(of: index.map { books[$0].messages.count }) {
+                proxy.scrollTo("end", anchor: .bottom)
+            }
+        }
+    }
+
+    private func save() {
+        guard ready else { return }
+        do { try library.save(books) } catch { problem = error.localizedDescription }
+    }
+    private func importBooks() {
+        let picker = NSOpenPanel()
+        picker.allowedContentTypes = [.pdf, .plainText, UTType(filenameExtension: "md") ?? .plainText]
+        picker.allowsMultipleSelection = true
+        guard picker.runModal() == .OK else { return }
+        for url in picker.urls {
+            let book = Book(name: url.lastPathComponent, ext: url.pathExtension.lowercased())
+            do {
+                try FileManager.default.copyItem(at: url, to: library.file(book))
+                _ = try library.read(book)
+                try library.save([book] + books)
+                books.insert(book, at: 0)
+                query = ""
+                selected = book.id
+            } catch {
+                try? FileManager.default.removeItem(at: library.file(book))
+                problem = "\(book.name): \(error.localizedDescription)"
+            }
+        }
+    }
+    private func remove() {
+        guard let i = index else { return }
+        do {
+            let book = books[i]
+            let rest = books.filter { $0.id != book.id }
+            try library.save(rest)
+            books = rest
+            selected = rest.first?.id
+            try FileManager.default.removeItem(at: library.file(book))
+        } catch { problem = error.localizedDescription }
+    }
+    private func openBook() {
+        cancel()
+        speech.stop()
+        question = ""
+        chatError = ""
+        selection = ""
+        passage = ""
+        count = 0
+        page = 0
+        pdf.document = nil
+        guard let i = index else { return }
+        let book = books[i]
+        lastBook = book.id.uuidString
+        do {
+            let doc = try library.read(book)
+            let target = max(0, min(book.page, doc.pageCount - 1))
+            pdf.document = doc
+            count = doc.pageCount
+            if let p = doc.page(at: target) {
+                pdf.go(to: p)
+                page = target
+                passage = p.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            }
+        } catch { problem = error.localizedDescription }
+    }
+    private func refresh() async {
+        do {
+            models = try await ollama.models()
+            connected = true
+            status = "No local models. Run ollama pull llama3.2:1b in Terminal."
+            if !models.contains(model) { model = models.first ?? "" }
+        } catch {
+            models = []
+            connected = false
+            status = "Ollama offline"
+        }
+    }
+    private func start() async {
+        starting = true
+        defer { starting = false }
+        let paths = ["/opt/homebrew/bin/ollama", "/usr/local/bin/ollama", "/Applications/Ollama.app/Contents/Resources/ollama"]
+        guard let path = paths.first(where: FileManager.default.isExecutableFile(atPath:)) else {
+            problem = "Install Ollama or start ollama serve in Terminal."
+            return
+        }
+        let server = Process()
+        server.executableURL = URL(fileURLWithPath: path)
+        server.arguments = ["serve"]
+        server.environment = ProcessInfo.processInfo.environment.merging(["OLLAMA_HOST":"127.0.0.1:11434", "OLLAMA_NO_CLOUD":"1"]) { _, value in value }
+        do {
+            if process?.isRunning != true { try server.run(); process = server }
+            for _ in 0..<12 {
+                try await Task.sleep(for: .milliseconds(500))
+                await refresh()
+                if connected { return }
+            }
+            problem = "Ollama did not start. Check ollama serve in Terminal."
+        } catch { problem = error.localizedDescription }
+    }
+    private var canAsk: Bool {
+        task == nil && index != nil && models.contains(model) && !source.isEmpty &&
+        !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+    private func cancel() {
+        task?.cancel()
+        task = nil
+    }
+    private func ask() {
+        guard canAsk, let i = index else { return }
+        let book = books[i]
+        let prompt = question
+        let context = "\(scope):\n\(source)"
+        chatError = ""
+        task = Task {
+            do {
+                let answer = try await ollama.ask(model: model, history: book.messages, source: context, question: prompt)
+                guard !Task.isCancelled, selected == book.id, let current = index else { return }
+                books[current].messages += [Turn(role: "user", content: prompt), Turn(role: "assistant", content: answer)]
+                if question == prompt { question = "" }
+                save()
+            } catch {
+                guard !Task.isCancelled else { return }
+                chatError = error.localizedDescription
+            }
+            task = nil
+        }
+    }
+}
