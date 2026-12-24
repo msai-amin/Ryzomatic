@@ -5,7 +5,7 @@ private struct CalibrationPanel: View {
     let estimates: [Double]
     private struct Profile: Decodable { let validation: [[Double]] }
     private static let bins: [[Double]] = {
-        let file = Offline.root.appendingPathComponent("Verifier/confidence925.json")
+        let file = Offline.root.appendingPathComponent("Verifier/confidence926.json")
         guard let data = try? Data(contentsOf:file),
               let profile = try? JSONDecoder().decode(Profile.self,from:data) else { return [] }
         return profile.validation.filter { $0.count == 3 && $0.allSatisfy { $0.isFinite } }
@@ -39,12 +39,41 @@ private struct CalibrationPanel: View {
     }
 }
 
+private struct CitationDetail: View {
+    let source: Evidence
+    private var excerpt: Text {
+        guard let answer=source.answerSpan, !answer.isEmpty,
+              source.quote.components(separatedBy:answer).count == 2,
+              let range=source.quote.range(of:answer,options:.literal) else { return Text(source.quote) }
+        let marked = Text(answer).bold().foregroundColor(.accentColor)
+        return Text("\(String(source.quote[..<range.lowerBound]))\(marked)\(String(source.quote[range.upperBound...]))")
+
+    }
+    var body: some View {
+        VStack(alignment:.leading,spacing:5) {
+            Text("File page \(source.page+1) · \(source.origin?.section ?? "Excerpt")").font(.headline)
+            if let caption=source.origin?.caption { Text(caption).font(.caption) }
+            if let value=source.answerSpan, let label=PageLayout.cell(value,in:source.quote) { Text(label) }
+            excerpt.textSelection(.enabled)
+            if let origin=source.origin {
+                if let box=origin.boxes.first {
+                    Text("First line: x \(Int(box.x)), y \(Int(box.y)) · \(origin.boxes.count) regions").font(.caption)
+                }
+                Text(origin.digest).font(.caption.monospaced()).textSelection(.enabled)
+            }
+        }.frame(maxWidth:.infinity,alignment:.leading)
+    }
+}
+
 struct ReliabilityView: View {
     @Environment(\.dismiss) private var dismiss
     let findings: [Finding]
 
     var body: some View {
-        let rows = findings.flatMap { $0.checks ?? [] }
+        let entries = findings.flatMap { finding in
+            (finding.checks ?? []).map { (check:$0,sources:finding.sources) }
+        }
+        let rows = entries.map { $0.check }
         let accepted = rows.filter(\.accepted)
         let supported = accepted.filter { $0.scores?.verdict == "Supported" }.count
         let conflicts = rows.filter { $0.scores?.verdict == "Contradicted" }.count
@@ -79,6 +108,16 @@ struct ReliabilityView: View {
                                 Text("OCR confidence \(confidence, format: .percent)")
                             }
                             Text("Source SHA-256: \(origin.digest.prefix(16))…").font(.caption.monospaced())
+                        }
+                        if !entries[index].sources.isEmpty || check.audit != nil {
+                            DisclosureGroup("Evidence inspector") {
+                                ForEach(entries[index].sources.indices,id: \.self) { i in
+                                    CitationDetail(source:entries[index].sources[i])
+                                }
+                                if let audit = check.audit {
+                                    Text(audit.joined(separator:"\n")).font(.caption).textSelection(.enabled)
+                                }
+                            }
                         }
                         Text(check.reason).foregroundStyle(check.accepted ? Color.primary : .orange)
                         if let scores = check.scores, let rank = check.rank, let margin = check.margin {

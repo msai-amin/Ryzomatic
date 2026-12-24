@@ -54,15 +54,17 @@ class Verifier:
         a = context[i]
         offsets = encoding.offsets
         span = text[offsets[a][0]:offsets[a + width][1]].strip()
-        alternatives = []
+        alternatives, margins = [], []
         for idx in np.argsort(scores.ravel())[-16:][::-1]:
             row, length = np.unravel_index(idx,scores.shape)
             token = context[row]
             if token+length > context[-1]: continue
             candidate = text[offsets[token][0]:offsets[token+length][1]].strip()
-            if candidate and candidate not in alternatives: alternatives.append(candidate)
-            if len(alternatives)==4: break
-        return {"span": span, "alternatives":alternatives, "margin": float(scores[i, width] - start[0] - end[0])}
+            if candidate and candidate not in alternatives:
+                alternatives.append(candidate)
+                margins.append(float(scores[row,length]-start[0]-end[0]))
+            if len(alternatives)==5: break
+        return {"span": span, "alternatives":alternatives, "margins":margins, "margin": float(scores[i, width] - start[0] - end[0])}
 
     def check(self, question, texts):
         options = [dict(self.span(question, text), index=i) for i, text in enumerate(texts)]
@@ -83,17 +85,19 @@ def decide(signal, proposed, threshold):
 if __name__ == "__main__":
     verifier = Verifier(Path(__file__).resolve().parent)
     sys.path.insert(0,str(Path(__file__).resolve().parent))
-    from precision925 import classify, decide925, preflight
+    from precision926 import decide926, preflight
+    from science926 import classify
 
     def load(name):
         return json.loads(Path(__file__).with_name(name).read_text())
-    calibration = load("calibration-std.json")
-    if Path(__file__).with_name("calibration-pro.json").exists():
-        calibration.update(load("calibration-pro.json"))
-    science = load("science-weights.json")
-    profile = load("confidence.json")
-    fit = load("confidence925.json")
-    policy = json.loads(Path(__file__).with_name("policy.json").read_text())
+    science = load("science926.json")
+
+
+
+
+    fit = load("confidence926.json")
+    fit["scholar"] = load("scholar926.json")
+
     for line in sys.stdin.buffer:
         try:
             payload = json.loads(line)
@@ -103,7 +107,9 @@ if __name__ == "__main__":
                 result = (classify(verifier,payload["claim"],payload["text"],science)
                           if payload.get("scientific") else verifier.nli(payload["text"],payload["claim"]))
             else:
-                result = decide925(verifier,payload["query"],payload["texts"],payload.get("proposed",""),policy,calibration,profile,fit,books=payload.get("books"))
+                result = decide926(verifier,payload["query"],payload["texts"],payload.get("proposed",""),
+                                   fit,books=payload.get("books"),digests=payload.get("digests"),
+                                   academic=payload.get("academic"))
 
             print(json.dumps(result, allow_nan=False), flush=True)
         except Exception as error:

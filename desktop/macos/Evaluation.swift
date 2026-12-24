@@ -77,11 +77,12 @@ import Foundation
                 sample += (0..<250).map { group[$0 * group.count / 250] }
             }
         }
-        let next = CommandLine.arguments.contains("--925")
+        let release926 = CommandLine.arguments.contains("--926")
+        let next = release926 || CommandLine.arguments.contains("--925")
         let current = next || CommandLine.arguments.contains("--924")
         let frozen = current || CommandLine.arguments.contains("--frozen")
         if frozen {
-            let ids = try JSONDecoder().decode([String].self, from: Data(contentsOf: URL(fileURLWithPath: next ? "questions925.json" : current ? "questions924.json" : "questions923.json")))
+            let ids = try JSONDecoder().decode([String].self, from: Data(contentsOf: URL(fileURLWithPath: release926 ? "questions926.json" : next ? "questions925.json" : current ? "questions924.json" : "questions923.json")))
             let byID = Dictionary(uniqueKeysWithValues: pairs.map { ($0.1.id,$0) })
             sample = ids.compactMap { byID[$0] }
             guard Set(ids).count == (next ? 3000 : current ? 2000 : 1000), sample.count == ids.count else { throw LocalError("Invalid frozen set") }
@@ -136,6 +137,7 @@ import Foundation
             var peak = 0
             let url = resultsRoot.appendingPathComponent(model.replacingOccurrences(of: ":", with: "-") + ".json")
             var results = (try? JSONDecoder().decode([Row].self, from: Data(contentsOf: url))) ?? []
+            guard results.map(\.id) == sample.prefix(results.count).map({ $0.1.id }) else { throw LocalError("Mismatched checkpoint") }
             for (index,q) in sample.dropFirst(results.count) {
                 let evidence = Evidence(book: UUID(), page: index, quote: pages[index].context, scanned: false)
                 let begin = Date()

@@ -10,8 +10,9 @@ struct CitationOrigin: Codable, Hashable {
     let label: String
     let section: String
     let method: String
-    let confidence: Float?
+    var confidence: Float?
     var boxes: [Box]
+    var caption: String? = nil
 }
 
 enum PageLayout {
@@ -28,6 +29,28 @@ enum PageLayout {
         text.replacingOccurrences(of:#"(\p{L})-\s*\n\s*(\p{Ll})"#,with:"$1$2",options:.regularExpression)
             .split(whereSeparator: \.isWhitespace).joined(separator:" ")
     }
+    // A repeated value is not enough to identify a cell. Require an unambiguous
+    // literal match and equal-width, consistently delimited header and value rows.
+    static func cell(_ answer: String, in quote: String) -> String? {
+        guard !answer.isEmpty, quote.components(separatedBy:answer).count == 2 else { return nil }
+        var labels: [String] = []
+        for line in quote.components(separatedBy:.newlines) {
+            let fields = line.trimmingCharacters(in:.whitespaces).components(separatedBy:"\t")
+            let cells = fields.count > 1 ? fields : line.split(separator:#/ {2,}/#).map(String.init)
+            let values = cells.map { $0.trimmingCharacters(in:.whitespaces) }
+            guard values.count > 1, !values.contains("") else { labels = []; continue }
+            if labels.isEmpty {
+                if values.allSatisfy({ $0.contains(where:\.isLetter) }) { labels = values }
+                continue
+            }
+            guard labels.count == values.count else { labels = []; continue }
+            if let i=values.firstIndex(of:answer), i>0 {
+                return "Row: \(values[0]) · Column: \(labels[i])"
+            }
+        }
+        return nil
+    }
+
     static func heading(_ line: String) -> String? {
         let value = line.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
         if value.wholeMatch(of: #/[\d.\s]*(references|bibliography|works cited)/#) != nil { return "References" }

@@ -1,9 +1,28 @@
 import AppKit
 
 // Run with swift LaunchCheck.swift <packaged app>. Use a disposable home, never the live library.
+let pairedHomes = CommandLine.arguments.contains("--pairs")
+let pairRoot = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+defer { if pairedHomes { try? FileManager.default.removeItem(at:pairRoot) } }
 func launch(_ cycle: Int) throws -> Bool {
     let file = FileManager.default
-    let home = file.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let home = pairedHomes ? pairRoot.appendingPathComponent(String(cycle/2)) :
+        file.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    if pairedHomes {
+        print("Home:",cycle.isMultiple(of:2) ? "first" : "repeat")
+        if !cycle.isMultiple(of:2) {
+            let path=home.appendingPathComponent("Library/Application Support/Ryzomatic")
+            for name in ["library.json","workspace.json"] {
+                // Recovery.write intentionally skips byte-identical JSON. Make a
+                // reversible whitespace-only change to verify the next full save.
+                let url = path.appendingPathComponent(name)
+                if var data = try? Data(contentsOf:url) {
+                    data.append(0x0a)
+                    try data.write(to:url, options:.atomic)
+                }
+            }
+        }
+    }
     try file.createDirectory(at: home, withIntermediateDirectories: true)
     let binary = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("Contents/MacOS/Ryzomatic")
     let process = Process()
@@ -57,6 +76,10 @@ func launch(_ cycle: Int) throws -> Bool {
     print("Isolated library opened:", launched)
     if process.isRunning {
         let pid = process.processIdentifier
+        if external {
+            // Measure startup before allowing the UI to settle; keep this wait out of shutdown time.
+            Thread.sleep(forTimeInterval:2)
+        }
         let requested = clock.now
         let keyboard = cycle < 2 && CGPreflightPostEventAccess()
         var route = "application"
@@ -100,10 +123,11 @@ func launch(_ cycle: Int) throws -> Bool {
     let library = home.appendingPathComponent("Library/Application Support/Ryzomatic")
     let saved = ["library.json","workspace.json"].allSatisfy { name in
         guard let data = try? Data(contentsOf: library.appendingPathComponent(name)) else { return false }
+        if pairedHomes && !cycle.isMultiple(of:2) && data.last == 0x0a { return false }
         return (try? JSONSerialization.jsonObject(with: data)) != nil
     }
     print("Saved both files:", saved)
-    try? file.removeItem(at: home)
+    if !pairedHomes || !cycle.isMultiple(of:2) { try? file.removeItem(at: home) }
     print("Exit status:", process.terminationStatus)
     return launched && elapsed != nil && saved && process.terminationStatus == 0 && !forced
 }

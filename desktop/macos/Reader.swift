@@ -1,6 +1,7 @@
 import SwiftUI
 import PDFKit
 import UniformTypeIdentifiers
+import AVFoundation
 
 final class ReaderDelegate: NSObject, NSApplicationDelegate {
     static let started = ProcessInfo.processInfo.systemUptime
@@ -13,6 +14,15 @@ final class ReaderDelegate: NSObject, NSApplicationDelegate {
     private(set) var phase = Phase.launching
     func persisting() { phase = .persisting }
     private var saveFailed = false
+    private var pendingReply = false
+    weak var readerWindow: NSWindow?
+
+    @MainActor func closeFrontWindow() {
+        // Respect sheets and auxiliary windows. Closing the last reader follows
+        // applicationShouldTerminateAfterLastWindowClosed, just like the red button.
+        guard let window = NSApp.keyWindow ?? readerWindow ?? NSApp.mainWindow else { return }
+        (window.attachedSheet ?? window).performClose(nil)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // SIGTERM can arrive with an active sheet. Run cleanup on the main
@@ -21,6 +31,7 @@ final class ReaderDelegate: NSObject, NSApplicationDelegate {
         let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
         source.setEventHandler { [weak self] in
             guard let self else { return }
+            guard self.phase != .stopping else { return }
             self.prepareExit()
             if self.saveFailed { OwnedWorkers.shared.shutdown() }
             exit(self.saveFailed ? EXIT_FAILURE : EXIT_SUCCESS)
@@ -36,6 +47,7 @@ final class ReaderDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if pendingReply { return .terminateLater }
         prepareExit(asyncShutdown: true)
         if saveFailed { return .terminateCancel }
         return phase == .stopping ? .terminateLater : .terminateNow
@@ -49,10 +61,13 @@ final class ReaderDelegate: NSObject, NSApplicationDelegate {
         if saveFailed { phase = .ready; return }
         phase = .stopping
         if asyncShutdown && OwnedWorkers.shared.hasRunningChildren {
+            pendingReply = true
             DispatchQueue.global(qos:.userInitiated).async {
                 OwnedWorkers.shared.shutdown()
                 RunLoop.main.perform(inModes:[.common,.modalPanel]) {
                     MainActor.assumeIsolated {
+                        guard self.pendingReply else { return }
+                        self.pendingReply = false
                         self.phase = .stopped
                         NSApp.reply(toApplicationShouldTerminate: true)
                     }
@@ -81,21 +96,38 @@ struct Ryzomatic: App {
     var body: some Scene {
         Window("Ryzomatic", id: "reader") {
             Reader().frame(minWidth: 1020, minHeight: 640)
+                .background(ReaderWindowAnchor(delegate:delegate))
         }
         .defaultSize(width: 1320, height: 830)
         .commands {
             SidebarCommands()
             CommandGroup(after: .saveItem) {
-                Button("Close Reader") {
-                    if let window = NSApp.keyWindow, window != NSApp.mainWindow || window.sheetParent != nil {
-                        window.performClose(nil)
-                    } else {
-                        NSApp.terminate(nil)
-                    }
-                }.keyboardShortcut("w", modifiers: .command)
+                Button("Close Reader") { delegate.closeFrontWindow() }
+                    .keyboardShortcut("w", modifiers: .command)
             }
         }
     }
+}
+
+private struct ReaderWindowAnchor: NSViewRepresentable {
+    class Anchor: NSView {
+        weak var owner: ReaderDelegate?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window { owner?.readerWindow = window }
+        }
+    }
+    let delegate: ReaderDelegate
+    func makeNSView(context: Context) -> Anchor {
+        let anchor=Anchor()
+        anchor.owner=delegate
+        return anchor
+    }
+    func updateNSView(_ nsView: Anchor,context:Context) {}
+}
+
+private struct VoiceChoice: Sendable {
+    let identifier, name, language: String
 }
 
 struct Pages: NSViewRepresentable {
@@ -114,6 +146,7 @@ struct Reader: View {
     @State private var library = Maintenance.active
     @State private var lease = LibraryLease()
     @State private var care = false
+    @State private var setup = false
     @AppStorage("onboard091") private var onboard = false
     @AppStorage("strictAcademic") private var strict = false
     @AppStorage("dailyCopies") private var daily = true
@@ -133,6 +166,7 @@ struct Reader: View {
         return Ollama(bundled: bundled, tuning: configuration)
     }
     @StateObject private var speech = Speech()
+    @State private var systemChoices: [VoiceChoice] = []
     @State private var research = Research()
     @State private var scans: [UUID:[Int:String]] = [:]
     @State private var progress = ""
@@ -212,11 +246,19 @@ struct Reader: View {
             LibraryPane(books: books, selected: $selected, desk: $desk, filter: $filter, query: $query,
                         progress: progress, ready: ready, tools: runCommand, add: importBooks,
                         explore: { graph = $0; exploring = true }, compare: compare, remove: { removing = true })
+                .disabled(setup)
                 .navigationSplitViewColumnWidth(min: 212, ideal: libraryWidth, max: 310)
                 .background(GeometryReader { geo in Color.clear.onChange(of: geo.size.width) {
                     if (212...310).contains(geo.size.width) { libraryWidth = geo.size.width }
                 } })
         } detail: {
+            // A first-run sheet can defer external quit until the user dismisses it.
+            if setup {
+                CareView(library: library, books: books, desk: desk, model: $model, server: $process,
+                         restart: { if bundled { Task { await start() } } },
+                         finishSetup: { setup = false })
+                    .frame(maxWidth:.infinity, maxHeight:.infinity)
+            } else if ready {
             VStack(spacing: 0) {
                 tabStrip
                 Divider()
@@ -236,6 +278,11 @@ struct Reader: View {
                 }
             }
             .toolbar { workspaceTools }
+            } else if problem != nil {
+                ContentUnavailableView("Library unavailable", systemImage: "exclamationmark.triangle")
+            } else {
+                ProgressView("Opening library").frame(maxWidth:.infinity,maxHeight:.infinity)
+            }
         }
         .font(.system(size: interfaceSize))
         .transaction { if quietMotion || reduceMotion { $0.disablesAnimations = true } }
@@ -247,6 +294,7 @@ struct Reader: View {
         .navigationTitle(index.map { books[$0].title } ?? "Ryzomatic")
         .task {
             do {
+                guard !ready else { return }
                 try lease.claim(library.root)
                 let restored = try await Task.detached(priority: .userInitiated) { [library] in
                     try QuitJournal.recover(library)
@@ -257,10 +305,13 @@ struct Reader: View {
                 desk = restored.1
                 if voice.hasPrefix("kokoro:") && !Speech.kokoro { voice = Speech.defaultVoice }
                 ready = true
+#if NATIVE_QUIT_TEST
+                NativeQuitProbe.ready = true
+#endif
                 NSLog("Reader ready %.3f seconds after launch", ProcessInfo.processInfo.systemUptime - ReaderDelegate.started)
                 selected = books.first(where: { $0.id.uuidString == lastBook })?.id ?? books.first?.id
 #if !NATIVE_QUIT_TEST
-                if Offline.available && !onboard { care = true }
+                setup = Offline.available && !onboard
 #endif
                 if let interrupted = try? ExportCheckpoint.load(library), let slot = books.firstIndex(where: { $0.id == interrupted.book }) {
                     selected = interrupted.book
@@ -602,8 +653,20 @@ struct Reader: View {
                 Picker("Voice", selection: $voice) {
                     NeuralChoices()
                     Text("System voice").tag("")
-                    ForEach(speech.voices, id: \.identifier) { v in Text("\(v.name) · \(v.language)").tag(v.identifier) }
+                    if systemChoices.isEmpty && !voice.isEmpty && !voice.hasPrefix("kokoro:") && voice != Speech.piperID {
+                        Text("Selected system voice").tag(voice)
+                    }
+                    ForEach(systemChoices, id: \.identifier) { v in Text("\(v.name) · \(v.language)").tag(v.identifier) }
                 }.labelsHidden().frame(minWidth: 96, maxWidth: .infinity).disabled(speech.active)
+                .task {
+                    guard systemChoices.isEmpty else { return }
+                    let loaded = await Task.detached(priority:.utility) {
+                        AVSpeechSynthesisVoice.speechVoices().map {
+                            VoiceChoice(identifier:$0.identifier,name:$0.name,language:$0.language)
+                        }.sorted { $0.name < $1.name }
+                    }.value
+                    if !Task.isCancelled { systemChoices=loaded }
+                }
                 Picker("Speed", selection: $rate) {
                     ForEach([0.75, 1, 1.25, 1.5, 2], id: \.self) { speed in Text("\(speed.formatted())x").tag(speed) }
                 }.labelsHidden().frame(width: 75).disabled(speech.active)
@@ -775,7 +838,7 @@ struct Reader: View {
                     Button("Start Ollama") { Task { await start() } }.disabled(starting)
                 }
                 HStack {
-                    Toggle("Strict Academic Mode 2.4", isOn: $strict).disabled(task != nil)
+                    Toggle("Strict Academic Mode 2.5", isOn: $strict).disabled(task != nil)
                     Button { reliability = true } label: { Image(systemName: "chart.bar.xaxis") }
                         .help("Evidence reliability")
                         .sheet(isPresented: $reliability) {
@@ -952,7 +1015,14 @@ struct Reader: View {
             problem = "The saved excerpt could not be verified against this page. Check indexing or OCR."
             return
         }
-        if source.scanned { ocrQuote = source.quote; showOCR = true }
+        if source.scanned {
+            ocrQuote = source.quote
+            if p.rotation == 0, let boxes=source.origin?.boxes, !boxes.isEmpty {
+                let rect=boxes.reduce(CGRect.null) { $0.union($1.rect) }
+                if !rect.isEmpty { pdf.go(to:rect,on:p) }
+            }
+            showOCR = true
+        }
         else if let match = p.selection(for: source.focus(in: range)) {
             accessible = false
             pdf.setCurrentSelection(match, animate: false)

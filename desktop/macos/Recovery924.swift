@@ -4,6 +4,9 @@ import Foundation
     static func main() throws {
         guard PageLayout.searchText("multi-\ncolumn text") == "multicolumn text",
               PageLayout.searchText("A-\nB") == "A- B",
+              PageLayout.cell("42",in:"Model\tScore\nAlpha\t42") == "Row: Alpha \u{B7} Column: Score",
+              PageLayout.cell("42",in:"Model  Score\nAlpha  42\nBeta  42") == nil,
+              PageLayout.cell("42",in:"Model\tScore\tGroup\nAlpha\t42") == nil,
               !Integrity.issues("A randomized study", "An observational survey").isEmpty,
               !Integrity.issues("The effect was significant", "The effect was not statistically significant").isEmpty,
               Integrity.issues("The effect was not significant", "The effect was not significant").isEmpty

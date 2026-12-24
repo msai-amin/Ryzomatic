@@ -19,6 +19,7 @@ struct EvidenceCheck: Codable, Equatable {
     let accepted: Bool
     var confidence: Double?
     var explanation: String?
+    var audit: [String]? = nil
     var category: String?
     var signals: ConfidenceSignals?
     var origin: CitationOrigin?
@@ -37,6 +38,7 @@ struct ConfidenceSignals: Codable, Equatable {
 struct SpanDecision: Decodable {
     struct Alternative: Decodable { let index: Int; let span: String }
     let second: Int?
+    let audit: [String]?
     let category: String
     let alternatives: [Alternative]?
     let index: Int
@@ -82,6 +84,8 @@ extension CrossEncoder {
     func verify(_ question: String, candidates: [Evidence], proposal: String) throws -> (SpanDecision, InferenceScores) {
         let payload: [String:Any] = ["query": String(question.prefix(800)), "proposed": proposal,
                                       "books": candidates.prefix(10).map { $0.book.uuidString },
+                                      "academic": candidates.prefix(10).map { ["PDFKit","OCR"].contains($0.origin?.method ?? "") },
+                                      "digests": candidates.prefix(10).map { $0.origin?.digest ?? "" },
                                       "texts": candidates.prefix(10).map { String($0.quote.prefix(1800)) }]
         let data = try exchange(JSONSerialization.data(withJSONObject: payload))
         let decoder = JSONDecoder()
@@ -112,6 +116,8 @@ extension Ollama {
             if decision.category == "Corrected" {
                 guard let second = decision.second, candidates.prefix(10).indices.contains(second),
                       candidates[second].book != source.book,
+                      let firstHash=source.origin?.digest, let secondHash=candidates[second].origin?.digest,
+                      !firstHash.isEmpty, !secondHash.isEmpty, firstHash != secondHash,
                       candidates[second].quote.contains(decision.answer) else { return result }
                 var corroboration = candidates[second]
                 corroboration.answerSpan = decision.answer
@@ -133,7 +139,7 @@ extension Ollama {
                                margin: decision.margin, scores: scores,
                                agreement: decision.generated == true && decision.extracted == true,
                                accepted: accepted, confidence: decision.category == "Corrected" ? nil : decision.confidence, explanation: reason,
-                               category: decision.category, signals: signals, origin: source.origin)]
+                               audit: decision.audit, category: decision.category, signals: signals, origin: source.origin)]
         return result
     }
 }

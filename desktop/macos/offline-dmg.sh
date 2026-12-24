@@ -72,7 +72,7 @@ jq -e --arg hash "sha256:$2" '.layers[0].digest==$hash' "$dest/$model"
 for digest in $(jq -r '.config.digest, .layers[].digest' "$dest/$model"); do
     [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
     blob=$(printf '%s' "$digest" | tr : -)
-    cp "$src/blobs/$blob" "$dest/blobs/"
+    cp -c "$src/blobs/$blob" "$dest/blobs/" || cp "$src/blobs/$blob" "$dest/blobs/"
     test "$(shasum -a 256 "$dest/blobs/$blob" | cut -d' ' -f1)" = "$(cut -d: -f2 <<< "$digest")"
 done
 }
@@ -94,8 +94,8 @@ cp "$root/Notice.txt" "$stage/Read Me.txt"
 variant=std
 if [[ "$edition" == Research-Pro ]]; then variant=pro; fi
 mkdir -p "$stage/Evaluation"
-cp trials925.csv "science925-$variant.csv" "controls925-$variant.csv" "confidence925-$variant.json" "$stage/Evaluation/"
-cp Evaluation925.txt "$stage/Evaluation/Read Me.txt"
+cp claims926.csv "trials926-$variant.csv" "science926-$variant.csv" "controls926-$variant.csv" "confidence926-$variant.json" "$stage/Evaluation/"
+cp Evaluation926.txt "$stage/Evaluation/Read Me.txt"
 (cd "$stage/Evaluation" && shasum -a 256 -- *.csv *.json > SHA256SUMS)
 for asset in Ollama/ollama Piper/runtime/bin/python kokoro-v1.0.onnx voices-v1.0.bin narrate.py MiniLM-License.txt models/manifests/registry.ollama.ai/library/all-minilm/22m; do
     test -s "$root/$asset"

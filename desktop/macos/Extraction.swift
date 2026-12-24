@@ -34,7 +34,7 @@ enum Extraction {
                 var lines: [(String, CGRect)] = []
                 var header = "Page \(n+1)"
                 if native.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    let (text, score) = try Research.scan(page)
+                    let (text, score, _) = try Research.scan(page)
                     header += " · Vision confidence \(Int(score * 100))%"
                     scans += 1
                     lines = text.components(separatedBy: .newlines).map { ($0, .zero) }

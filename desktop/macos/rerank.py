@@ -15,12 +15,16 @@ options.intra_op_num_threads = 3
 model = ort.InferenceSession(str(root / "model.onnx"), options, providers=["CPUExecutionProvider"])
 for line in sys.stdin.buffer:
     query, texts = json.loads(line)
-    scores = []
+    # Group similar lengths to avoid padding every example to the longest paper.
+    order = sorted(range(len(texts)), key=lambda i: len(texts[i]))
+    scores = [0.] * len(texts)
     for i in range(0, len(texts), 8):
-        rows = tokenizer.encode_batch([(query, text) for text in texts[i:i+8]])
+        batch = order[i:i+8]
+        rows = tokenizer.encode_batch([(query, texts[j]) for j in batch])
         arrays = {"input_ids": [row.ids for row in rows],
                   "attention_mask": [row.attention_mask for row in rows],
                   "token_type_ids": [row.type_ids for row in rows]}
         inputs = {v.name: np.asarray(arrays[v.name], dtype=np.int64) for v in model.get_inputs()}
-        scores.extend(model.run(None, inputs)[0].reshape(-1).tolist())
+        for j,score in zip(batch,model.run(None, inputs)[0].reshape(-1).tolist(),strict=True):
+            scores[j]=score
     print(json.dumps(scores, allow_nan=False), flush=True)

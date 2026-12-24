@@ -7,6 +7,7 @@ struct CareView: View {
     @Binding var model: String
     @Binding var server: Process?
     let restart: () -> Void
+    var finishSetup: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @AppStorage("onboard091") private var onboard = false
     @AppStorage("strictAcademic") private var strict = false
@@ -79,7 +80,7 @@ struct CareView: View {
                 if tab == 0 {
                     Section("Apple Silicon · " + (Offline.pro ? "Research Pro" : "Standard")) {
                         LabeledContent("Unified memory", value: ByteCountFormatter.string(fromByteCount: Int64(ProcessInfo.processInfo.physicalMemory), countStyle: .memory))
-                        Toggle("Strict Academic Mode 2.4", isOn: $strict)
+                        Toggle("Strict Academic Mode 2.5", isOn: $strict)
                             .help("Return verbatim evidence or abstain. Free-form AI drafting is disabled.")
                         LabeledContent("Suggested model", value: recommended)
                         Button("Use suggested model") { model = recommended; result = "Selected " + recommended }
@@ -128,9 +129,16 @@ struct CareView: View {
                 Spacer()
                 if busy { Button("Cancel") { job?.cancel() } }
                 else {
+                    if let finishSetup, tab < 2 {
+                        Button("Skip setup") { onboard = true; finishSetup() }
+                            .keyboardShortcut(.cancelAction)
+                    }
                     Button(!onboard && tab < 2 ? "Next" : "Done") {
                         if !onboard && tab < 2 { tab += 1 }
-                        else { onboard = true; dismiss() }
+                        else {
+                            onboard = true
+                            if let finishSetup { finishSetup() } else { dismiss() }
+                        }
                     }.keyboardShortcut(.defaultAction)
                 }
             }

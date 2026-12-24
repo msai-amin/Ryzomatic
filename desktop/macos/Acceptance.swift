@@ -153,7 +153,7 @@ enum Acceptance {
     }
 
     static func corpus(_ research: Research) async throws -> (Library,[Book]) {
-        let base = URL(fileURLWithPath: ".build/925")
+        let base = URL(fileURLWithPath: ".build/926")
         let directory = base.appendingPathComponent("papers")
         let urls = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "pdf" }.sorted { $0.path < $1.path }

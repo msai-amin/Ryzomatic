@@ -66,10 +66,17 @@ actor CrossEncoder {
         try Task.checkCancellation()
         let ordered = pool.indices.filter { scores[$0] > -10 }.sorted { scores[$0] - Double($0)*0.025 > scores[$1] - Double($1)*0.025 }
         var seen = Set<String>()
-        return ordered.compactMap { i -> Evidence? in
+        var preferred: [Evidence] = [], deferred: [Evidence] = []
+        var sources = Set<String>()
+        let compare = question.lowercased().firstMatch(of:#/\b(versus|compare|contrast|across|vs)\b/#) != nil
+        for i in ordered {
             let key = PageLayout.searchText(pool[i].quote).lowercased()
-            return seen.insert(key).inserted ? pool[i] : nil
-        }.prefix(10).map { $0 }
+            guard !key.isEmpty, seen.insert(key).inserted else { continue }
+            let source = pool[i].origin?.digest ?? pool[i].book.uuidString
+            if compare && !sources.insert(source).inserted { deferred.append(pool[i]) }
+            else { preferred.append(pool[i]) }
+        }
+        return Array((preferred + deferred).prefix(10))
     }
 }
 

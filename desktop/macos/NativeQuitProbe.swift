@@ -4,6 +4,7 @@ import PDFKit
 
 // Built only into the instrumentation executable; no UI hooks ship in the DMGs.
 @MainActor enum NativeQuitProbe {
+    static var ready = false
     private static func workload(_ name:String, home:URL) async throws {
         let source = home.appendingPathComponent("fixture.pdf")
         guard let doc=PDFDocument(url:source), let page=doc.page(at:0) else { throw LocalError("Bad fixture") }
@@ -46,7 +47,7 @@ import PDFKit
         Task {
             for _ in 0..<500 {
                 try await Task.sleep(for:.milliseconds(50))
-                guard let key = try? String(contentsOfFile:request,encoding:.utf8),
+                guard ready, let key = try? String(contentsOfFile:request,encoding:.utf8),
                       ["q","w","close","terminate"].contains(key),
                       let window = NSApp.windows.first(where: { $0.isVisible && $0.frame.width >= 1000 }) else { continue }
                 if let name=ProcessInfo.processInfo.environment["RYZOMATIC_WORK"] {

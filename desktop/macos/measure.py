@@ -17,7 +17,8 @@ edition = sys.argv[3] if len(sys.argv)>3 else None
 v = Verifier(Path(".build/922/proModels") if edition=="pro" else base)
 if edition:
     from evidence923 import resolve, scientific
-    current = "--925" in sys.argv
+    new = "--926" in sys.argv
+    current = new or "--925" in sys.argv
     if current:
         from precision925 import decide925, classify
         fit = json.loads((here/("confidence925-"+edition+".json")).read_text())
@@ -30,6 +31,13 @@ if edition:
     weights = json.loads((here/"science-weights.json").read_text())
     policy = json.loads((here/("policy-"+edition+".json")).read_text())
 
+
+    if new:
+        from precision926 import decide926
+        from science926 import classify
+        weights = json.loads((here/"science926.json").read_text())
+        fit = json.loads((here/f"confidence926-{edition}.json").read_text())
+        fit["scholar"] = json.loads((here/f"scholar926-{edition}.json").read_text())
 
 def norm(s):
     return " ".join(w for w in re.sub(r"[^\w\s]", "", s.lower()).split() if w not in {"a","an","the"})
@@ -68,14 +76,14 @@ def science():
         for key, question, context, expected in group[:250 if edition and current else 100]:
             if edition:
                 args = (v,question[:800],[context[:1800]],"",policy,cal)
-                answer = (decide925(*args,profile,fit) if current else decide924(*args,profile) if latest else resolve(*args))["answer"]
+                answer = (decide926(*args[:4],fit,academic=[True]) if new else decide925(*args,profile,fit) if current else decide924(*args,profile) if latest else resolve(*args))["answer"]
             else:
                 result = v.check(question, [context])
                 answer = decide(result, "", threshold)
             rows.append([name,key,"extractive", "answered" if answer else "abstained", int(norm(answer)==norm(expected))])
         subset = [r for r in rows if r[0] == name]
         print(name, len(subset), sum(x[-1] for x in subset), flush=True)
-    with (Path(("science925-" if current else "science924-" if latest else "science923-")+edition+".csv") if edition else root / "science.csv").open("w", newline="") as f:
+    with (Path(("science926-" if new else "science925-" if current else "science924-" if latest else "science923-")+edition+".csv") if edition else root / "science.csv").open("w", newline="") as f:
         writer = csv.writer(f,lineterminator="\n")
         writer.writerow(["dataset","id","target","decision","correct"])
         writer.writerows(rows)

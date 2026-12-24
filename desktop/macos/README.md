@@ -1,4 +1,4 @@
-# Ryzomatic for macOS 0.9.2.5
+# Ryzomatic for macOS 0.9.2.6
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
@@ -11,6 +11,20 @@ From the repository root:
 
 The app is ad-hoc signed for the build machine, not notarized for distribution.
 Quit the app before replacing an installed copy.
+
+## 0.9.2.6 release candidate
+
+**Testing only.** See the [acceptance report](ACCEPTANCE-0.9.2.6.md) and
+[reproduction steps](TESTING-926.md). The two editions share a library. Back
+it up first and quit one edition before launching the other.
+
+Strict Academic Mode 2.5 ranks up to five reader spans and a literal generator
+proposal per passage. It checks dates, scope, relationships and scientific
+qualifiers before accepting evidence. A correction requires two different
+documents with different fingerprints. Matching text does not establish
+independent research. Verify all answers and confidence estimates against
+the paper, especially for scanned pages, scientific statistics and tables.
+Reindex older papers to capture new OCR and caption metadata.
 
 ## 0.9.2.5 release candidate
 
@@ -147,7 +161,7 @@ On Apple Silicon, run `bash desktop/macos/offline-dmg.sh` from the repository ro
 The build host needs Homebrew Ollama, uv, jq, the standard llama3.2:1b model
 (ollama pull llama3.2:1b) and the environment from setup-piper.sh. The script
 fetches Ollama, Kokoro ONNX and the voice bank, verifies the runtime and
-model digests, and creates .build/Ryzomatic-0.9.2.5-Standard-arm64-offline.dmg.
+model digests, and creates .build/Ryzomatic-0.9.2.6-Standard-arm64-offline.dmg.
 For Research Pro, also run `ollama pull qwen3:8b`, then build with
 `bash desktop/macos/offline-dmg.sh Research-Pro`. The Pro image includes both
 models and their license files. Standard and Research Pro have distinct application names and
