@@ -4,7 +4,63 @@
 default verifier is 2.6. The 2.7 selector is in Settings > Strict Academic Mode
 > Verification in a newly built offline app. Existing DMGs are unchanged.
 
-## Dedicated Pro verifier: M3 on hold
+## Answer fragments and qualifiers: M3 on hold
+
+This iteration compares to `42e1b19`, the first dedicated Pro verifier.
+The regression set is reused for diagnosis, not a blind evaluation. The
+answerability weights and cutoff are unchanged. No question IDs, expected
+answers or benchmark labels are inputs to the runtime checks.
+
+| Paired regression | Standard: prior to current | Pro: prior to current | Acceptance |
+| --- | ---: | ---: | --- |
+| Exact / 1,500 | 1,115 to 1,115 (74.33%) | 1,185 to 1,186 (79.07%) | 75% / 85%: fail |
+| Attempted / 1,500 | 1,270 to 1,270 (84.67%) | 1,311 to 1,312 (87.47%) | No loss: pass |
+| Refused / 1,500 unanswerable | 1,409 to 1,413 (94.20%) | 1,394 to 1,397 (93.13%) | 98%: fail |
+| False accepts | 91 to 87 | 106 to 103 | At most 30: fail |
+| Returned answers found in source | 1,357/1,357 | 1,415/1,415 | 100%: pass |
+
+[Standard](results928c-std.csv) and [Pro](results928c-pro.csv) retained
+every prior exact match, attempt on an answerable question and correct
+refusal. These are now per-question checks as well as aggregate floors.
+Pro added one exact answer. All three avoided Pro false accepts were
+fragments of yes/no answers. The [article bootstrap](intervals928c.csv)
+gives a 95% interval of 0.00 to +0.60 percentage points for the Pro
+refusal change; the observed improvement may not transfer to new articles.
+
+On 38 of the remaining 103 errors, the frozen generator proposal, Pro
+extraction and a positive-margin Standard extraction agreed after benchmark
+normalization. Agreement alone cannot rule out an unsupported premise.
+The Standard reader comparison is diagnostic only, not a Pro dependency.
+
+**M3 remains blocked.** Neither edition meets the M1 absolute thresholds.
+Both editions passed the 2,000 paired synthetic premise controls, but there
+is no independently reviewed false-premise corpus for M2 certification.
+
+### Decision changes
+
+M1 now checks whether the extracted text responds to an English do/does/did
+question. An isolated entity or an echo of the question is not an answer.
+Explicit negatives and alternatives are handled separately. Pro flags weak
+relevance and missing confirmation in its audit. The flag is advisory.
+
+M2 compares opposing qualifiers attached to the same term in the answer
+sentence, checks for denials of a requested action and handles additional
+regional adjectives and ordinal forms in Pro. These are limited lexical
+checks, not a parser or general proof of the premise.
+
+Two variants were rejected. The first combined a weak-score veto with
+overly broad premise checks. It cut Pro false accepts to 101 but reduced
+exact answers to 1,183 and attempts to 1,304. A second read of the answer
+sentence and nearby evidence restored the aggregate floors after premise
+fixes, but that veto still lost one correct answer and prevented no extra
+false accepts. The final policy does not perform that extra inference.
+
+On the separate 925 development IDs, the frozen Pro configuration recorded
+1,187 exact, 1,338 attempts and 1,413 refusals versus 1,183, 1,334 and
+1,413 respectively. The five-fold check for the new classifier gave
+1,187 / 1,338 / 1,412. These are development results, not acceptance scores.
+
+## First dedicated Pro verifier (42e1b19)
 
 The new check passes the aggregate non-regression floors against the first
 2.7 preview (`144a975`), but **neither edition passes M1**. The paired
@@ -128,7 +184,7 @@ use the committed profiles without refitting.
    and `bash verifiers.sh .build/928/pro Research-Pro`. Both check pinned
    weights and test the older and new protocol.
 2. Run test925.py, test926.py, test927.py and `PY -IB test928.py --offline`.
-   All 36 tests passed. Additional controls: 1,500 generated premise refusals,
+   All 40 tests passed. Additional controls: 1,500 generated premise refusals,
    750 two-source corrections and 750 conflicting-date refusals. The controls
    exercise decision logic, not independent adversarial accuracy.
 3. Compile the Smoke.swift and Acceptance.swift suite as in TESTING-927.md.
@@ -138,10 +194,10 @@ use the committed profiles without refitting.
    review evidence with no supporting citations, persistence and document removal.
    The native runner was reused; this revision has no Swift changes.
 4. Run `PY -IB score928.py std` and `PY -IB score928.py pro` to regenerate the
-   results928b CSVs. Both reuse fixed local proposals and reader outputs and
+   results928c CSVs. Both reuse fixed local proposals and reader outputs and
    run live NLI; Pro also runs the ranker. Add `--check` to inspect the
    committed CSVs without inference. Exit 1 is expected until all numeric
-   goals pass. Run `PY -IB intervals927.py --928b` to regenerate intervals.
+   goals pass. Run `PY -IB intervals927.py --928c` to regenerate intervals.
 5. To check development separately, run `PY -IB trainpro928.py --cache`
    once with the historical models and inputs, then `PY -IB trainpro928.py
    --check`. This checks weights and guarded performance with the frozen

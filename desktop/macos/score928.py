@@ -12,10 +12,10 @@ from verify import Verifier
 
 BASE = Path(".build/926/data")
 PIN = "4bfb7955876d62216b7697fbf24f8756565166780898e15dcf8bef84f4c6cb6c"
-FLOORS = {"std": (1113, 1268, 1409), "pro": (1183, 1310, 1388)}
+FLOORS = {"std": (1115, 1270, 1409), "pro": (1185, 1311, 1394)}
 PREVIEW = {
-    "std": "cbf96ab22623b5e021237f41fe4526b3c091bded3e83e74f9896752be5d38fb1",
-    "pro": "eeff276b697265d8e86d62020629051dabdee5fe02383a8a92c03b61f1d366f2",
+    "std": "87c8145d4f9f957317106739a03d23033fe8cc25180fc55523579676a264d554",
+    "pro": "4bf6a3df9c2bc1b2eda0fa1e20987ac5b44a31b38864f8fbd4b943f4ca56e7e6",
 }
 
 
@@ -27,7 +27,7 @@ def reference(ed):
     ids = load("questions926.json")
     if hashlib.sha256(Path("questions926.json").read_bytes()).hexdigest() != PIN:
         raise ValueError("Unexpected regression set")
-    path = Path(f"results928-{ed}.csv")
+    path = Path(f"results928b-{ed}.csv")
     if hashlib.sha256(path.read_bytes()).hexdigest() != PREVIEW[ed]:
         raise ValueError("Unexpected preview results")
     with path.open() as f:
@@ -44,11 +44,11 @@ def replay(ed):
     drafts = load(BASE / f"frozen/{model}.json")
     pages = [p for a in load(BASE / "dev-v2.0.json")["data"] for p in a["paragraphs"]]
     v = Verifier(".build/921" if ed == "std" else ".build/922/proModels", ".build/ranker92")
-    target = Path(f"results928b-{ed}.csv")
+    target = Path(f"results928c-{ed}.csv")
     with (BASE / f"paired-{ed}.jsonl").open() as primary, (BASE / "paired-pro.jsonl").open() as pro, \
             target.with_suffix(".tmp").open("w", newline="") as out:
         writer = csv.writer(out, lineterminator="\n")
-        writer.writerow("id missing exact928 refused928 exact refused trace category answerability".split())
+        writer.writerow("id missing exact928b refused928b exact refused trace category answerability".split())
         for i, (key, old, proposal, a, b) in enumerate(zip(ids, baseline, drafts, primary, pro, strict=True)):
             first, check = json.loads(a), json.loads(b)
             if not key == old["id"] == proposal["id"] == first["id"] == check["id"]:
@@ -70,13 +70,13 @@ def replay(ed):
 
 def assess(ed):
     ids, baseline = reference(ed)
-    with open(f"results928b-{ed}.csv") as f:
+    with open(f"results928c-{ed}.csv") as f:
         rows = list(csv.DictReader(f))
     if ([r["id"] for r in rows] != ids
             or [int(r["missing"]) for r in rows] != [0]*1500 + [1]*1500):
         raise ValueError("Incomplete or unpaired results")
     for r, b in zip(rows, baseline, strict=True):
-        if (r["id"] != b["id"] or r["exact928"] != b["exact"] or r["refused928"] != b["refused"]
+        if (r["id"] != b["id"] or r["exact928b"] != b["exact"] or r["refused928b"] != b["refused"]
                 or any(r[k] not in ("0", "1") for k in ("exact", "refused", "trace"))
                 or (r["exact"] == "1" and (r["missing"] == "1" or r["refused"] == "1"))):
             raise ValueError("Invalid paired decision")
@@ -84,13 +84,24 @@ def assess(ed):
         return (sum(int(r["exact"+version]) for r in rows[:1500]),
                 sum(1-int(r["refused"+version]) for r in rows[:1500]),
                 sum(int(r["refused"+version]) for r in rows[1500:]))
-    old = counts("928")
+    old = counts("928b")
     if old != FLOORS[ed]:
         raise ValueError("Unexpected baseline")
     exact, covered, refused = counts("")
     print(ed, "exact, attempted, refused:", old, "->", (exact, covered, refused))
+    lost = {}
+    for label, subset, k, good in (("exact", rows[:1500], "exact", "1"),
+                                   ("attempts", rows[:1500], "refused", "0"),
+                                   ("refusals", rows[1500:], "refused", "1")):
+        gains = sum(r[k+"928b"] != good and r[k] == good for r in subset)
+        losses = sum(r[k+"928b"] == good and r[k] != good for r in subset)
+        lost[label] = losses
+        print(label, "gained", gains, "lost", losses)
     required_refusals = old[2] + int(ed == "pro")
     checks = {"exact floor": exact >= old[0], "coverage floor": covered >= old[1],
+              "retained prior exact answers": not lost["exact"],
+              "retained prior attempts": not lost["attempts"],
+              "no new false accepts": not lost["refusals"],
               "refusal floor": refused >= required_refusals,
               "literal trace": all(int(r["refused"]) + int(r["trace"]) == 1 for r in rows),
               "exact goal": exact >= (1125 if ed == "std" else 1275), "98% refusal": refused >= 1470}

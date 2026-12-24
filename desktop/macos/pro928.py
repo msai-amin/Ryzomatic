@@ -51,6 +51,11 @@ def check(v, q, text, draft, reader, span, gate):
     probability = predict(gate["weights"], vector)
     protected = probability < gate["cutoff"] and keep_prior(values, gate["prior"])
     detail = f"masked relevance change {5*values['delta']:.2f}"
+    # Weak relevance and neutral NLI are not contradictions. Surface them
+    # for review without overruling a passing literal extraction.
+    if (values["margin"] < 1 and not values["agreement"] and values["relevance"] <= 0
+            and max(values["supporting"], values["quoted_support"]) < .5):
+        detail += "; review: weak relevance and no independent confirmation"
     if protected:
         detail += "; retained by prior check and " + ("literal agreement" if values["agreement"] else "sentence relevance")
     return probability, protected, detail

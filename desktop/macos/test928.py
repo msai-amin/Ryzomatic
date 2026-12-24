@@ -8,8 +8,8 @@ from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fit928 import threshold
-from precision928 import decide928, screen928
-from premise928 import preflight, pro_screen, sentence_issue
+from precision928 import admissible, decide928, screen928
+from premise928 import polar_issue, preflight, pro_screen, sentence_issue
 from pro928 import check, keep_prior
 
 OFFLINE = "--offline" in sys.argv
@@ -140,6 +140,61 @@ class Policy(unittest.TestCase):
         result = decide928(self.v, "Did Alice hire Bob?", ["Bob hired Alice in Rome."], "Rome", self.fit, gate)
         self.assertEqual(result["category"], "Contradicted")
         self.v.relevance.assert_not_called()
+
+    def test_neutral_evidence_is_flagged_not_vetoed(self):
+        gate = json.loads(Path("verifier928-pro.json").read_text())
+        self.v.relevance.return_value = -1
+        self.v.nli.return_value = dict(entailment=.05, neutral=.9, contradiction=.05)
+        args = (self.v, "Where is the museum?", ["Guide. The museum is in Rome."], "", self.fit, gate)
+        result = decide928(*args, reader=dict(reader("Rome"), margin=4.5))
+        self.assertEqual(result["answer"], "Rome")
+        self.assertIn("review: weak relevance", " ".join(result["audit"]))
+        self.assertNotIn("review: weak relevance", " ".join(decide928(*args, reader=reader("Rome"))["audit"]))
+        self.v.span.assert_not_called()
+
+    def test_qualifiers_are_anchored(self):
+        for a, b in [("first", "last"), ("highest", "lowest"), ("east", "west"), ("before", "after")]:
+            q = f"Who spoke {a} the meeting?" if a == "before" else f"Where was the {a} station?"
+            noun = "the meeting" if a == "before" else "station"
+            self.assertTrue(sentence_issue(q, f"Lee spoke at the {b} {noun}."))
+            self.assertFalse(sentence_issue(q, f"The {b} count was taken {a} {noun}."))
+            self.assertFalse(sentence_issue(q, f"We considered the {b} estimate."))
+        self.assertTrue(sentence_issue("What did the project promise?", "It did not promise jobs."))
+        self.assertFalse(sentence_issue("What did the project promise?", "It did not promise jobs but did promise training."))
+        self.assertFalse(sentence_issue("What did the project not promise?", "It did not promise jobs."))
+        self.assertFalse(sentence_issue("What happened after taking office?", "It occurred before taking the test."))
+
+    def test_action_questions_need_an_answer_to_the_predicate(self):
+        for q, assertion, fragment in [
+            ("Did Alice and Bob collaborate?", "They collaborated in Rome", "Rome"),
+            ("Did Alice pay the invoice?", "She paid it yesterday", "yesterday"),
+            ("Does the library lend books?", "It lends books", "books"),
+            ("Did the device work?", "It did not work", "the device")]:
+            self.assertFalse(polar_issue(q, assertion))
+            self.assertFalse(polar_issue(q, "No"))
+            self.assertTrue(polar_issue(q, fragment))
+        self.assertFalse(polar_issue("Did the city choose rail or roads?", "roads"))
+        self.assertFalse(polar_issue("Does the company own the building?", "It does not"))
+        self.assertFalse(polar_issue("Did the agency approve?", "There is no evidence of that"))
+        q, passage = "Did Alice visit Rome?", "Alice visited Rome."
+        self.assertTrue(admissible(q, passage, "Rome"))
+        self.assertFalse(admissible(q, passage, "Alice visited Rome"))
+        for profile in ("answerability928-std.json", "verifier928-pro.json"):
+            result = decide928(self.v, q, [passage], "Rome", self.fit, json.loads(Path(profile).read_text()))
+            self.assertFalse(result["answer"])
+            self.assertIn("yes/no question", result["reason"])
+        self.v.relevance.assert_not_called()
+        self.v.secondary.assert_not_called()
+
+    def test_matching_alternative_forms_still_requires_the_right_entity(self):
+        pairs = [
+            ("Where did the Irish team play?", "Ireland", "Iceland"),
+            ("Where did the Filipinos play?", "Philippines", "Portugal"),
+            ("What occurred in the Second World War?", "World War II", "World War I"),
+            ("What occurred in World War I?", "First World War", "Second World War")]
+        for q, yes, no in pairs:
+            self.assertFalse(pro_screen(q, yes), q)
+            self.assertTrue(pro_screen(q, no), q)
 
     def test_pro_forms_do_not_replace_the_evidence(self):
         for q, text, wrong in [

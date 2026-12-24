@@ -115,11 +115,11 @@ def guarded(rows, model):
             (r["score"] >= model["cutoff"] or keep_prior(r["x"], model["prior"]))]
 
 
-def verify_outcomes(rows, model):
+def verify_outcomes(rows, model, label="Out-of-fold development"):
     held = guarded(rows, model)
     results = [sum(r["correct"] for r in held), sum(r["yes"] for r in held),
                1500 - sum(not r["yes"] for r in held)]
-    print("Guarded development:", results)
+    print(label, results)
     if any(a < b + margin for a, b, margin in zip(results, model["before"], (8, 8, 1), strict=True)):
         raise ValueError("Protected verifier did not improve all development checks")
     return results
@@ -134,6 +134,14 @@ def train():
         if current is None or current["weights"] != fixed["weights"] or list(current["before"]) != fixed["before"]:
             raise ValueError("Unreproducible profile or prior baseline")
         verify_outcomes(rows, fixed)
+        # Compare the actual frozen verifier to its preceding development
+        # decisions separately from the out-of-fold model-selection check.
+        for r in rows:
+            if r["eligible"]:
+                r["score"] = predict(fixed["weights"], [r["x"][k] for k in fixed["fields"]])
+        current = verify_outcomes(rows, fixed, "Frozen development")
+        if any(a < b for a, b in zip(current, (1183, 1334, 1413), strict=True)):
+            raise ValueError("Development regression versus the first dedicated verifier")
         return
     base = ["bias", "margin", "draft", "agreement", "conflict", "quoted_conflict"]
     contrast = ["relevance", "delta"]

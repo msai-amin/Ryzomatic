@@ -45,7 +45,11 @@ Tuvalu Uganda Ukraine Uruguay Uzbekistan Vanuatu Venezuela Vietnam Yemen Zambia 
 DEMONYMS = {"China": "Chinese", "Germany": "German", "Canada": "Canadian",
             "Brazil": "Brazilian", "Italy": "Italian", "Spain": "Spanish", "France": "French",
             "Mexico": "Mexican", "Greece": "Greek", "Poland": "Polish", "Sweden": "Swedish",
-            "Niger": "Nigerien", "Nigeria": "Nigerian"}
+            "Niger": "Nigerien", "Nigeria": "Nigerian", "Britain": "British", "Ireland": "Irish",
+            "England": "English", "Scotland": "Scottish", "Wales": "Welsh", "Denmark": "Danish",
+            "Portugal": "Portuguese", "Netherlands": "Dutch", "Switzerland": "Swiss",
+            "Philippines": "Filipino", "Japan": "Japanese", "Vietnam": "Vietnamese",
+            "Taiwan": "Taiwanese", "Nepal": "Nepali", "Turkey": "Turkish", "Finland": "Finnish"}
 
 
 def fold(text):
@@ -169,6 +173,73 @@ def negation_forms(text):
     return re.sub(r"\b(\w+)-free\b", r"no \1", text, flags=re.I)
 
 
+OPPOSED = (("first", "last"), ("earliest", "latest"), ("highest", "lowest"),
+           ("largest", "smallest"), ("maximum", "minimum"), ("most", "least"),
+           ("higher", "lower"), ("before", "after"), ("above", "below"),
+           ("east", "west"), ("north", "south"), ("increase", "decrease"))
+QUALIFIERS = {a: b for pair in OPPOSED for a, b in (pair, pair[::-1])}
+QUALIFIED = re.compile(r"\b(" + "|".join(QUALIFIERS) + r") (?:the )?(\w+)\b", re.I)
+DENIED = re.compile(r"\b(?:never|did not|does not|do not|cannot|will not|fails? to) ([a-z]{4,})\b", re.I)
+
+
+def qualifier_issue(q, sentence):
+    # Require the same modified head or temporal anchor, not just an
+    # antonym elsewhere in a sentence about a different measurement.
+    asked = set(QUALIFIED.findall(q.lower()))
+    actual = set(QUALIFIED.findall(sentence.lower()))
+    for modifier, head in asked - actual:
+        if head in {"a", "an", "is", "of", "to", "by", "in", "on", "it", "this", "that"}:
+            continue
+        # "Before taking office" and "after taking the test" have
+        # different anchors despite the same first word.
+        if (modifier in {"before", "after"} and head.endswith("ing")
+                and not re.search(rf"\b{modifier} the {head}\b", q, re.I)):
+            continue
+        if (QUALIFIERS[modifier], head) in actual and (QUALIFIERS[modifier], head) not in asked:
+            return "Opposite qualifier on the same subject"
+    if not words(q) & {"never", "no", "not", "without", "cannot"}:
+        for action in DENIED.findall(sentence.lower()):
+            # Do not let a denial elsewhere veto a second, positive occurrence.
+            if re.search(rf"\b{action}s?\b", DENIED.sub("", sentence), re.I):
+                continue
+            if re.search(rf"\b{action}s? (?:what|whom|which)\b", q, re.I) or re.search(
+                    rf"\b(?:what|who|which) (?:did|does|do) [^?]+ {action}\s*\??\s*$", q, re.I):
+                return "Answer sentence denies the requested action"
+    return ""
+
+
+PAST = {**IRREGULAR, "become": "became", "go": "went", "take": "took", "give": "gave",
+        "buy": "bought", "have": "had", "make": "made", "leave": "left", "win": "won",
+        "run": "ran", "write": "wrote", "see": "saw", "find": "found", "speak": "spoke"}
+
+
+def polar_issue(q, span):
+    # An isolated entity, year or unrelated clause cannot answer a yes/no
+    # action question. Alternatives and explicit negative answers are distinct.
+    question = re.match(r"^\s*(?:did|does|do)\s+(.+)", q, re.I)
+    if not question or "or" in words(q):
+        return ""
+    if re.match(r"^\s*(?:yes|no)\b", span, re.I) or re.search(
+            r"\b(?:(?:did|does|do|is|are|was|were|can|could|would|will|have|has|had) not|cannot|"
+            r"no (?:evidence|indication|record|sign|proof|confirmation))\b|n't\b", span, re.I):
+        return ""
+    tokens = words(span)
+    if tokens <= words(q):
+        return "Extracted fragment merely repeats the yes/no question"
+    body = question[1]
+    action = re.match(r"(?:[A-Z]\w* (?:and )?)+(?:ever |also )?([a-z]{2,})\b", body)
+    # For a noun phrase with no clear boundary, try all non-initial words.
+    verbs = [action[1]] if action else re.findall(r"\b[a-z]{2,}\b", re.sub(
+        r"^(?:(?:the|a|an) )?\w+\s+", "", body, flags=re.I))
+    for verb in verbs:
+        if verb in {"the", "any", "for", "and", "that", "with", "they", "of", "in", "to", "at", "by", "on"}:
+            continue
+        stem = verb.removesuffix("e")
+        if {verb, verb+"s", verb+"es", stem+"ed", stem+"ing", PAST.get(verb)} & tokens:
+            return ""
+    return "Extracted fragment does not resolve the yes/no question"
+
+
 def sentence_issue(q, sentence, *, extended=True):
     issue = scope(q, sentence) or comparisons(q, sentence) or event(q, sentence, extended=extended)
     if issue or not extended:
@@ -180,7 +251,7 @@ def sentence_issue(q, sentence, *, extended=True):
     if words(q) & {"cause", "causes", "caused", "proved", "proven"} and re.search(
             r"\b(?:theory|hypothesized|speculated|might have|may have|suggested)\b", sentence, re.I):
         return "Tentative explanation, not an established cause"
-    return ""
+    return qualifier_issue(q, sentence)
 
 
 # Only compare these variants while screening. Never rewrite the passage used by the reader.
@@ -192,6 +263,8 @@ MONTH = "January February March April May June July August September October Nov
 
 
 def index_numbers(text):
+    for ordinal, numeral in (("first", "1"), ("second", "2")):
+        text = re.sub(rf"\b{ordinal} world war\b", f"World War {numeral}", text, flags=re.I)
     return INDEX_WORD.sub(lambda m: f"{m[1]} {ROMAN.index(m[2].upper()) + 1}", text)
 
 
@@ -203,22 +276,35 @@ def numeric_forms(q, text):
     return tuple(re.sub(r"(?<=\d)[-\u2013](?=\d{4}\b)", " to ", s) for s in (q, text))
 
 
+def regional_variants(part):
+    # Build both directions, including plural adjectives. Do not guess
+    # a suffix for a place whose adjective has an irregular spelling.
+    for place, adjective in DEMONYMS.items():
+        labels = {place, adjective}
+        if not adjective.endswith(("sh", "ese", "ch", "ss")):
+            labels.add(adjective + "s")
+        if place == "Nepal":
+            labels.add("Nepalese")
+        if part in labels:
+            return labels - {part}
+    if part in REGIONS:
+        return {part + suffix for suffix in ("n", "ns", "an", "ans", "ian", "ians")}
+    return set()
+
+
 def name_forms(q, text):
     q, text = normalized_names(q.translate(TRANSLITERATE), text.translate(TRANSLITERATE))
     for month in MONTH:
         q = re.sub(rf"\b{month[:3]}\.?(?=\s+\d)", month, q)
         text = re.sub(rf"\b{month[:3]}\.?(?=\s+\d)", month, text)
     # Restrict adjectival forms to the same complete capitalized root.
-    names = set(re.findall(r"\b[A-Z][a-z]{4,}\b", text))
+    names = set(re.findall(r"\b[A-Z][a-z]{3,}\b", text))
     for part in re.findall(r"\b[A-Z][a-z]{4,}\b", q):
         if part in names:
             continue
-        variants = set()
-        if part in DEMONYMS:
-            variants.add(DEMONYMS[part])
-        elif part in REGIONS or geographic(q, part):
+        variants = regional_variants(part)
+        if not variants and geographic(q, part):
             variants.update(part + suffix for suffix in ("n", "ns", "an", "ans", "ian", "ians"))
-        variants.update(place for place, adjective in DEMONYMS.items() if part in (adjective, adjective + "s"))
         match = variants & names
         if len(match) == 1:
             q = re.sub(rf"\b{part}\b", match.pop(), q)
@@ -226,7 +312,7 @@ def name_forms(q, text):
 
 
 def pro_screen(q, text):
-    if INDEX_WORD.search(q):
+    if INDEX_WORD.search(q) or re.search(r"\b(?:first|second) world war\b", q, re.I):
         q, text = index_numbers(q), index_numbers(text)
     for kind, number in re.findall(r"\b(type|phase|stage|part|chapter|volume|section|world war) (\d+)\b", q, re.I):
         candidates = re.findall(rf"\b{kind} (\d+)\b", index_numbers(text), re.I)
