@@ -2,6 +2,7 @@ import SwiftUI
 import PDFKit
 
 enum DeskCommand: String, CaseIterable {
+    case references = "References and bibliography"
     case ask = "Ask sources", search = "Search library", graph = "Knowledge graph"
     case marks = "Annotations", notes = "Document notes", listening = "Listening bookmarks"
     case reading = "Toggle accessible reading", add = "Import documents"
@@ -23,7 +24,9 @@ struct JumpPalette: View {
         let action: () -> Void
     }
     private var entries: [Entry] {
-        var result = DeskCommand.allCases.filter { !books.isEmpty || $0 == .add }.map { command in
+        var result = DeskCommand.allCases.filter {
+            $0 == .references ? Offline.available : (!books.isEmpty || $0 == .add)
+        }.map { command in
             Entry(id: command.rawValue, title: command.rawValue, icon: "command") { run(command) }
         }
         result += shelves.map { item in

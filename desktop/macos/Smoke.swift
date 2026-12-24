@@ -4,6 +4,61 @@ import PDFKit
 import AVFoundation
 
 @main struct Smoke {
+    @MainActor static func references(_ library: Library, _ book: Book) async throws {
+        let fixture = #"[{"key":"ABCD2345","data":{"itemType":"journalArticle","title":"Reading studies","date":"2023-03-20","publicationTitle":"Science","volume":"4","issue":"2","pages":"1-9","DOI":"https://doi.org/10.1234/test","creators":[{"creatorType":"author","firstName":"Ana","lastName":"Reed"}]}},{"data":{"itemType":"attachment","title":"Attachment"}}]"#
+        let parsed = try await CitationEngine.parse(fixture, format: "zotero")
+        var desk = Workspace()
+        let count = desk.importReferences(parsed + parsed)
+        precondition(count == 1 && desk.references?.count == 1)
+        var paper = desk.references![0]
+        precondition(paper.doi == "10.1234/test" && paper.year == "2023" && paper.key == "Reed2023")
+        precondition(paper.zoteroURL?.absoluteString == "zotero://select/library/items/ABCD2345")
+        paper.book = book.id
+        desk.references = [paper]
+        try desk.save(library)
+        let loaded = try Workspace.load(library)
+        precondition(loaded.references == [paper])
+        desk.forget(book.id)
+        precondition(desk.references?.first?.book == nil)
+        let suggestion = Paper.suggest(book, document: try library.read(book), scan: "Published 2020. DOI 10.4567/EXAMPLE.")
+        precondition(suggestion.doi == "10.4567/EXAMPLE" && suggestion.year == "2020")
+        for format in ["bib", "ris", "json"] {
+            let out = try await CitationEngine.format([paper], as: format)
+            let inputs = try await CitationEngine.parse(out.text, format: format)
+            guard let first = inputs.first, first.title == paper.title, first.authors == paper.authors,
+                  first.doi == paper.doi, first.pages == paper.pages, first.container == paper.container else {
+                throw LocalError("Reference round trip failed for \(format)")
+            }
+        }
+        var second = paper
+        second.key = "Other2020"
+        second.title = "A second study"
+        second.authors = "Miller, Ella"
+        second.year = "2020"
+        second.doi = ""
+        for style in ["apa", "modern-language-association", "chicago-author-date", "ieee"] {
+            let formatted = try await CitationEngine.format([paper, second], as: style)
+            guard formatted.inline?.isEmpty == false, formatted.text.contains("Reed"), formatted.text.contains("Miller") else {
+                throw LocalError("Style failed: \(style)")
+            }
+        }
+        let note = try Vault.write(paper, book: book, citation: "First version", folder: library.root)
+        let markdown = try String(contentsOf: note, encoding: .utf8)
+        precondition(markdown.contains("Lisbon") && markdown.contains("Location") && markdown.contains("ABCD2345"))
+        try (markdown + "Private addition").write(to: note, atomically: true, encoding: .utf8)
+        _ = try Vault.write(paper, book: book, citation: "Updated", folder: library.root)
+        let updated = try String(contentsOf: note, encoding: .utf8)
+        precondition(updated.contains("Updated") && updated.hasSuffix("Private addition") && !updated.contains("First version"))
+        try "Unrelated note".write(to: note, atomically: true, encoding: .utf8)
+        do {
+            _ = try Vault.write(paper, book: book, citation: "Rejected", folder: library.root)
+            preconditionFailure("Overwrote an unrelated note")
+        } catch is LocalError {}
+        let untouched = try String(contentsOf: note, encoding: .utf8)
+        precondition(untouched == "Unrelated note")
+        print("Four CSL styles, BibTeX/RIS/CSL JSON exchange, Zotero fixture, metadata and vault safety passed.")
+        fflush(stdout)
+    }
     @MainActor static func multilingual(_ doc: PDFDocument, root: URL) async throws {
         let samples = [
             ("af_heart", "The library opens every morning at nine o'clock."),
@@ -217,6 +272,10 @@ import AVFoundation
         desk.forget(scoped[0].book)
         precondition(desk.findings.isEmpty)
         print("Scoped retrieval, OCR provenance, invalid citations, highlights, nested collections and persistence passed.")
+        if CommandLine.arguments.contains("--offline") || CommandLine.arguments.contains("--references") {
+            try await references(library, annotated)
+            if CommandLine.arguments.contains("--references") { return }
+        }
         precondition(!Ollama.Model(name: "sample:cloud", remote_model: nil, remote_host: nil).local)
         precondition(!Ollama.Model(name: "remote", remote_model: "remote", remote_host: nil).local)
         let speech = Speech()

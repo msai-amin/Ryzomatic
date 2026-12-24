@@ -1,10 +1,16 @@
-Ryzomatic 0.5.0 Offline | Apple Silicon | Built with Llama
+Ryzomatic 0.5.1 Offline | Apple Silicon | Built with Llama
 
 Quit any earlier version, drag Ryzomatic to Applications, and open the copy.
 Ask searches indexed documents locally. Expand a source to inspect its quote
 and open the original page. Check claims against the excerpts before citing.
 Command-Shift-H annotates a selection or page. Marks exports Markdown.
 Use the folder button for collections and document menus for comparison.
+Command-Shift-B opens References. Review extracted fields before saving.
+Import BibTeX, RIS or CSL JSON, or use a running Zotero desktop local API.
+Export a linked reference to an Obsidian vault for a Markdown research note.
+Edit outside the Ryzomatic markers to preserve your additions on re-export.
+The citation processor and four styles work offline. Third-party desktop
+apps are optional and are not included.
 Choose Built-in for local chat. Select Kokoro or Piper in the voice menu.
 The infinity button continues across pages. A selection plays on its own.
 Open Listening for cleanup preferences, pronunciations and saved positions.
@@ -22,6 +28,10 @@ Llama 3.2 is licensed under the Llama 3.2 Community License, Copyright © Meta P
 See Llama-License.txt and Llama-Use-Policy.txt in Contents/Resources/Offline.
 
 Bundled components for local use:
+Citation Style Language styles (CC BY-SA): https://github.com/citation-style-language/styles
+citeproc-py and citeproc-py-styles: https://github.com/citeproc-py
+BibtexParser: https://github.com/sciunto-org/python-bibtexparser
+RISpy: https://github.com/MrTango/rispy
 Kokoro-82M (Apache 2.0): https://huggingface.co/hexgrad/Kokoro-82M
 Kokoro ONNX 0.5.0 and v1.0 voices: https://github.com/thewh1teagle/kokoro-onnx
 eSpeak NG: https://github.com/espeak-ng/espeak-ng

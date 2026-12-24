@@ -1,4 +1,4 @@
-# Ryzomatic for macOS 0.5.0
+# Ryzomatic for macOS 0.5.1
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
@@ -18,7 +18,7 @@ On Apple Silicon, run `bash desktop/macos/offline-dmg.sh` from the repository ro
 The build host needs Homebrew Ollama, uv, jq, the standard llama3.2:1b model
 (ollama pull llama3.2:1b) and the environment from setup-piper.sh. The script
 fetches Ollama, Kokoro ONNX and the voice bank, verifies the runtime and
-model digests, and creates .build/Ryzomatic-0.5.0-arm64-offline.dmg.
+model digests, and creates .build/Ryzomatic-0.5.1-arm64-offline.dmg.
 Move any existing image aside first. See Offline.txt for notices. This is for
 local use, not a notarized public release.
 
@@ -34,7 +34,7 @@ To exercise a mounted image from this directory, use a fresh test directory:
 
     testdir=$(mktemp -d)
     ln -s "/Volumes/Ryzomatic Offline/Ryzomatic.app/Contents/Resources/Offline" "$testdir/Offline"
-    swiftc Workspace.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o "$testdir/smoke"
+    swiftc Citations.swift Workspace.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o "$testdir/smoke"
     env PATH=/usr/bin:/bin "$testdir/smoke" --offline
 
 This runs muted multi-page Kokoro playback, checks selection boundaries,
@@ -42,6 +42,47 @@ highlights and pause/resume, renders Piper speech, initializes the app's
 server data and asks the bundled Llama model a passage question. It also checks
 six-language speech, AAC decoding, page range limits, export cancellation,
 collection boundaries, annotation storage and cross-document citation links.
+Use --references instead of --offline to check the packaged citation processor,
+format conversions, a synthetic Zotero response and temporary vault exports.
+
+## References (offline edition)
+
+Open References with Command-Shift-B or Command-K. From document suggests
+fields from PDF title and author attributes, the filename, and the first year
+and DOI found on page one (including cached OCR). Review these suggestions,
+especially dates and author names. No online DOI lookup is performed.
+
+Use Plus for manual entry or import a UTF-8 BibTeX, RIS or CSL JSON file.
+Use "Family, Given; Family, Given" for multiple authors. Link records to
+documents using Edit or link. Duplicate imports are skipped by Zotero key,
+DOI or matching title with compatible year and author fields. Existing edits
+are kept. Removing a document unlinks its reference rather than deleting it.
+References are saved locally in workspace.json.
+
+Copy the current citation, citation key or reference in APA, MLA, Chicago
+author-date or IEEE. Export uses every visible row, so filter by collection
+or search first. Numbering for a single preview starts at 1. The bundled
+processor produces plain text; review output for style and metadata accuracy.
+Exchange covers common fields only, not attachments or all item-specific fields.
+
+### Zotero
+
+Start Zotero and enable communication with other applications in Settings
+→ Advanced. Choose Import → Import local Zotero library. Ryzomatic reads
+top-level items in the personal library at 127.0.0.1:23119 on demand. This
+is an import, not automatic synchronization. Show in Zotero opens a linked
+record. For the reverse direction, export RIS and import the file in Zotero.
+No cloud credentials or direct database access are needed.
+
+### Obsidian
+
+Select a reference and Export to Obsidian. Choose the vault root. Ryzomatic
+writes Ryzomatic/Reference-<stable UUID>.md with the citation, key, optional
+Zotero link and linked document's notes, highlights, tags and listening
+bookmarks. Add personal text under My notes, outside the generated markers.
+Re-export replaces the marked block only. Missing or ambiguous markers stop
+an update. Markdown is written locally; any vault sync is managed separately.
+Use Show in Finder or Open in Obsidian. Neither third-party app is bundled.
 
 ## Reading and speech
 
@@ -194,7 +235,7 @@ upgrading; avoid running different app versions against it simultaneously.
 
 After building, from this directory:
 
-    swiftc Workspace.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o .build/smoke
+    swiftc Citations.swift Workspace.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o .build/smoke
     .build/smoke
     .build/smoke llama3.2:1b
 

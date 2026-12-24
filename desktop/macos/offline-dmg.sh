@@ -36,6 +36,11 @@ rsync -a --exclude=__pycache__ --exclude=site-packages "$py/lib/python3.12/" "$s
 rsync -a --exclude=__pycache__ --exclude='_virtualenv.*' "$piper/runtime/lib/python3.12/site-packages/" "$stdlib/site-packages/"
 uv pip install --python "$piper/runtime/bin/python" --target .build/kokoro-deps --only-binary :all: kokoro-onnx==0.5.0
 rsync -a --exclude=__pycache__ --exclude=/bin .build/kokoro-deps/ "$stdlib/site-packages/"
+uv pip install --python "$piper/runtime/bin/python" --target .build/cite-deps \
+    citeproc-py==0.13.2 citeproc-py-styles==0.2.0 bibtexparser==1.4.3 rispy==0.10.0 lxml==6.2.1 pyparsing==3.3.4
+rsync -a --exclude=__pycache__ --exclude=/bin --exclude=/citeproc_styles/styles .build/cite-deps/ "$stdlib/site-packages/"
+mkdir -p "$stdlib/site-packages/citeproc_styles/styles"
+cp .build/cite-deps/citeproc_styles/styles/{apa,ieee,chicago-author-date,modern-language-association}.csl "$stdlib/site-packages/citeproc_styles/styles/"
 # eSpeak has a short path buffer. The phonemizer resolves this link before use.
 loader="$stdlib/site-packages/espeakng_loader"
 mv "$loader/espeak-ng-data" "$root/"

@@ -44,6 +44,7 @@ struct Reader: View {
     @State private var chatScope = "library"
     @State private var editingMark: Highlight?
     @State private var palette = false
+    @State private var showingReferences = false
     @State private var additionalQuotes: [Evidence] = []
     @State private var overlays: [PDFAnnotation] = []
     @State private var pendingQuote: Evidence?
@@ -139,6 +140,12 @@ struct Reader: View {
             guard ready else { return }
             do { try desk.save(library) } catch { problem = error.localizedDescription }
         }
+        .sheet(isPresented: $showingReferences) {
+            ReferenceManager(desk: $desk, books: books, current: selected) {
+                guard let i = index, let doc = pdf.document else { return nil }
+                return Paper.suggest(books[i], document: doc, scan: scans[books[i].id]?[0])
+            }
+        }
         .sheet(isPresented: $palette) {
             JumpPalette(books: books, shelves: desk.shelves, run: runCommand,
                 open: { jump($0.id, $0.page) },
@@ -216,6 +223,11 @@ struct Reader: View {
         ToolbarItemGroup {
             Button { palette = true } label: { Image(systemName: "command") }
                 .help("Command palette").keyboardShortcut("k")
+            if Offline.available {
+                Button { showingReferences = true } label: { Label("References", systemImage: "text.quote") }
+                    .help("References and bibliography").keyboardShortcut("b", modifiers: [.command, .shift])
+                    .disabled(!ready)
+            }
             Button { annotate() } label: { Image(systemName: "highlighter") }
                 .help("Annotate selection or page").keyboardShortcut("h", modifiers: [.command, .shift]).disabled(index == nil)
             Menu {
@@ -273,6 +285,7 @@ struct Reader: View {
     }
     private func runCommand(_ command: DeskCommand) {
         switch command {
+        case .references: showingReferences = true
         case .add: importBooks()
         case .search, .graph: graph = command == .graph; exploring = true
         case .ask, .notes, .marks, .listening:
