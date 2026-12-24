@@ -12,6 +12,34 @@ From the repository root:
 The app is ad-hoc signed for the build machine, not notarized for distribution.
 Quit the app before replacing an installed copy.
 
+## Offline ARM64 edition
+
+On Apple Silicon, run `bash desktop/macos/offline-dmg.sh` from the repository root.
+The build host needs Homebrew Ollama, jq, the standard llama3.2:1b model
+(ollama pull llama3.2:1b) and the environment from setup-piper.sh. The script
+fetches the pinned universal Ollama release on first build, verifies its digest
+and the model layers, and creates .build/Ryzomatic-0.2.0-arm64-offline.dmg.
+Move any existing image aside first. See Offline.txt for notices. This is for
+local use, not a notarized public release.
+
+The offline edition starts its own loopback server with cloud disabled. It
+copies the bundled model to ~/Library/Application Support/Ryzomatic/Server
+on first launch to keep metadata writes outside the app. Allow about 3.4 GiB
+for the installed app and model, excluding the DMG. Select External Ollama
+for an independently running server on port 11434. Piper uses the included
+Python interpreter and Lessac voice. The separate setup steps below are for
+the standard edition.
+
+To exercise a mounted image from this directory, use a fresh test directory:
+
+    testdir=$(mktemp -d)
+    ln -s "/Volumes/Ryzomatic Offline/Ryzomatic.app/Contents/Resources/Offline" "$testdir/Offline"
+    swiftc Local.swift Research.swift Smoke.swift -o "$testdir/smoke"
+    env PATH=/usr/bin:/bin "$testdir/smoke" --offline
+
+This initializes the app's server data, synthesizes a temporary WAV without
+playing it and asks the bundled Llama model a passage question.
+
 ## Reading and speech
 
 Use Command-O for unlocked PDFs, UTF-8 text or Markdown (displayed as text).

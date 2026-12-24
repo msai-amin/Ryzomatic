@@ -55,8 +55,31 @@ import PDFKit
         print("Library, text, PDF and model filters passed. Voices: \(speech.voices.count)")
         precondition(!speech.voices.isEmpty)
         if let name = CommandLine.arguments.dropFirst().first {
-            let answer = try await Ollama().ask(model: name, history: [], source: text, question: "Which city is the Observatory in?")
+            let bundled = name == "--offline"
+            let client = Ollama(bundled: bundled)
+            let server = bundled ? try await Offline.launch() : nil
+            defer { if server?.isRunning == true { server?.terminate(); server?.waitUntilExit() } }
+            if bundled {
+                precondition(Offline.available && Speech.installed)
+                for _ in 0..<40 {
+                    try await Task.sleep(for: .milliseconds(300))
+                    if (try? await client.models())?.contains("llama3.2:1b") == true { break }
+                }
+                guard server?.isRunning == true else { throw LocalError("Bundled server failed") }
+                let wav = root.appendingPathComponent("test.wav")
+                let worker = Process()
+                worker.executableURL = Speech.python
+                worker.environment = ["PATH":"/usr/bin:/bin", "HOME":root.path]
+                worker.arguments = ["-I", "-B", "-m", "piper", "-m", Speech.weights.path, "-f", wav.path, "--", text]
+                try worker.run()
+                worker.waitUntilExit()
+                let bytes = try Data(contentsOf: wav)
+                precondition(worker.terminationStatus == 0 && bytes.starts(with: "RIFF".utf8) && bytes.count > 1000)
+                print("Bundled Piper rendered \(bytes.count) bytes.")
+            }
+            let answer = try await client.ask(model: bundled ? "llama3.2:1b" : name, history: [], source: text, question: "Which city is the Observatory in?")
             print("Local model answer: \(answer.prefix(120))")
+            fflush(stdout)
             guard answer.localizedCaseInsensitiveContains("Lisbon") else { throw LocalError("Missing city") }
         }
     }

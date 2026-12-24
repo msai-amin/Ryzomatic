@@ -26,7 +26,8 @@ struct Pages: NSViewRepresentable {
 @MainActor
 struct Reader: View {
     private let library = Library(root: URL.applicationSupportDirectory.appendingPathComponent("Ryzomatic"))
-    private let ollama = Ollama()
+    @State private var bundled = Offline.available
+    private var ollama: Ollama { Ollama(bundled: bundled) }
     @StateObject private var speech = Speech()
     @State private var research = Research()
     @State private var scans: [UUID:[Int:String]] = [:]
@@ -83,7 +84,7 @@ struct Reader: View {
                 ready = true
                 selected = books.first(where: { $0.id.uuidString == lastBook })?.id ?? books.first?.id
             } catch { problem = "Library could not be opened: \(error.localizedDescription)" }
-            await refresh()
+            if bundled { await start() } else { await refresh() }
         }
         .onChange(of: selected) { openBook() }
         .task(id: books.map(\.id)) { await indexLibrary() }
@@ -229,6 +230,17 @@ struct Reader: View {
                     }.disabled(selection.isEmpty)
                 } else { Text("Select a document for notes.").foregroundStyle(.secondary); Spacer() }
             } else {
+                if Offline.available {
+                    Picker("Server", selection: $bundled) {
+                        Text("Built-in · Built with Llama").tag(true)
+                        Text("External Ollama").tag(false)
+                    }.disabled(starting || task != nil)
+                    .onChange(of: bundled) {
+                        models = []
+                        connected = false
+                        Task { if bundled { await start() } else { await refresh() } }
+                    }
+                }
                 HStack {
                     Image(systemName: "cpu").foregroundStyle(tint)
                     if models.isEmpty { Text(status).font(.callout) }
@@ -241,7 +253,7 @@ struct Reader: View {
                     Button { Task { await refresh() } } label: { Image(systemName: "arrow.clockwise") }
                         .disabled(starting || task != nil).help("Refresh Ollama models")
                 }
-                if !connected {
+                if !connected && !starting {
                     Button("Start Ollama") { Task { await start() } }.disabled(starting)
                 }
                 Divider()
@@ -401,7 +413,13 @@ struct Reader: View {
     }
     private func refresh() async {
         do {
-            models = try await ollama.models()
+            let local = bundled
+            let names = try await ollama.models()
+            guard local == bundled else { return }
+            if local && (process?.isRunning != true || !names.contains("llama3.2:1b")) {
+                throw LocalError("Bundled model not ready")
+            }
+            models = names
             connected = true
             status = "No local models. Run ollama pull llama3.2:1b in Terminal."
             if !models.contains(model) { model = models.first ?? "" }
@@ -414,6 +432,20 @@ struct Reader: View {
     private func start() async {
         starting = true
         defer { starting = false }
+        if bundled {
+            status = "Starting local model..."
+            do {
+                if process?.isRunning != true { process = try await Offline.launch() }
+                for _ in 0..<40 {
+                    try await Task.sleep(for: .milliseconds(300))
+                    guard process?.isRunning == true else { break }
+                    await refresh()
+                    if connected { return }
+                }
+                problem = "The bundled Ollama server could not load Llama 3.2. Retry Start Ollama."
+            } catch { problem = error.localizedDescription }
+            return
+        }
         let paths = ["/opt/homebrew/bin/ollama", "/usr/local/bin/ollama", "/Applications/Ollama.app/Contents/Resources/ollama"]
         guard let path = paths.first(where: FileManager.default.isExecutableFile(atPath:)) else {
             problem = "Install Ollama or start ollama serve in Terminal."
@@ -424,6 +456,10 @@ struct Reader: View {
         server.arguments = ["serve"]
         server.environment = ProcessInfo.processInfo.environment.merging(["OLLAMA_HOST":"127.0.0.1:11434", "OLLAMA_NO_CLOUD":"1"]) { _, value in value }
         do {
+            if Offline.available {
+                problem = "Start your external Ollama server, then refresh the model list."
+                return
+            }
             if process?.isRunning != true { try server.run(); process = server }
             for _ in 0..<12 {
                 try await Task.sleep(for: .milliseconds(500))
@@ -443,6 +479,7 @@ struct Reader: View {
     }
     private func ask() {
         guard canAsk, let i = index else { return }
+        if bundled && process?.isRunning != true { connected = false; models = []; return }
         let book = books[i]
         let prompt = question
         let context = "\(scope):\n\(source)"
