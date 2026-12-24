@@ -31,6 +31,7 @@ struct LibraryPane: View {
     @Binding var query: String
     let progress: String
     let ready: Bool
+    let tools: (DeskCommand) -> Void
     let add: () -> Void
     let explore: (Bool) -> Void
     let compare: (Book) -> Void
@@ -81,6 +82,12 @@ struct LibraryPane: View {
                     .keyboardShortcut("f", modifiers: [.command, .shift])
                 Button { explore(true) } label: { Label("Graph", systemImage: "point.3.connected.trianglepath.dotted") }
             }.controlSize(.small).disabled(books.isEmpty).padding(.horizontal, 12)
+            Menu {
+                ForEach([DeskCommand.lab, .projects, .reviews, .references, .models, .ask, .notes, .marks, .listening], id: \.self) { command in
+                    Button(command.rawValue) { tools(command) }
+                }
+            } label: { Label("Workspace", systemImage: "rectangle.3.group") }
+            .disabled(!ready).padding(.horizontal, 12)
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     row(.all, "books.vertical", books.count)

@@ -204,6 +204,7 @@ struct FindingsView: View {
                             Button { remove(finding.id) } label: { Image(systemName: "trash") }.help("Remove answer")
                         }.buttonStyle(.borderless)
                         Text(finding.question).font(.headline).textSelection(.enabled)
+                        Text(finding.indicator).font(.caption.bold()).foregroundStyle(.secondary)
                         Text(finding.answer).lineSpacing(3).textSelection(.enabled)
                         ForEach(Array(finding.sources.enumerated()), id: \.offset) { n, source in
                             let title = books.first { $0.id == source.book }?.title ?? "Unavailable"

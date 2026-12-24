@@ -35,6 +35,27 @@ struct Finding: Codable, Identifiable, Equatable {
         return Set(text.lowercased().split { !$0.isLetter && !$0.isNumber }
             .filter { $0.count > 2 || $0.contains(where: \.isNumber) }.map(String.init)).subtracting(stop)
     }
+    static func precision(_ answer: String, _ quotes: [String]) -> Bool {
+        func normalized(_ s: String) -> String { s.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+        func numbers(_ s: String) -> Set<String> {
+            Set(s.matches(of: #/[−+-]?\d+(?:[.,]\d+)?%?/#).map { String($0.output) })
+        }
+        let evidence = quotes.map(normalized)
+        guard numbers(answer).isSubset(of: numbers(evidence.joined(separator: " "))) else { return false }
+        for match in answer.matches(of: #/["“]([^"”]+)["”]/#) {
+            guard evidence.contains(where: { $0.contains(normalized(String(match.1))) }) else { return false }
+        }
+        let direction = Project.direction(answer)
+        if direction != 0 && !quotes.isEmpty && quotes.allSatisfy({ Project.direction($0) * direction < 0 }) { return false }
+        return true
+    }
+    var indicator: String {
+        if sources.isEmpty { return "Insufficient evidence" }
+        if answer.contains("Closest passages:") { return "Unverified · suggested passages only" }
+        let signs = Set(sources.map { Project.direction($0.quote) })
+        if signs.contains(-1) && signs.contains(1) { return "Possible conflict · compare passages" }
+        return "\(sources.count) linked passages · check interpretation"
+    }
     static func parts(_ question: String) -> [String] {
         let split = question.replacingOccurrences(of: #"(?i)\s+and\s+(?=(?:what|which|when|where|how|who|why)\b)"#,
                                                   with: "\n", options: .regularExpression)
@@ -61,7 +82,7 @@ struct Finding: Codable, Identifiable, Equatable {
         let supported = sources.filter { !keywords($0.quote).isDisjoint(with: anchors) }
         let matched = keywords(supported.map(\.quote).joined(separator: " "))
         let numbers = anchors.filter { $0.contains(where: \.isNumber) }
-        guard !supported.isEmpty, numbers.isSubset(of: matched),
+        guard !supported.isEmpty, numbers.isSubset(of: matched), precision(draft.answer, supported.map(\.quote)),
               matched.intersection(anchors).count * 2 >= anchors.count else {
             return Finding(question: question, scope: scope, answer: "Could not verify the answer. Closest passages:",
                            sources: Array(candidates.prefix(3)))

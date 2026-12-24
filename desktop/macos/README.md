@@ -1,4 +1,4 @@
-# Ryzomatic for macOS 0.9.0
+# Ryzomatic for macOS 0.9.1
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
@@ -12,16 +12,41 @@ From the repository root:
 The app is ad-hoc signed for the build machine, not notarized for distribution.
 Quit the app before replacing an installed copy.
 
+## Release 0.9.1
+
+See [the acceptance scorecard](ACCEPTANCE-0.9.1.md) for measured results and limits.
+Use Command-comma for setup, layout, reading preferences and maintenance.
+The library sidebar's Workspace menu and Command-K navigate research tools.
+The headphones menu previews the voice or resumes the last spoken sentence.
+Export queues run serially while the app stays open; cancel clears the queue.
+
+Both editions initially use the existing library. Quit previous versions before
+opening either edition. A per-library lock prevents concurrent 0.9.1 writers.
+The Pro edition has separate preferences. Export a library to an external drive
+for an independent copy. The backup is a plain directory of document copies,
+library and workspace JSON and checksums. It includes private notes, saved
+projects, citations and listening positions, not app preferences, imported
+models, or derived indexes. Restore trusted snapshots only: checksums detect
+corruption, not malicious replacement. Restore creates a verified separate
+library selected on next launch; the original is retained. The automatic
+snapshot runs once per launch day for nonempty libraries and retains three
+versions. Manual backups are not pruned. Storage reports logical document
+bytes; APFS clones can share physical blocks without merging library records.
+
+For Pro replace both occurrences of Ryzomatic Standard in the mounted-image
+test command with Ryzomatic Research Pro. The additional --acceptance mode
+uses disposable fixtures without requiring model assets.
+
 ## Offline ARM64 edition
 
 On Apple Silicon, run `bash desktop/macos/offline-dmg.sh` from the repository root.
 The build host needs Homebrew Ollama, uv, jq, the standard llama3.2:1b model
 (ollama pull llama3.2:1b) and the environment from setup-piper.sh. The script
 fetches Ollama, Kokoro ONNX and the voice bank, verifies the runtime and
-model digests, and creates .build/Ryzomatic-0.9.0-Standard-arm64-offline.dmg.
+model digests, and creates .build/Ryzomatic-0.9.1-Standard-arm64-offline.dmg.
 For Research Pro, also run `ollama pull qwen3:8b`, then build with
 `bash desktop/macos/offline-dmg.sh Research-Pro`. The Pro image includes both
-models and their license files. Both editions install as Ryzomatic.app and
+models and their license files. Standard and Research Pro have distinct application names and
 share a workspace, but have separate server caches. Back up the library
 before switching versions; older versions may discard new project data.
 Move any existing image aside first. See Offline.txt for notices. This is for
@@ -38,8 +63,8 @@ the standard edition.
 To exercise a mounted image from this directory, use a fresh test directory:
 
     testdir=$(mktemp -d)
-    ln -s "/Volumes/Ryzomatic Offline/Ryzomatic.app/Contents/Resources/Offline" "$testdir/Offline"
-    swiftc Models.swift Knowledge.swift Citations.swift Workspace.swift Lab.swift GraphTools.swift Extraction.swift Discussion.swift Project.swift Intelligence.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o "$testdir/smoke"
+    ln -s "/Volumes/Ryzomatic Standard/Ryzomatic Standard.app/Contents/Resources/Offline" "$testdir/Offline"
+    swiftc Maintenance.swift Acceptance.swift Models.swift Knowledge.swift Citations.swift Workspace.swift Lab.swift GraphTools.swift Extraction.swift Discussion.swift Project.swift Intelligence.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o "$testdir/smoke"
     env PATH=/usr/bin:/bin "$testdir/smoke" --offline
 
 This runs muted multi-page Kokoro playback, checks selection boundaries,
@@ -377,7 +402,7 @@ upgrading; avoid running different app versions against it simultaneously.
 
 After building, from this directory:
 
-    swiftc Models.swift Knowledge.swift Citations.swift Workspace.swift Lab.swift GraphTools.swift Extraction.swift Discussion.swift Project.swift Intelligence.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o .build/smoke
+    swiftc Maintenance.swift Acceptance.swift Models.swift Knowledge.swift Citations.swift Workspace.swift Lab.swift GraphTools.swift Extraction.swift Discussion.swift Project.swift Intelligence.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o .build/smoke
     .build/smoke
     .build/smoke llama3.2:1b
 

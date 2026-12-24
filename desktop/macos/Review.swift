@@ -182,7 +182,7 @@ extension Ollama {
             return Set(matches.map { String($0.output) })
         }
         let support = sources.filter { !Finding.keywords($0.quote).isDisjoint(with: words) }
-        let valid = !body.contains("[") && words.count >= 3 && support.count == sources.count &&
+        let valid = Finding.precision(body, sources.map(\.quote)) && !body.contains("[") && words.count >= 3 && support.count == sources.count &&
             words.intersection(sourceWords).count * 3 >= words.count &&
             numbers(body).isSubset(of: numbers(sources.map(\.quote).joined(separator: " ")))
         let fallback = sources.map { "“\($0.quote)”" }.joined(separator: "\n\n")

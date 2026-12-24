@@ -1,4 +1,6 @@
-Ryzomatic 0.9.0 Offline | Apple Silicon | Built with Llama
+Ryzomatic 0.9.1 Offline | Apple Silicon | Built with Llama
+
+Quit other Ryzomatic editions before installation. Drag the app to Applications. Both editions default to the existing library. Open Settings (Command-comma) to export a verified library or restore into a new copy. Automatic snapshots keep three launches on different days. Backups include document copies and private notes; store them securely.
 
 Research Lab (Command-Shift-J): local research steps, reading, discussion, memory, batch extraction and library checks. AI and layout results are candidates, not verified findings. MiniLM reranks research evidence; see MiniLM-License.txt. Local recovery backups retain one prior workspace and library index.
 

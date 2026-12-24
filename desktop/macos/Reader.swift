@@ -2,13 +2,16 @@ import SwiftUI
 import PDFKit
 import UniformTypeIdentifiers
 
+#if !LAYOUT_CHECK
 @main
+#endif
 struct Ryzomatic: App {
     var body: some Scene {
         Window("Ryzomatic", id: "reader") {
             Reader().frame(minWidth: 1020, minHeight: 640)
         }
         .defaultSize(width: 1320, height: 830)
+        .commands { SidebarCommands() }
     }
 }
 
@@ -25,7 +28,19 @@ struct Pages: NSViewRepresentable {
 
 @MainActor
 struct Reader: View {
-    private let library = Library(root: URL.applicationSupportDirectory.appendingPathComponent("Ryzomatic"))
+    @State private var library = Maintenance.active
+    @State private var lease = LibraryLease()
+    @State private var care = false
+    @AppStorage("onboard091") private var onboard = false
+    @AppStorage("dailyCopies") private var daily = true
+    @AppStorage("lowImpact") private var lowImpact = true
+    @AppStorage("sidebarVisible") private var sidebar = true
+    @AppStorage("inspectorWidth") private var inspectorWidth = 344.0
+    @AppStorage("libraryWidth") private var libraryWidth = 238.0
+    @AppStorage("interfaceSize") private var interfaceSize = 14.0
+    @AppStorage("quietMotion") private var quietMotion = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("readingContrast") private var contrast = false
     @State private var bundled = Offline.available
     @AppStorage("modelProfiles") private var profiles = Data()
     @State private var managingModels = false
@@ -59,11 +74,12 @@ struct Reader: View {
     @State private var ocrQuote: String?
     @State private var tabs: [UUID] = []
     @State private var columns = NavigationSplitViewVisibility.all
-    @State private var showPanel = true
+    @AppStorage("inspectorVisible") private var showPanel = true
     @State private var comparison: (book: Book, doc: PDFDocument)?
     @AppStorage("appearance") private var appearance = "System"
     @State private var selected: UUID?
     @State private var ready = false
+    @State private var resumeSave: Task<Void,Never>?
     @State private var query = ""
     @State private var passage = ""
     @State private var selection = ""
@@ -75,7 +91,7 @@ struct Reader: View {
     @State private var connected = false
     @State private var starting = false
     @State private var process: Process?
-    @State private var panel = 0
+    @AppStorage("workspacePanel") private var panel = 0
     @State private var question = ""
     @State private var task: Task<Void, Never>?
     @State private var removing = false
@@ -92,6 +108,7 @@ struct Reader: View {
     @AppStorage("accessibleReading") private var accessible = false
     @State private var exportOptions = false
     @State private var exportTask: Task<Void, Never>?
+    @State private var exportQueue: [() -> Void] = []
     @State private var exportStatus = ""
     @State private var exported: URL?
     private var words: [String:String] {
@@ -108,9 +125,12 @@ struct Reader: View {
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
             LibraryPane(books: books, selected: $selected, desk: $desk, filter: $filter, query: $query,
-                        progress: progress, ready: ready, add: importBooks,
+                        progress: progress, ready: ready, tools: runCommand, add: importBooks,
                         explore: { graph = $0; exploring = true }, compare: compare, remove: { removing = true })
-                .navigationSplitViewColumnWidth(min: 212, ideal: 238, max: 310)
+                .navigationSplitViewColumnWidth(min: 212, ideal: libraryWidth, max: 310)
+                .background(GeometryReader { geo in Color.clear.onChange(of: geo.size.width) {
+                    if (212...310).contains(geo.size.width) { libraryWidth = geo.size.width }
+                } })
         } detail: {
             VStack(spacing: 0) {
                 tabStrip
@@ -122,25 +142,43 @@ struct Reader: View {
                             .id(comparison.book.id)
                     }
                     if showPanel {
-                        inspector.frame(minWidth: 306, idealWidth: 344, maxWidth: 520)
+                        inspector.frame(minWidth: 306, idealWidth: inspectorWidth, maxWidth: 520)
+                            .background(GeometryReader { geo in Color.clear.onChange(of: geo.size.width) {
+                                if (306...520).contains(geo.size.width) { inspectorWidth = geo.size.width }
+                            } })
                             .background(Color(nsColor: .controlBackgroundColor))
                     }
                 }
             }
             .toolbar { workspaceTools }
         }
+        .font(.system(size: interfaceSize))
+        .transaction { if quietMotion || reduceMotion { $0.disablesAnimations = true } }
+        .onChange(of: sidebar, initial: true) { columns = sidebar ? .all : .detailOnly }
+        .onChange(of: columns) { sidebar = columns != .detailOnly }
         .preferredColorScheme(appearance == "Dark" ? .dark : appearance == "System" ? nil : .light)
         .overlay { if appearance == "Sepia" { Color.orange.opacity(0.10).allowsHitTesting(false) } }
-        .tint(tint)
+        .tint(contrast ? Color.accentColor : tint)
         .navigationTitle(index.map { books[$0].title } ?? "Ryzomatic")
         .task {
             do {
+                try lease.claim(library.root)
                 books = try library.load()
                 desk = try Workspace.load(library)
                 if voice.hasPrefix("kokoro:") && !Speech.kokoro { voice = Speech.defaultVoice }
                 ready = true
                 selected = books.first(where: { $0.id.uuidString == lastBook })?.id ?? books.first?.id
-            } catch { problem = "Library could not be opened: \(error.localizedDescription)" }
+                if Offline.available && !onboard { care = true }
+                if daily {
+                    Task {
+                        do {
+                            try await Task.detached(priority: .background) { [library, books, desk] in
+                                try Maintenance.daily(library, books: books, desk: desk)
+                            }.value
+                        } catch { problem = "Automatic backup: " + error.localizedDescription }
+                    }
+                }
+            } catch { problem = "Library could not be opened: \(error.localizedDescription)"; return }
             if bundled { await start() } else { await refresh() }
         }
         .onChange(of: selected) { openBook() }
@@ -150,6 +188,10 @@ struct Reader: View {
         }
         .sheet(isPresented: $managingModels, onDismiss: { Task { await refresh() } }) {
             ModelManager(client: ollama, active: $model, profiles: $profiles)
+        }
+        .sheet(isPresented: $care) {
+            CareView(library: library, books: books, desk: desk, model: $model, server: $process,
+                restart: { if bundled { Task { await start() } } })
         }
         .sheet(isPresented: $showingLab) {
             ResearchLab(library: library, books: books, lab: Binding(get: { desk.lab ?? Lab() }, set: { desk.lab = $0 }),
@@ -195,7 +237,7 @@ struct Reader: View {
                 catch { problem = error.localizedDescription }
             }
         }
-        .task(id: books.map(\.id)) { await indexLibrary() }
+        .task(id: books.map(\.id)) { if ready { await indexLibrary() } }
         .onChange(of: speech.failure) {
             if let error = speech.failure { problem = error; speech.failure = nil }
         }
@@ -230,8 +272,10 @@ struct Reader: View {
             selection = pdf.currentSelection?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+            exportQueue.removeAll()
             exportTask?.cancel()
             speech.stop()
+            if ready { save() }
             if process?.isRunning == true { process?.terminate() }
         }
         .alert("Ryzomatic", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
@@ -245,6 +289,9 @@ struct Reader: View {
 
     @ToolbarContentBuilder private var workspaceTools: some ToolbarContent {
         ToolbarItemGroup {
+            Button { care = true } label: { Image(systemName: "gearshape") }
+                .help("Settings and maintenance").accessibilityLabel("Settings and maintenance")
+                .keyboardShortcut(",", modifiers: .command).disabled(!ready || task != nil || starting || exportTask != nil)
             Button { palette = true } label: { Image(systemName: "command") }
                 .help("Command palette").keyboardShortcut("k")
             Button { manageModels() } label: { Image(systemName: "cpu") }
@@ -362,7 +409,7 @@ struct Reader: View {
                 if Speech.installed {
                     Button { exportOptions = true } label: { Image(systemName: "square.and.arrow.up") }
                         .help("Export audiobook").accessibilityLabel("Export audiobook")
-                        .keyboardShortcut("e", modifiers: [.command, .shift]).disabled(count == 0 || exportTask != nil)
+                        .keyboardShortcut("e", modifiers: [.command, .shift]).disabled(count == 0 || exportQueue.count >= 8)
                 }
                 Button(action: bookmark) { Image(systemName: "bookmark") }
                     .keyboardShortcut("d").disabled(count == 0 || (speech.active && listeningLine == nil))
@@ -404,11 +451,12 @@ struct Reader: View {
                         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([exported]) }
                     }
                     Button {
+                        exportQueue.removeAll()
                         exportTask?.cancel()
                         exported = nil
                     } label: { Image(systemName: "xmark.circle") }
-                    .accessibilityLabel(exportTask == nil ? "Dismiss export" : "Cancel export")
-                    .help(exportTask == nil ? "Dismiss export" : "Cancel export")
+                    .accessibilityLabel(exportTask == nil ? "Dismiss export" : "Cancel export queue")
+                    .help(exportTask == nil ? "Dismiss export" : "Cancel export queue")
                 }.padding(8)
             }
             Divider()
@@ -428,6 +476,13 @@ struct Reader: View {
                     .toggleStyle(.button).disabled(speech.active || !selection.isEmpty)
                     .help(continuous ? "Continuous reading on" : "Read this page only")
                     .accessibilityLabel("Continuous reading")
+                Menu {
+                    Button("Preview voice") { speech.read("A short introduction to research methods.", voice: voice, rate: rate, dictionary: Pronunciations(words)) }
+                    if let i = index, let mark = books[i].resume {
+                        Button("Resume · page \(mark.page+1)") { narrate(from: mark) }
+                    }
+                } label: { Image(systemName: "headphones") }.fixedSize().disabled(speech.active)
+                    .help("Voice preview and resume").accessibilityLabel("Voice preview and resume")
                 Picker("Voice", selection: $voice) {
                     NeuralChoices()
                     Text("System voice").tag("")
@@ -441,20 +496,30 @@ struct Reader: View {
     }
 
     private func exportBook(_ url: URL, _ narrator: String, _ speed: Double, _ pages: Range<Int>?) {
-        guard let doc = pdf.document, let i = index, exportTask == nil else { return }
+        guard let doc = pdf.document, let i = index else { return }
         let chosen = pages == nil ? pdf.currentSelection : nil
         guard pages != nil || chosen != nil else { problem = "Select text before exporting."; return }
         let book = books[i]
         let reader = makeReader(doc, book: book, start: pages?.lowerBound ?? page, selection: chosen,
                                 continuous: true, offset: 0, end: pages?.upperBound)
         let dictionary = Pronunciations(words)
+        let total = pages?.upperBound ?? doc.pageCount
+        if exportTask != nil {
+            exportQueue.append { render(reader, url, narrator, speed, dictionary, total) }
+        } else { render(reader, url, narrator, speed, dictionary, total) }
+    }
+    private func render(_ reader: Narration, _ url: URL, _ narrator: String, _ speed: Double,
+                        _ dictionary: Pronunciations, _ total: Int) {
         exported = nil
         exportStatus = "Preparing audiobook..."
         exportTask = Task {
-            defer { exportTask = nil }
+            defer {
+                exportTask = nil
+                if !exportQueue.isEmpty { let next = exportQueue.removeFirst(); next() }
+            }
             do {
                 try await Audiobook.export(reader, to: url, voice: narrator, rate: speed, dictionary: dictionary) { n in
-                    exportStatus = "Exporting · Page \(n + 1) of \(pages?.upperBound ?? doc.pageCount)"
+                    exportStatus = "Exporting · Page \(n + 1) of \(total) · \(exportQueue.count) queued"
                 }
                 exported = url
                 exportStatus = "Audiobook saved"
@@ -488,7 +553,18 @@ struct Reader: View {
             selection: mark != nil || selection.isEmpty ? nil : pdf.currentSelection,
             continuous: continuous, offset: mark?.offset ?? 0)
         speech.stream(voice: voice, rate: rate, dictionary: Pronunciations(words), next: { try await reader.next() },
-                      highlight: { listeningLine = $0; reader.highlight($0, in: pdf) },
+                      highlight: { line in
+                          listeningLine = line
+                          reader.highlight(line, in: pdf)
+                          if let i = index, books[i].id == book.id {
+                              books[i].resume = ListeningMark(page: line.page, offset: line.range.location, title: String(line.text.prefix(80)))
+                              resumeSave?.cancel()
+                              resumeSave = Task {
+                                  do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                                  save()
+                              }
+                          }
+                      },
                       clear: { listeningLine = nil; pdf.highlightedSelections = [] })
     }
     private func makeReader(_ document: PDFDocument, book: Book, start: Int, selection: PDFSelection?,
@@ -651,6 +727,13 @@ struct Reader: View {
         var failed = 0
         for (offset, book) in books.enumerated() where scans[book.id] == nil {
             guard !Task.isCancelled else { return }
+            while ProcessInfo.processInfo.thermalState == .critical {
+                progress = "Indexing paused for cooling"
+                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+            }
+            if lowImpact && (ProcessInfo.processInfo.isLowPowerModeEnabled || ProcessInfo.processInfo.thermalState == .serious) {
+                do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+            }
             progress = "Indexing \(offset + 1) of \(books.count)"
             do {
                 let result = try await research.index(book, in: library)

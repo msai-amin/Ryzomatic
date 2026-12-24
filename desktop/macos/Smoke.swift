@@ -379,6 +379,10 @@ import AVFoundation
         defer { try? FileManager.default.removeItem(at: root) }
         let empty = try library.load()
         precondition(empty.isEmpty)
+        if CommandLine.arguments.contains("--acceptance") {
+            try await Acceptance.fixtures(root)
+            return
+        }
         let sample = Book(name: "Sample.txt", ext: "txt", notes: "saved")
         try "The Observatory is in Lisbon.".write(to: library.file(sample), atomically: true, encoding: .utf8)
         let document = try library.read(sample)
@@ -497,6 +501,9 @@ import AVFoundation
                     if (try? await client.models())?.contains("llama3.2:1b") == true { break }
                 }
                 guard server?.isRunning == true else { throw LocalError("Bundled server failed") }
+                if name == "--offline" {
+                    try await Acceptance.compare(client, cache: Offline.cache(root.appendingPathComponent("Test server")))
+                }
                 if name == "--reviews" || name == "--offline" {
                     try await reviews(client, library: library)
                     if name == "--reviews" { try await shutdown(server); return }

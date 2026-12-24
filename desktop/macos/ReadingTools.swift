@@ -72,6 +72,7 @@ struct AccessiblePage: View {
     let text: String
     let page: Int
     let active: Sentence?
+    @AppStorage("easyRead") private var easy = false
     @AppStorage("readingSize") private var size = 22.0
     @AppStorage("readingSpacing") private var spacing = 1.4
     @AppStorage("readingContrast") private var contrast = false
@@ -104,7 +105,8 @@ struct AccessiblePage: View {
                             let speaking = i == current
                             Text(lines[i].text)
                                 .font(.system(size: size, weight: speaking ? .semibold : .regular))
-                                .lineSpacing(size * (spacing - 1)).textSelection(.enabled)
+                                .tracking(easy ? size * 0.06 : 0)
+                                .lineSpacing(size * ((easy ? max(1.6, spacing) : spacing) - 1)).textSelection(.enabled)
                                 .foregroundStyle(speaking ? Color.black : contrast ? .white : .primary)
                                 .padding(8).frame(maxWidth: .infinity, alignment: .leading)
                                 .background(speaking ? Color.yellow : Color.clear)

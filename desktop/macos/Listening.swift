@@ -45,6 +45,7 @@ struct DictionaryEditor: View {
     @State var entries: [String:String]
     let save: ([String:String]) -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var filter = ""
     @State private var term = ""
     @State private var reading = ""
     @State private var editing: String?
@@ -70,7 +71,8 @@ struct DictionaryEditor: View {
                 }
             }.textFieldStyle(.roundedBorder)
             if duplicate { Text("This term already exists.").foregroundStyle(.orange) }
-            List(entries.keys.sorted(), id: \.self) { word in
+            TextField("Filter pronunciations", text: $filter).textFieldStyle(.roundedBorder)
+            List(entries.keys.sorted().filter { filter.isEmpty || $0.localizedCaseInsensitiveContains(filter) || entries[$0]?.localizedCaseInsensitiveContains(filter) == true }, id: \.self) { word in
                 HStack {
                     Text(word).frame(maxWidth: .infinity, alignment: .leading)
                     Text(entries[word] ?? "").frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(.secondary)

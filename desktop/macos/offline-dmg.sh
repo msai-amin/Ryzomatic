@@ -24,8 +24,13 @@ case "$edition" in Standard|Research-Pro) ;; *) exit 2 ;; esac
 bash embedding.sh
 bash build.sh
 stage=$(mktemp -d "$PWD/.build/offline.XXXXXX")
-app="$stage/Ryzomatic.app"
+label="Ryzomatic ${edition//-/ }"
+app="$stage/$label.app"
 ditto .build/Ryzomatic.app "$app"
+plutil -replace CFBundleName -string "$label" "$app/Contents/Info.plist"
+if [[ "$edition" == Research-Pro ]]; then
+    plutil -replace CFBundleIdentifier -string net.ryzomatic.reader.pro "$app/Contents/Info.plist"
+fi
 ln -s /Applications "$stage/Applications"
 root="$app/Contents/Resources/Offline"
 piper="$HOME/Library/Application Support/Ryzomatic/Piper"
@@ -87,8 +92,9 @@ cp "$root/Notice.txt" "$stage/Read Me.txt"
 for asset in Ollama/ollama Piper/runtime/bin/python kokoro-v1.0.onnx voices-v1.0.bin narrate.py MiniLM-License.txt models/manifests/registry.ollama.ai/library/all-minilm/22m; do
     test -s "$root/$asset"
 done
+"$runtime/bin/python" -I -B checksums.py "$root"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 printf 'Staged %s\n' "$stage"
 version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Info.plist)
-hdiutil create -volname "Ryzomatic Offline" -srcfolder "$stage" -fs HFS+ -format UDZO -imagekey zlib-level=1 ".build/Ryzomatic-$version-$edition-arm64-offline.dmg"
+hdiutil create -volname "$label" -srcfolder "$stage" -fs HFS+ -format UDZO -imagekey zlib-level=1 ".build/Ryzomatic-$version-$edition-arm64-offline.dmg"

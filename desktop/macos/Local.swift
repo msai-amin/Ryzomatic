@@ -14,6 +14,7 @@ struct Book: Identifiable, Codable, Hashable {
     var page = 0
     var notes = ""
     var messages: [Turn] = []
+    var resume: ListeningMark?
     var bookmarks: [ListeningMark]?
     var highlights: [Highlight]?
     var pageCount: Int?
@@ -34,7 +35,9 @@ struct Library {
     func load() throws -> [Book] {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
 
-        return try Recovery.read([Book].self, at: index) ?? []
+        let books = try Recovery.read([Book].self, at: index) ?? []
+        _ = try Maintenance.files(books)
+        return books
     }
     func save(_ books: [Book]) throws {
         try Recovery.write(books, at: index)
@@ -83,10 +86,14 @@ enum Offline {
     static let server = root.appendingPathComponent("Ollama/ollama")
     static var available: Bool { FileManager.default.isExecutableFile(atPath: server.path) }
     static let port = Int.random(in: 49152...65535)
-    static func launch(home: URL = URL.applicationSupportDirectory.appendingPathComponent("Ryzomatic/Server")) async throws -> Process {
+    static let home = URL.applicationSupportDirectory.appendingPathComponent("Ryzomatic/Server")
+    static func cache(_ home: URL) -> URL {
+        home.appendingPathComponent(pro ? "pro-a3de86cd1c13" : "llama3.2-1b-74701a8c")
+    }
+    static func launch(home: URL = Offline.home) async throws -> Process {
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         // Ollama migrates manifests on startup. Never point it at the signed bundle.
-        let models = home.appendingPathComponent(pro ? "pro-a3de86cd1c13" : "llama3.2-1b-74701a8c")
+        let models = cache(home)
         try await Task.detached(priority: .userInitiated) {
             let fm = FileManager.default
             // Publish the MiniLM manifest only after all its blobs exist on upgrade.
@@ -254,6 +261,8 @@ final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVA
     }
     let voices = AVSpeechSynthesisVoice.speechVoices().sorted { $0.name < $1.name }
     private let synth = AVSpeechSynthesizer()
+    private var warm: (voice: String, rate: Double, worker: VoiceWorker)?
+    private var expiry: Task<Void,Never>?
     private var worker: VoiceWorker?
     private var player: AVAudioPlayer?
     private var current: AVSpeechUtterance?
@@ -278,6 +287,11 @@ final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVA
                 next: @escaping () async throws -> Sentence?,
                 highlight: @escaping (Sentence) -> Void = { _ in }, clear: @escaping () -> Void = {}) {
         stop()
+        expiry?.cancel()
+        let cached = warm
+        warm = nil
+        if cached?.voice == voice && cached?.rate == rate { worker = cached?.worker }
+        else { cached?.worker.stop() }
         active = true
         preparing = true
         finish = clear
@@ -285,12 +299,12 @@ final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVA
             do {
                 try Task.checkCancellation()
                 if voice.hasPrefix("kokoro:") || voice == Self.piperID {
-                    worker = try Self.makeWorker(voice: voice, rate: rate)
+                    if worker == nil { worker = try Self.makeWorker(voice: voice, rate: rate) }
                 }
                 // One sentence plays while the worker prepares the following one.
                 while !Task.isCancelled, let line = try await next() {
                     try Task.checkCancellation()
-                    let spoken = dictionary.apply(line.text)
+                    let spoken = dictionary.spoken(line.text)
                     let audio = try await worker?.render(spoken, original: line.text)
                     try Task.checkCancellation()
                     if let audio, audio.count <= 44 { continue }
@@ -314,7 +328,19 @@ final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVA
                     highlight(line)
                 }
                 try await waitForPlayback()
-                if !Task.isCancelled { stop() }
+                if !Task.isCancelled {
+                    if let finished = worker, !ProcessInfo.processInfo.isLowPowerModeEnabled {
+                        worker = nil
+                        warm = (voice, rate, finished)
+                        expiry = Task { [weak self] in
+                            do { try await Task.sleep(for: .seconds(30)) } catch { return }
+                            guard self?.warm?.worker === finished else { return }
+                            finished.stop()
+                            self?.warm = nil
+                        }
+                    }
+                    stop()
+                }
             } catch {
                 guard !Task.isCancelled else { return }
                 stop()

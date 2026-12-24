@@ -54,6 +54,7 @@ actor Research {
     }
     private struct Archive: Codable {
         let revision: Int
+        var modified: Date?
         let passages: [Passage]
     }
     static func recognize(_ page: PDFPage) throws -> String { try scan(page).0 }
@@ -105,9 +106,10 @@ actor Research {
         try Task.checkCancellation()
         let file = cache(library, book.id)
         let revision = embedding?.revision ?? -1
+        let modified = try library.file(book).resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         var rows = data[book.id]
         if rows == nil, let bytes = try? Data(contentsOf: file),
-           let archive = try? PropertyListDecoder().decode(Archive.self, from: bytes), archive.revision == revision {
+           let archive = try? PropertyListDecoder().decode(Archive.self, from: bytes), archive.revision == revision, archive.modified == nil || archive.modified == modified {
             rows = archive.passages
         }
         if rows == nil || rescan != nil {
@@ -129,7 +131,7 @@ actor Research {
                 }
             }
             try Task.checkCancellation()
-            try PropertyListEncoder().encode(Archive(revision: revision, passages: fresh)).write(to: file, options: .atomic)
+            try PropertyListEncoder().encode(Archive(revision: revision, modified: modified, passages: fresh)).write(to: file, options: .atomic)
             rows = fresh
         }
         let passages = rows ?? []

@@ -53,7 +53,7 @@ actor AACWriter {
             while let line = try await reader.next() {
                 try Task.checkCancellation()
                 progress(line.page)
-                let wav = try await worker.render(dictionary.apply(line.text), original: line.text)
+                let wav = try await worker.render(dictionary.spoken(line.text), original: line.text)
                 try Task.checkCancellation()
                 if wav.count > 44 { try await encoder.append(wav) }
             }

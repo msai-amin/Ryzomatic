@@ -95,6 +95,17 @@ struct Pronunciations {
     }
 }
 
+extension Pronunciations {
+    func spoken(_ line: String) -> String {
+        var output = apply(line)
+        for (symbol, phrase) in [("≤"," less than or equal to "),("≥"," greater than or equal to "),("±"," plus or minus "),("×"," times "),("²"," squared "),("³"," cubed ")] {
+            output = output.replacingOccurrences(of: symbol, with: phrase)
+        }
+        return output.replacingOccurrences(of: #"\bFig\.\s*(?=\d)"#, with: "Figure ", options: .regularExpression)
+            .replacingOccurrences(of: #"\[(\d+)\]"#, with: " reference $1 ", options: .regularExpression)
+    }
+}
+
 struct AcademicCleanup {
     var layout = false
     var citations = false
