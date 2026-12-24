@@ -1,6 +1,6 @@
-Ryzomatic 0.9.2.3 Offline | Apple Silicon | Built with Llama
+Ryzomatic 0.9.2.4 Offline | Apple Silicon | Built with Llama
 
-Release candidate. Strict Academic Mode 2.2 is optional. The reader can select a span even when the generator abstains. Verified means corroborated by model signals, not independently proven. Scientific review uses an experimental classifier fitted on the SciFact training split (https://github.com/allenai/scifact). English verification is experimental; check all answers and abstentions against the originals. Exact excerpts can still be irrelevant or incorrect answers. Verify all interpretations and citations. Research session JSON contains private passages.
+Release candidate. Strict Academic Mode 2.3 is optional. The reader can select a span even when the generator abstains. Verified means corroborated by model signals, not independently proven. Scientific review uses an experimental classifier fitted on the SciFact training split (https://github.com/allenai/scifact). English verification is experimental; check all answers and abstentions against the originals. Exact excerpts can still be irrelevant or incorrect answers. Verify all interpretations and citations. Research session JSON contains private passages.
 
 Pro reader: quantized DeBERTa-v3-large SQuAD2 (see Verifier/qa/LICENSE in Pro).
 Standard reader: deepset/roberta-base-squad2, unchanged ONNX distribution https://huggingface.co/optimum/roberta-base-squad2 (CC BY 4.0 https://creativecommons.org/licenses/by/4.0/).

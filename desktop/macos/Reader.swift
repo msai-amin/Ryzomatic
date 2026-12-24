@@ -4,7 +4,9 @@ import UniformTypeIdentifiers
 
 final class ReaderDelegate: NSObject, NSApplicationDelegate {
     private var terminationSignal: DispatchSourceSignal?
-    private var stopping = false
+    enum Phase { case launching, ready, cancelling, persisting, stopping, stopped }
+    private(set) var phase = Phase.launching
+    func persisting() { phase = .persisting }
     private var saveFailed = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -20,6 +22,10 @@ final class ReaderDelegate: NSObject, NSApplicationDelegate {
         }
         source.resume()
         terminationSignal = source
+        phase = .ready
+#if NATIVE_QUIT_TEST
+        NativeQuitProbe.schedule()
+#endif
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -30,12 +36,14 @@ final class ReaderDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func prepareExit() {
-        guard !stopping else { return }
-        stopping = true
+        guard phase == .ready || phase == .launching else { return }
+        phase = .cancelling
         saveFailed = false
         NotificationCenter.default.post(name: .prepareReaderExit, object: self)
-        if saveFailed { stopping = false; return }
+        if saveFailed { phase = .ready; return }
+        phase = .stopping
         OwnedWorkers.shared.shutdown()
+        phase = .stopped
     }
 
     func failedToSave() {
@@ -57,7 +65,18 @@ struct Ryzomatic: App {
             Reader().frame(minWidth: 1020, minHeight: 640)
         }
         .defaultSize(width: 1320, height: 830)
-        .commands { SidebarCommands() }
+        .commands {
+            SidebarCommands()
+            CommandGroup(after: .saveItem) {
+                Button("Close Reader") {
+                    if let window = NSApp.keyWindow, window != NSApp.mainWindow || window.sheetParent != nil {
+                        window.performClose(nil)
+                    } else {
+                        NSApp.terminate(nil)
+                    }
+                }.keyboardShortcut("w", modifiers: .command)
+            }
+        }
     }
 }
 
@@ -211,12 +230,22 @@ struct Reader: View {
         .task {
             do {
                 try lease.claim(library.root)
+                try QuitJournal.recover(library)
                 books = try library.load()
                 desk = try Workspace.load(library)
                 if voice.hasPrefix("kokoro:") && !Speech.kokoro { voice = Speech.defaultVoice }
                 ready = true
                 selected = books.first(where: { $0.id.uuidString == lastBook })?.id ?? books.first?.id
+#if !NATIVE_QUIT_TEST
                 if Offline.available && !onboard { care = true }
+#endif
+                if let interrupted = try? ExportCheckpoint.load(library), let slot = books.firstIndex(where: { $0.id == interrupted.book }) {
+                    selected = interrupted.book
+                    books[slot].page = interrupted.page
+                    exported = nil
+                    problem = "Audiobook export interrupted on page \(interrupted.page+1). Open audiobook export to restart from this page. Check the destination before replacing it."
+                    try? ExportCheckpoint.clear(library)
+                }
                 if daily {
                     Task {
                         do {
@@ -327,8 +356,9 @@ struct Reader: View {
             resumeSave?.cancel()
             if ready {
                 do {
-                    try library.save(books)
-                    try desk.save(library)
+                    (notice.object as? ReaderDelegate)?.persisting()
+                    try QuitJournal.persist(books, desk, in: library)
+
                 } catch {
                     (notice.object as? ReaderDelegate)?.failedToSave()
                     problem = "Could not save before quitting: " + error.localizedDescription
@@ -510,6 +540,7 @@ struct Reader: View {
                     Button {
                         exportQueue.removeAll()
                         exportTask?.cancel()
+                        try? ExportCheckpoint.clear(library)
                         exported = nil
                     } label: { Image(systemName: "xmark.circle") }
                     .accessibilityLabel(exportTask == nil ? "Dismiss export" : "Cancel export queue")
@@ -562,11 +593,11 @@ struct Reader: View {
         let dictionary = Pronunciations(words)
         let total = pages?.upperBound ?? doc.pageCount
         if exportTask != nil {
-            exportQueue.append { render(reader, url, narrator, speed, dictionary, total) }
-        } else { render(reader, url, narrator, speed, dictionary, total) }
+            exportQueue.append { render(reader, url, narrator, speed, dictionary, total, book.id, pages?.lowerBound ?? page) }
+        } else { render(reader, url, narrator, speed, dictionary, total, book.id, pages?.lowerBound ?? page) }
     }
     private func render(_ reader: Narration, _ url: URL, _ narrator: String, _ speed: Double,
-                        _ dictionary: Pronunciations, _ total: Int) {
+                        _ dictionary: Pronunciations, _ total: Int, _ bookID: UUID, _ initialPage: Int) {
         exported = nil
         exportStatus = "Preparing audiobook..."
         exportTask = Task {
@@ -575,9 +606,13 @@ struct Reader: View {
                 if !exportQueue.isEmpty { let next = exportQueue.removeFirst(); next() }
             }
             do {
+                try ExportCheckpoint(book:bookID,page:initialPage).save(library)
+                var last = -1
                 try await Audiobook.export(reader, to: url, voice: narrator, rate: speed, dictionary: dictionary) { n in
+                    if last != n { last = n; try? ExportCheckpoint(book:bookID,page:n).save(library) }
                     exportStatus = "Exporting · Page \(n + 1) of \(total) · \(exportQueue.count) queued"
                 }
+                try ExportCheckpoint.clear(library)
                 exported = url
                 exportStatus = "Audiobook saved"
             } catch {
@@ -712,7 +747,7 @@ struct Reader: View {
                     Button("Start Ollama") { Task { await start() } }.disabled(starting)
                 }
                 HStack {
-                    Toggle("Strict Academic Mode 2.2", isOn: $strict).disabled(task != nil)
+                    Toggle("Strict Academic Mode 2.3", isOn: $strict).disabled(task != nil)
                     Button { reliability = true } label: { Image(systemName: "chart.bar.xaxis") }
                         .help("Evidence reliability")
                         .sheet(isPresented: $reliability) {
@@ -795,8 +830,8 @@ struct Reader: View {
         var failed = 0
         for (offset, book) in books.enumerated() where scans[book.id] == nil {
             guard !Task.isCancelled else { return }
-            while ProcessInfo.processInfo.thermalState == .critical {
-                progress = "Indexing paused for cooling"
+            while ProcessInfo.processInfo.thermalState == .critical || task != nil || speech.active {
+                progress = "Indexing paused"
                 do { try await Task.sleep(for: .seconds(5)) } catch { return }
             }
             if lowImpact && (ProcessInfo.processInfo.isLowPowerModeEnabled || ProcessInfo.processInfo.thermalState == .serious) {
@@ -874,6 +909,11 @@ struct Reader: View {
     }
     private func reveal(_ source: Evidence) {
         guard books.contains(where: { $0.id == source.book }) else { problem = "Source removed."; return }
+        if let origin = source.origin, let book = books.first(where: { $0.id == source.book }),
+           (try? Maintenance.hash(library.file(book))) != origin.digest {
+            problem = "Source changed since indexing. Reindex before following this citation."
+            return
+        }
         pendingQuote = source
         jump(source.book, source.page)
     }

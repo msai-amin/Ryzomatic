@@ -6,6 +6,7 @@ struct Evidence: Codable, Hashable {
     let quote: String
     let scanned: Bool
     var offset: Int? = nil
+    var origin: CitationOrigin? = nil
 
     func locate(in text: String) -> NSRange? {
         let source = text as NSString

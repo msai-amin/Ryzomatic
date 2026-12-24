@@ -6,6 +6,22 @@ actor CrossEncoder {
     private let script: String
     private init(script: String) { self.script = script }
     private var worker: Process?
+    private var idle: Task<Void,Never>?
+    private var generation = 0
+    private func unload(_ token: Int) {
+        guard generation == token else { return }
+        try? input.fileHandleForWriting.close()
+        worker = nil
+    }
+    private func scheduleUnload() {
+        generation += 1
+        let token = generation
+        idle?.cancel()
+        idle = Task { [weak self] in
+            do { try await Task.sleep(for:.seconds(180)) } catch { return }
+            await self?.unload(token)
+        }
+    }
     private var input = Pipe()
     private var output = Pipe()
 
@@ -26,6 +42,7 @@ actor CrossEncoder {
 
         try Task.checkCancellation()
         if worker?.isRunning != true { try start() }
+        defer { scheduleUnload() }
 
         try input.fileHandleForWriting.write(contentsOf: payload + Data([10]))
         var data = Data()
@@ -43,11 +60,11 @@ actor CrossEncoder {
 
     func rank(_ question: String, _ pool: [Evidence]) throws -> [Evidence] {
         guard !pool.isEmpty else { return [] }
-        let payload = try JSONSerialization.data(withJSONObject: [String(question.prefix(600)),pool.map { String($0.quote.prefix(1500)) }])
+        let payload = try JSONSerialization.data(withJSONObject: [String(question.prefix(600)),pool.map { String(PageLayout.searchText($0.quote).prefix(1500)) }])
         let scores = try JSONDecoder().decode([Double].self, from: exchange(payload))
         guard scores.count == pool.count else { throw LocalError("Incomplete reranking response.") }
         try Task.checkCancellation()
-        let ordered = pool.indices.filter { scores[$0] > -8 }.sorted { scores[$0] > scores[$1] }
+        let ordered = pool.indices.filter { scores[$0] > -10 }.sorted { scores[$0] - Double($0)*0.025 > scores[$1] - Double($1)*0.025 }
         return ordered.prefix(10).map { pool[$0] }
     }
 }

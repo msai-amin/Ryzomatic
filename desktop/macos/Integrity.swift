@@ -47,6 +47,16 @@ enum Integrity {
         if !words.isDisjoint(with: ["always","everyone","never","proves","guarantees"]) {
             flags.append("Check universal assumption against the sample")
         }
+        let design = #/\brandomi[sz]ed\b/#
+        if claim.lowercased().contains(design), !source.lowercased().contains(design),
+           !context.isDisjoint(with: ["observational","retrospective","survey"]) {
+            flags.append("Random assignment is not established by this study design")
+        }
+        let negative = #/\b(not (statistically )?significant|non-?significant)\b/#
+        if claim.lowercased().contains("significant"), !claim.lowercased().contains(negative),
+           source.lowercased().contains(negative) {
+            flags.append("Check significance against the reported outcome")
+        }
         if Project.direction(claim) * Project.direction(source) < 0 { flags.append("Possible opposite result") }
         return flags
     }

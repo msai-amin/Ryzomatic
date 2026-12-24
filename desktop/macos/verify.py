@@ -1,6 +1,7 @@
 """Offline span validation and claim classification. No model hub or network client."""
 import json
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -37,6 +38,7 @@ class Verifier:
         probs = np.exp(x - np.max(x))
         return dict(zip(self.labels, (probs / sum(probs)).tolist()))
 
+    @lru_cache(maxsize=96)
     def span(self, question, text):
         encoding, (start, end) = self.infer("qa", question, text)
         start, end = start[0], end[0]
@@ -51,7 +53,15 @@ class Verifier:
         a = context[i]
         offsets = encoding.offsets
         span = text[offsets[a][0]:offsets[a + width][1]].strip()
-        return {"span": span, "margin": float(scores[i, width] - start[0] - end[0])}
+        alternatives = []
+        for idx in np.argsort(scores.ravel())[-16:][::-1]:
+            row, length = np.unravel_index(idx,scores.shape)
+            token = context[row]
+            if token+length > context[-1]: continue
+            candidate = text[offsets[token][0]:offsets[token+length][1]].strip()
+            if candidate and candidate not in alternatives: alternatives.append(candidate)
+            if len(alternatives)==4: break
+        return {"span": span, "alternatives":alternatives, "margin": float(scores[i, width] - start[0] - end[0])}
 
     def check(self, question, texts):
         options = [dict(self.span(question, text), index=i) for i, text in enumerate(texts)]
@@ -72,22 +82,26 @@ def decide(signal, proposed, threshold):
 if __name__ == "__main__":
     verifier = Verifier(Path(__file__).resolve().parent)
     sys.path.insert(0,str(Path(__file__).resolve().parent))
-    from evidence923 import resolve, scientific
+    from evidence923 import scientific
+    from precision924 import decide924, screen
     def load(name):
         return json.loads(Path(__file__).with_name(name).read_text())
     calibration = load("calibration-std.json")
     if Path(__file__).with_name("calibration-pro.json").exists():
         calibration.update(load("calibration-pro.json"))
     science = load("science-weights.json")
+    profile = load("confidence.json")
     policy = json.loads(Path(__file__).with_name("policy.json").read_text())
     for line in sys.stdin.buffer:
         try:
             payload = json.loads(line)
-            if "claim" in payload:
+            if payload.get("screen"):
+                result = [screen(payload["query"],text) for text in payload["texts"]]
+            elif "claim" in payload:
                 result = (scientific(verifier,payload["claim"],payload["text"],science)
                           if payload.get("scientific") else verifier.nli(payload["text"],payload["claim"]))
             else:
-                result = resolve(verifier,payload["query"],payload["texts"],payload.get("proposed",""),policy,calibration)
+                result = decide924(verifier,payload["query"],payload["texts"],payload.get("proposed",""),policy,calibration,profile)
 
             print(json.dumps(result, allow_nan=False), flush=True)
         except Exception as error:

@@ -188,7 +188,7 @@ enum Offline {
             "HOME": home.path, "PATH": "/usr/bin:/bin", "TMPDIR": NSTemporaryDirectory(),
             "OLLAMA_HOST": "127.0.0.1:\(port)", "OLLAMA_NO_CLOUD": "1",
             "OLLAMA_MODELS": models.path,
-            "OLLAMA_NOPRUNE": "1", "OLLAMA_NUM_PARALLEL": "1", "OLLAMA_CONTEXT_LENGTH": "8192"
+            "OLLAMA_KEEP_ALIVE": "3m", "OLLAMA_NOPRUNE": "1", "OLLAMA_NUM_PARALLEL": "1", "OLLAMA_CONTEXT_LENGTH": "8192"
         ]
         try OwnedWorkers.shared.run(process)
         return process

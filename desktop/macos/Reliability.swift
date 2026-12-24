@@ -33,6 +33,13 @@ struct ReliabilityView: View {
                            let p = s.support, let o = s.opposition {
                             Text("Answerable \(a, format: .percent) · Relevant \(r, format: .percent) · Support \(p, format: .percent) · Opposition \(o, format: .percent)")
                         }
+                        if let origin = check.origin {
+                            Text("\(origin.method) · \(origin.section) · p. \(origin.label)")
+                            if let confidence = origin.confidence {
+                                Text("OCR confidence \(confidence, format: .percent)")
+                            }
+                            Text("Source SHA-256: \(origin.digest.prefix(16))…").font(.caption.monospaced())
+                        }
                         Text(check.reason).foregroundStyle(check.accepted ? Color.primary : .orange)
                         if let scores = check.scores, let rank = check.rank, let margin = check.margin {
                             Text("Passage \(rank) of \(check.candidates) · Reader margin \(margin, specifier: "%.2f") · Generator agreement: \(check.agreement ? "yes" : "no")")

@@ -77,12 +77,13 @@ import Foundation
                 sample += (0..<250).map { group[$0 * group.count / 250] }
             }
         }
-        let frozen = CommandLine.arguments.contains("--frozen")
+        let current = CommandLine.arguments.contains("--924")
+        let frozen = current || CommandLine.arguments.contains("--frozen")
         if frozen {
-            let ids = try JSONDecoder().decode([String].self, from: Data(contentsOf: URL(fileURLWithPath: "questions923.json")))
+            let ids = try JSONDecoder().decode([String].self, from: Data(contentsOf: URL(fileURLWithPath: current ? "questions924.json" : "questions923.json")))
             let byID = Dictionary(uniqueKeysWithValues: pairs.map { ($0.1.id,$0) })
             sample = ids.compactMap { byID[$0] }
-            guard Set(ids).count == 1000, sample.count == 1000 else { throw LocalError("Invalid frozen set") }
+            guard Set(ids).count == (current ? 2000 : 1000), sample.count == ids.count else { throw LocalError("Invalid frozen set") }
         }
         let trial = CommandLine.arguments.contains("--trial")
         if trial {

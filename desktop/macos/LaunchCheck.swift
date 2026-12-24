@@ -18,6 +18,9 @@ func launch(_ cycle: Int) throws -> Bool {
     process.executableURL = URL(fileURLWithPath: "/usr/bin/sandbox-exec")
     process.arguments = ["-p", policy, binary.path]
     process.environment = ["HOME":home.path, "CFFIXED_USER_HOME":home.path, "TMPDIR":home.path, "PATH":"/usr/bin:/bin"]
+    let probe = CommandLine.arguments.contains("--menu")
+    let request = home.appendingPathComponent("quit-request")
+    if probe { process.environment?["RYZOMATIC_TEST_REQUEST"] = request.path }
     let clock = ContinuousClock()
     let start = clock.now
     try process.run()
@@ -37,13 +40,18 @@ func launch(_ cycle: Int) throws -> Bool {
     }
     if let elapsed { print("METRIC first window:", elapsed) }
     else { print("No full-size app window detected") }
+    var forced = false
     let launched = file.fileExists(atPath: home.appendingPathComponent("Library/Application Support/Ryzomatic/.reader.lock").path)
     print("Isolated library opened:", launched)
     if process.isRunning {
         let pid = process.processIdentifier
         let keyboard = cycle < 2 && CGPreflightPostEventAccess()
         var route = "application"
-        if keyboard {
+        if probe {
+            let key = cycle.isMultiple(of:2) ? "q" : "w"
+            route = "Command-" + key.uppercased()
+            try key.write(to:request,atomically:true,encoding:.utf8)
+        } else if keyboard {
             route = cycle == 0 ? "Command-Q" : "Command-W"
             let key: CGKeyCode = cycle == 0 ? 12 : 13
             for down in [true,false] {
@@ -60,6 +68,7 @@ func launch(_ cycle: Int) throws -> Bool {
         print("Request:",route)
         for _ in 0..<150 where process.isRunning { Thread.sleep(forTimeInterval: 0.02) }
         if process.isRunning {
+            forced = true
             print("Fallback:",route)
             process.terminate()
             for _ in 0..<150 where process.isRunning { Thread.sleep(forTimeInterval: 0.02) }
@@ -75,7 +84,7 @@ func launch(_ cycle: Int) throws -> Bool {
     print("Saved both files:", saved)
     try? file.removeItem(at: home)
     print("Exit status:", process.terminationStatus)
-    return launched && elapsed != nil && saved && process.terminationStatus == 0
+    return launched && elapsed != nil && saved && process.terminationStatus == 0 && !forced
 }
 let count = CommandLine.arguments.count > 2 ? Int(CommandLine.arguments[2]) ?? 1 : 1
 var successes = 0

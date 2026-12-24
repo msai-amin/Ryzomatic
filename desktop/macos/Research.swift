@@ -7,6 +7,8 @@ struct Passage: Codable, Sendable {
     let page: Int
     let text: String
     let vector: [Float]
+    var start: Int? = nil
+    var origin: CitationOrigin? = nil
     let scanned: Bool
 }
 
@@ -29,6 +31,8 @@ actor Research {
     private lazy var embedding = NLEmbedding.sentenceEmbedding(for: .english)
     func passages(_ id: UUID) -> [Passage] { data[id] ?? [] }
     private var lexical = BM25()
+    private var digests: [UUID:String] = [:]
+    private var vectors: [String:[Float]] = [:]
     private var data: [UUID: [Passage]] = [:]
     private struct Query: Hashable { let text: String; let books: Set<UUID>? }
     private var recent: [Query:[Hit]] = [:]
@@ -54,6 +58,7 @@ actor Research {
         library.root.appendingPathComponent("\(id).research.plist")
     }
     private struct Archive: Codable {
+        let digest: String
         let revision: Int
         var modified: Date?
         let passages: [Passage]
@@ -109,35 +114,55 @@ actor Research {
         let file = cache(library, book.id)
         let revision = embedding?.revision ?? -1
         let modified = try library.file(book).resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-        var rows = data[book.id]
+        let digest = try Maintenance.hash(library.file(book))
+        let changed = digests[book.id] != digest
+        var rows = changed ? nil : data[book.id]
         if rows == nil, let bytes = try? Data(contentsOf: file),
-           let archive = try? PropertyListDecoder().decode(Archive.self, from: bytes), archive.revision == revision, archive.modified == nil || archive.modified == modified {
+           let archive = try? PropertyListDecoder().decode(Archive.self, from: bytes), archive.revision == revision, archive.digest == digest {
             rows = archive.passages
         }
         if rows == nil || rescan != nil {
             let doc = try library.read(book)
             let full = rows == nil
+            var section = "Body"
             var fresh = (rows ?? []).filter { $0.page != rescan }
             for n in 0..<doc.pageCount where full || n == rescan {
                 try Task.checkCancellation()
                 try autoreleasepool {
                     guard let page = doc.page(at: n) else { return }
-                    let native = page.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                    let scan = native.isEmpty || n == rescan
-                    let text = scan ? try Self.recognize(page) : native
-                    if n == rescan && text.isEmpty { throw LocalError("No text recognized on page \(n + 1).") }
-                    for chunk in chunks(text) {
-                        try Task.checkCancellation()
-                        fresh.append(Passage(page: n, text: chunk, vector: encode(chunk), scanned: scan))
+                    let raw = page.string ?? ""
+                    let scan = raw.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || n == rescan
+                    let ocr = scan ? try Self.scan(page) : nil
+                    let text = ocr?.0 ?? raw
+                    if n == rescan && text.isEmpty { throw LocalError("No text recognized on page \(n+1).") }
+                    let pdf = book.ext.lowercased()=="pdf"
+                    let blocks = pdf && !scan ? PageLayout.blocks(page,text:text,section:&section)
+                        : [PageLayout.Block(range:NSRange(location:0,length:text.utf16.count),section:section)]
+                    for block in blocks {
+                        var offset = block.range.location
+                        for chunk in chunks((text as NSString).substring(with:block.range)) {
+                            try Task.checkCancellation()
+                            let range = NSRange(location:offset,length:chunk.utf16.count)
+                            let selections = pdf && !scan ? page.selection(for:range)?.selectionsByLine() ?? [] : []
+                            let boxes = selections.map { CitationOrigin.Box($0.bounds(for:page)) }
+                            let origin = CitationOrigin(digest:digest,label:page.label ?? String(n+1),section:block.section,
+                                method:scan ? "OCR" : (pdf ? "PDFKit" : "Text"),confidence:ocr?.1,boxes:boxes)
+                            let clean = PageLayout.searchText(chunk)
+                            let vector = vectors[clean] ?? encode(clean)
+                            if vectors.count > 2048 { vectors.removeAll(keepingCapacity:true) }
+                            vectors[clean] = vector
+                            fresh.append(Passage(page:n,text:chunk,vector:vector,start:offset,origin:origin,scanned:scan))
+                            offset += range.length
+                        }
                     }
                 }
             }
             try Task.checkCancellation()
-            try PropertyListEncoder().encode(Archive(revision: revision, modified: modified, passages: fresh)).write(to: file, options: .atomic)
+            try PropertyListEncoder().encode(Archive(digest:digest, revision: revision, modified: modified, passages: fresh)).write(to: file, options: .atomic)
             rows = fresh
         }
         let passages = rows ?? []
-        if data[book.id] == nil || rescan != nil { summarize(passages, id: book.id) }
+        if changed || rescan != nil { summarize(passages, id: book.id); digests[book.id] = digest }
         var scans: [Int:String] = [:]
         for row in passages where row.scanned { scans[row.page, default: ""] += row.text }
         return scans
@@ -145,6 +170,7 @@ actor Research {
     func remove(_ id: UUID, in library: Library) throws {
         recent.removeAll()
         lexical.remove(id)
+        digests[id] = nil
         data[id] = nil
         summaries[id] = nil
         let file = cache(library, id)
@@ -177,7 +203,12 @@ actor Research {
     func expanded(_ query: String, within ids: Set<UUID>) throws -> [Evidence] {
         guard ids.isSubset(of: Set(data.keys)) else { throw LocalError("Finish indexing before searching the library.") }
         let focus = Finding.keywords(query).sorted().joined(separator: " ")
-        let variations = [query, focus] + Finding.parts(query).filter { $0 != query }
+        let lower = query.lowercased()
+        let target = lower.contains("limitation") ? "Limitations" :
+            (lower.contains("method") || lower.contains("sample size") ? "Methods" :
+            (lower.contains("score") || lower.contains("result") ? "Results" : ""))
+        var variations = [query, focus] + Finding.parts(query).filter { $0 != query }
+        if !target.isEmpty { variations.append(focus+" "+target.lowercased()) }
         var scores: [String:Double] = [:]
         var best: [String:Hit] = [:]
         var seen = Set<String>()
@@ -200,8 +231,15 @@ actor Research {
                 }
             }
         }
+        for (key,hit) in best {
+            guard let row = data[hit.book]?.first(where: { $0.page==hit.page && $0.text==hit.excerpt }) else { continue }
+            if row.origin?.section == "References" && !lower.contains("reference") { scores[key] = nil }
+            else if row.origin?.section == target { scores[key,default:0] += 0.008 }
+            else if lower.contains("table") && row.origin?.section=="Table" { scores[key,default:0] += 0.012 }
+        }
         let ranked = scores.keys.sorted { scores[$0] == scores[$1] ? $0 < $1 : scores[$0]! > scores[$1]! }
-        return ranked.prefix(60).compactMap { key in
+        let limit = query.split(separator:" ").count > 14 || !target.isEmpty ? 72 : 48
+        return ranked.prefix(limit).compactMap { key in
             guard let h = best[key], let rows = data[h.book] else { return nil }
             let samePage = rows.filter { $0.page == h.page }
             guard let i = samePage.firstIndex(where: { $0.text == h.excerpt }) else { return nil }
@@ -211,12 +249,16 @@ actor Research {
             while lower > 0 || upper < samePage.count {
                 let before = lower > 0 && (upper == samePage.count || i-lower < upper-i)
                 let neighbor = samePage[before ? lower-1 : upper].text
+                let a = samePage[before ? lower-1 : upper-1], b = samePage[before ? lower : upper]
+                if a.origin?.section != b.origin?.section || (a.start ?? 0)+a.text.utf16.count != b.start { break }
                 if neighbor.count > budget { break }
                 budget -= neighbor.count
                 if before { lower -= 1 } else { upper += 1 }
             }
             let range = lower..<upper
-            return Evidence(book: h.book, page: h.page, quote: samePage[range].map(\.text).joined(), scanned: h.scanned)
+            var origin = samePage[lower].origin
+            origin?.boxes = samePage[range].flatMap { $0.origin?.boxes ?? [] }
+            return Evidence(book: h.book, page: h.page, quote: samePage[range].map(\.text).joined(), scanned: h.scanned, offset:samePage[lower].start, origin:origin)
         }
     }
 

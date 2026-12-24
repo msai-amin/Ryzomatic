@@ -153,15 +153,33 @@ enum Acceptance {
     }
 
     static func corpus(_ research: Research) async throws -> (Library,[Book]) {
-        let base = URL(fileURLWithPath: ".build/923")
+        let base = URL(fileURLWithPath: ".build/924")
         let directory = base.appendingPathComponent("papers")
         let urls = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "pdf" }.sorted { $0.path < $1.path }
-        try require(urls.count == 50, "Expected 50 academic PDFs")
+        try require(urls.count == 100, "Expected 100 academic PDFs")
         let library = Library(root: base.appendingPathComponent("PaperLibrary"))
         _ = try library.load()
         var books: [Book] = []
-        var pages = 0, traced = 0
+        if CommandLine.arguments.contains("--index-corpus") {
+            try await withThrowingTaskGroup(of: Void.self) { group in
+                for (i,url) in urls.enumerated() {
+                    if i >= 4 { try await group.next() }
+                    group.addTask {
+                        var b = Book(name:url.lastPathComponent, ext:"pdf")
+                        b.id = UUID(uuidString:String(format:"00000000-0000-0000-0000-%012d",i+1))!
+                        if !FileManager.default.fileExists(atPath:library.file(b).path) {
+                            try FileManager.default.copyItem(at:url,to:library.file(b))
+                        }
+                        _ = try await Research().index(b,in:library)
+                        print("Cached",url.lastPathComponent)
+                        fflush(stdout)
+                    }
+                }
+                try await group.waitForAll()
+            }
+        }
+        var pages = 0, traced = 0, probes = 0
         for (i,url) in urls.enumerated() {
             var book = Book(name: url.lastPathComponent, ext: "pdf")
             book.id = UUID(uuidString: String(format:"00000000-0000-0000-0000-%012d",i+1))!
@@ -175,9 +193,18 @@ enum Acceptance {
             pages += doc.pageCount
             if doc.page(at: row.page)?.string?.contains(row.text) == true { traced += 1 }
             books.append(book)
+            for passage in [row,passages[passages.count/2]] {
+                let citation = Evidence(book:book.id,page:passage.page,quote:passage.text,scanned:passage.scanned,
+                                        offset:passage.start,origin:passage.origin)
+                if let page = doc.page(at:passage.page), let text = page.string,
+                   let range = citation.locate(in:text), range.location == passage.start,
+                   let match = page.selection(for:range), !match.bounds(for:page).isEmpty,
+                   passage.origin?.boxes.isEmpty == false { probes += 1 }
+            }
             print("Indexed",books.count,book.name,doc.pageCount)
             fflush(stdout)
         }
+        print("METRIC locations",probes,"of",books.count*2)
         print("METRIC corpus",books.count,"pages",pages,"first passages located",traced)
         return (library,books)
     }

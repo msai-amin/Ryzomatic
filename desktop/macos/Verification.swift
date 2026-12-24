@@ -21,6 +21,7 @@ struct EvidenceCheck: Codable, Equatable {
     var explanation: String?
     var category: String?
     var signals: ConfidenceSignals?
+    var origin: CitationOrigin?
     var reason: String {
         if let explanation { return explanation }
         if candidates == 0 { return "No passages retrieved" }
@@ -71,9 +72,15 @@ extension CrossEncoder {
         return try JSONDecoder().decode(InferenceScores.self, from: exchange(payload))
     }
 
+    func preflight(_ query: String, _ candidates: [Evidence]) throws -> [String] {
+        let payload: [String:Any] = ["screen":true, "query":String(query.prefix(800)),
+                                     "texts":candidates.prefix(5).map { String($0.quote.prefix(1800)) }]
+        return try JSONDecoder().decode([String].self,from:exchange(JSONSerialization.data(withJSONObject:payload)))
+    }
+
     func verify(_ question: String, candidates: [Evidence], proposal: String) throws -> (SpanDecision, InferenceScores) {
         let payload: [String:Any] = ["query": String(question.prefix(800)), "proposed": proposal,
-                                      "texts": candidates.prefix(4).map { String($0.quote.prefix(1800)) }]
+                                      "texts": candidates.prefix(5).map { String($0.quote.prefix(1800)) }]
         let data = try exchange(JSONSerialization.data(withJSONObject: payload))
         let decoder = JSONDecoder()
         return try (decoder.decode(SpanDecision.self, from: data), decoder.decode(InferenceScores.self, from: data))
@@ -88,10 +95,12 @@ extension Ollama {
                                    scores: nil, agreement: false, accepted: false, category: "Insufficient")]
             return result
         }
-        let draft = try await proposeSpan(model: model, question: question, scope: scope, candidates: candidates)
+        let reasons = try await CrossEncoder.verifier.preflight(question, candidates)
+        let admissible = zip(candidates,reasons).compactMap { $1.isEmpty ? $0 : nil }
+        let draft = try await proposeSpan(model: model, question: question, scope: scope, candidates: admissible)
         let proposal = draft.direct == true ? draft.answer : ""
         let (decision, scores) = try await CrossEncoder.verifier.verify(question, candidates: candidates, proposal: proposal)
-        guard candidates.prefix(4).indices.contains(decision.index) else { throw LocalError("Invalid verification source.") }
+        guard candidates.prefix(5).indices.contains(decision.index) else { throw LocalError("Invalid verification source.") }
         let source = candidates[decision.index]
         let accepted = !decision.answer.isEmpty && decision.answer == decision.span &&
             source.quote.prefix(1800).range(of: decision.answer, options: .literal) != nil
@@ -99,7 +108,7 @@ extension Ollama {
             result = Finding(question: question, scope: scope, answer: decision.answer, sources: [source], direct: true)
         }
         var reason = decision.reason
-        for alternative in decision.alternatives ?? [] where candidates.prefix(4).indices.contains(alternative.index) {
+        for alternative in decision.alternatives ?? [] where candidates.prefix(5).indices.contains(alternative.index) {
             let e = candidates[alternative.index]
             if e.quote.contains(alternative.span) {
                 reason += " · p. \(e.page+1): \(alternative.span.prefix(120))"
@@ -111,7 +120,7 @@ extension Ollama {
                                margin: decision.margin, scores: scores,
                                agreement: decision.generated == true && decision.extracted == true,
                                accepted: accepted, confidence: decision.confidence, explanation: reason,
-                               category: decision.category, signals: signals)]
+                               category: decision.category, signals: signals, origin: source.origin)]
         return result
     }
 }

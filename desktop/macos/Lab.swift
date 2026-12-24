@@ -125,6 +125,38 @@ extension Ollama {
     }
 }
 
+struct QuitJournal: Codable {
+    let books: [Book]
+    let workspace: Workspace
+    let previousWorkspace: String?
+    static func file(_ library: Library) -> URL { library.root.appendingPathComponent("pending-quit.json") }
+
+    static func persist(_ books: [Book], _ workspace: Workspace, in library: Library) throws {
+        let target = library.root.appendingPathComponent("workspace.json")
+        let snapshot = QuitJournal(books:books,workspace:workspace,previousWorkspace:try? Maintenance.hash(target))
+        let file = file(library)
+        try JSONEncoder().encode(snapshot).write(to:file,options:.atomic)
+        try library.save(books)
+        try workspace.save(library)
+        guard try library.load()==books, try Workspace.load(library)==workspace else {
+            throw LocalError("Could not verify the saved workspace.")
+        }
+        try FileManager.default.removeItem(at:file)
+    }
+
+    static func recover(_ library: Library) throws {
+        let file = file(library)
+        guard FileManager.default.fileExists(atPath:file.path) else { return }
+        let snapshot = try JSONDecoder().decode(Self.self,from:Data(contentsOf:file))
+        let target = library.root.appendingPathComponent("workspace.json")
+        // Complete only a split write. Never roll back a newer workspace.
+        if try library.load()==snapshot.books, (try? Maintenance.hash(target))==snapshot.previousWorkspace {
+            try snapshot.workspace.save(library)
+        }
+        try FileManager.default.removeItem(at:file)
+    }
+}
+
 enum Recovery {
     static func read<T: Decodable>(_ type: T.Type, at url: URL) throws -> T? {
         let fm = FileManager.default

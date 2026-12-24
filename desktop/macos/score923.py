@@ -8,20 +8,25 @@ from evidence923 import resolve
 from fit923 import norm
 
 ed=sys.argv[1]
-root=Path(".build/923/data")
+latest="--924" in sys.argv
+if latest:
+    import copy
+    from precision924 import decide924
+    profile=json.loads(Path("confidence-"+ed+".json").read_text())
+root=Path(".build/924/data" if latest else ".build/923/data")
 std=Verifier(".build/921")
 v=std if ed=="std" else Verifier(".build/922/proModels")
 cal=json.loads(Path("calibration-std.json").read_text())
 if ed=="pro": cal.update(json.loads(Path("calibration-pro.json").read_text()))
 policy=json.loads(Path("policy-"+ed+".json").read_text())
 path=root/"frozen"/("qwen3-8b.json" if ed=="pro" else "llama3.2-1b.json")
-ids=json.loads(Path("questions923.json").read_text())
+ids=json.loads(Path("questions924.json" if latest else "questions923.json").read_text())
 pages=[p for a in json.loads((root/"dev-v2.0.json").read_text())["data"] for p in a["paragraphs"]]
 i=0
-deadline=time.monotonic()+1800
-with open("results923-"+ed+".csv","w",newline="") as f:
+deadline=time.monotonic()+5400
+with open(("results924-" if latest else "results923-")+ed+".csv","w",newline="") as f:
     w=csv.writer(f,lineterminator="\n")
-    w.writerow("id missing exact921 refused921 exact922 refused922 exact refused trace confidence category".split())
+    w.writerow("id missing exact921 refused921 exact922 refused922 exact refused trace confidence category".split() + (["exact923","refused923"] if latest else []))
     while i<len(ids):
         rows=json.loads(path.read_text())
         if i>=len(rows):
@@ -37,11 +42,13 @@ with open("results923-"+ed+".csv","w",newline="") as f:
             a=decide(std.check(query,[text]),proposal,3)
             opts=options(v,query,[text],proposal)
             b=choose(opts,policy)["answer"]
-            decision=resolve(v,query,[text],proposal,policy,cal,opts)
+            previous=resolve(v,query,[text],proposal,policy,cal,copy.deepcopy(opts) if latest else opts)
+            decision=decide924(v,query,[text],proposal,policy,cal,profile,opts) if latest else previous
+            prev=previous["answer"]
             c=decision["answer"]
             flags=[n for s in (a,b,c) for n in (int(bool(s) and norm(s) in gold),int(not s))]
             w.writerow([r["id"],int(q["is_impossible"]),*flags,int(bool(c) and c in text),
-                        round(decision["confidence"],6),decision["category"]])
+                        round(decision["confidence"],6),decision["category"]]+([int(bool(prev) and norm(prev) in gold),int(not prev)] if latest else []))
             i+=1
             if i%50==0: f.flush()
 print(ed,i)

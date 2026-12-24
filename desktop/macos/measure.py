@@ -17,6 +17,10 @@ edition = sys.argv[3] if len(sys.argv)>3 else None
 v = Verifier(Path(".build/922/proModels") if edition=="pro" else base)
 if edition:
     from evidence923 import resolve, scientific
+    latest = "--924" in sys.argv
+    if latest:
+        from precision924 import decide924
+        profile = json.loads((here/("confidence-"+edition+".json")).read_text())
     cal = json.loads((here/"calibration-std.json").read_text())
     if edition=="pro": cal.update(json.loads((here/"calibration-pro.json").read_text()))
     weights = json.loads((here/"science-weights.json").read_text())
@@ -59,14 +63,15 @@ def science():
     for name, group in [("QASPER",questions), ("SciQ",simple)]:
         for key, question, context, expected in group[:100]:
             if edition:
-                answer = resolve(v,question[:800],[context[:1800]],"",policy,cal)["answer"]
+                args = (v,question[:800],[context[:1800]],"",policy,cal)
+                answer = (decide924(*args,profile) if latest else resolve(*args))["answer"]
             else:
                 result = v.check(question, [context])
                 answer = decide(result, "", threshold)
             rows.append([name,key,"extractive", "answered" if answer else "abstained", int(norm(answer)==norm(expected))])
         subset = [r for r in rows if r[0] == name]
         print(name, len(subset), sum(x[-1] for x in subset), flush=True)
-    with (Path("science923-"+edition+".csv") if edition else root / "science.csv").open("w", newline="") as f:
+    with (Path(("science924-" if latest else "science923-")+edition+".csv") if edition else root / "science.csv").open("w", newline="") as f:
         writer = csv.writer(f,lineterminator="\n")
         writer.writerow(["dataset","id","target","decision","correct"])
         writer.writerows(rows)

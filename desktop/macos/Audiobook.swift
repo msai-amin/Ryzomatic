@@ -1,5 +1,23 @@
 import AVFoundation
 
+struct ExportCheckpoint: Codable {
+    let book: UUID
+    let page: Int
+    static func url(_ library: Library) -> URL { library.root.appendingPathComponent("export-progress.json") }
+    func save(_ library: Library) throws {
+        try JSONEncoder().encode(self).write(to: Self.url(library),options:.atomic)
+    }
+    static func clear(_ library: Library) throws {
+        if FileManager.default.fileExists(atPath:url(library).path) {
+            try FileManager.default.removeItem(at:url(library))
+        }
+    }
+    static func load(_ library: Library) throws -> Self? {
+        guard FileManager.default.fileExists(atPath:url(library).path) else { return nil }
+        return try JSONDecoder().decode(Self.self,from:Data(contentsOf:url(library)))
+    }
+}
+
 // The bundled worker emits mono, signed 16-bit PCM in a standard WAV header.
 // Encode each sentence immediately rather than retaining a book of PCM in RAM.
 actor AACWriter {

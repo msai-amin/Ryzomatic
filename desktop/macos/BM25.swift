@@ -28,7 +28,7 @@ struct BM25 {
         remove(id)
         for row in rows {
             let page = Page(book: id, number: row.page)
-            for token in tokenize(row.text) {
+            for token in tokenize(PageLayout.searchText(row.text)) {
                 postings[token, default: [:]][page, default: 0] += 1
                 vocabulary[id, default: [:]][row.page, default: []].insert(token)
                 lengths[page, default: 0] += 1
