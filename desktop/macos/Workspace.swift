@@ -26,6 +26,7 @@ struct Finding: Codable, Identifiable, Equatable {
     let answer: String
     let sources: [Evidence]
     var direct: Bool?
+    var checks: [EvidenceCheck]?
 
     struct Draft: Decodable {
         let answer: String
@@ -114,7 +115,7 @@ extension Ollama {
             }
             return result.answer + " " + refs.joined(separator: " ")
         }.joined(separator: "\n\n")
-        return Finding(question: question, scope: scope, answer: text, sources: sources)
+        return Finding(question: question, scope: scope, answer: text, sources: sources, checks: results.flatMap { $0.checks ?? [] })
     }
     func grounded(model: String, question: String, scope: String, candidates: [Evidence]) async throws -> Finding {
         if Self.strict { return try await extract(model: model, question: question, scope: scope, candidates: candidates) }

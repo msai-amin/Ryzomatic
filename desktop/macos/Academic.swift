@@ -15,7 +15,7 @@ extension Ollama {
     static var strict: Bool { UserDefaults.standard.bool(forKey: "strictAcademic") }
     static let refusal = "Not enough evidence in these sources."
     static let extractOptions: [String:Double] = ["num_ctx":8192, "num_predict":96, "temperature":0, "seed":42]
-    func extract(model: String, question: String, scope: String, candidates: [Evidence]) async throws -> Finding {
+    func proposeSpan(model: String, question: String, scope: String, candidates: [Evidence]) async throws -> Finding {
         let missing = Finding(question: question, scope: scope, answer: Self.refusal, sources: [])
         guard !candidates.isEmpty else { return missing }
         let system = """

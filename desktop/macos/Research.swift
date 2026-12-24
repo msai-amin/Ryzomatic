@@ -28,6 +28,7 @@ struct Connection: Identifiable {
 actor Research {
     private lazy var embedding = NLEmbedding.sentenceEmbedding(for: .english)
     func passages(_ id: UUID) -> [Passage] { data[id] ?? [] }
+    private var lexical = BM25()
     private var data: [UUID: [Passage]] = [:]
     private struct Query: Hashable { let text: String; let books: Set<UUID>? }
     private var recent: [Query:[Hit]] = [:]
@@ -100,6 +101,7 @@ actor Research {
         let ranked = frequency.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }
         summaries[id] = (normalized(sum), Set(ranked.prefix(60).map(\.key)))
         recent.removeAll()
+        lexical.replace(id, rows: rows)
         data[id] = rows
     }
     func index(_ book: Book, in library: Library, rescan: Int? = nil) throws -> [Int:String] {
@@ -142,6 +144,7 @@ actor Research {
     }
     func remove(_ id: UUID, in library: Library) throws {
         recent.removeAll()
+        lexical.remove(id)
         data[id] = nil
         summaries[id] = nil
         let file = cache(library, id)
@@ -166,7 +169,7 @@ actor Research {
                 if hits[hit.id]?.score ?? 0 < score { hits[hit.id] = hit }
             }
         }
-        let result = Array(hits.values.sorted { $0.score > $1.score }.prefix(100))
+        let result = Array(hits.values.sorted { $0.score == $1.score ? $0.id < $1.id : $0.score > $1.score }.prefix(100))
         if recent.count >= 16 { recent.removeAll(keepingCapacity: true) }
         recent[key] = result
         return result
@@ -180,18 +183,39 @@ actor Research {
         var seen = Set<String>()
         for variant in variations where !variant.isEmpty && seen.insert(variant).inserted {
             try Task.checkCancellation()
-            for (rank, hit) in search(variant, within: ids).prefix(48).enumerated() {
-                scores[hit.id, default: 0] += 1 / Double(12 + rank)
+            for (rank, hit) in search(variant, within: ids).prefix(80).enumerated() {
+                scores[hit.id, default: 0] += 1 / Double(60 + rank)
                 if best[hit.id] == nil { best[hit.id] = hit }
             }
         }
-        let ranked = scores.keys.sorted { scores[$0]! > scores[$1]! }
-        return ranked.prefix(24).compactMap { key in
+        let terms = Finding.keywords(query)
+        for (rank, pair) in try lexical.rank(query, within: ids).prefix(100).enumerated() {
+            let key = "\(pair.0.book):\(pair.0.number)"
+            scores[key, default: 0] += 2.5 / Double(60 + rank)
+            if best[key] == nil, let rows = data[pair.0.book] {
+                let page = rows.filter { $0.page == pair.0.number }
+                let row = page.max { terms.intersection(words($0.text)).count < terms.intersection(words($1.text)).count }
+                if let row {
+                    best[key] = Hit(book: pair.0.book, page: row.page, excerpt: row.text, score: Float(pair.1), scanned: row.scanned)
+                }
+            }
+        }
+        let ranked = scores.keys.sorted { scores[$0] == scores[$1] ? $0 < $1 : scores[$0]! > scores[$1]! }
+        return ranked.prefix(60).compactMap { key in
             guard let h = best[key], let rows = data[h.book] else { return nil }
             let samePage = rows.filter { $0.page == h.page }
             guard let i = samePage.firstIndex(where: { $0.text == h.excerpt }) else { return nil }
             // Preserve exact source characters; expand to adjacent chunks on the same page.
-            let range = max(0, i-1)..<min(samePage.count, i+2)
+            var lower = i, upper = i+1
+            var budget = 1320 - h.excerpt.count
+            while lower > 0 || upper < samePage.count {
+                let before = lower > 0 && (upper == samePage.count || i-lower < upper-i)
+                let neighbor = samePage[before ? lower-1 : upper].text
+                if neighbor.count > budget { break }
+                budget -= neighbor.count
+                if before { lower -= 1 } else { upper += 1 }
+            }
+            let range = lower..<upper
             return Evidence(book: h.book, page: h.page, quote: samePage[range].map(\.text).joined(), scanned: h.scanned)
         }
     }

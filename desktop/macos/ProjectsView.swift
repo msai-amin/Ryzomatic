@@ -287,7 +287,7 @@ struct ProjectsView: View {
                     run("Checking indexed pages") {
                         let report = try await engine.audit(project.manuscript, books: books, papers: papers)
                         try Task.checkCancellation()
-                        audit = report
+                        audit = Offline.available ? try await CrossEncoder.verifier.assess(report) : report
                         if report.isEmpty { error = "No citations or candidate claims identified." }
                     }
                 }.disabled(project.manuscript.isEmpty).buttonStyle(.borderedProminent)

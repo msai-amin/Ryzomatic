@@ -1,0 +1,38 @@
+import SwiftUI
+
+struct ReliabilityView: View {
+    @Environment(\.dismiss) private var dismiss
+    let findings: [Finding]
+
+    var body: some View {
+        let rows = findings.flatMap { $0.checks ?? [] }
+        let accepted = rows.filter(\.accepted)
+        let supported = accepted.filter { $0.scores?.verdict == "Supported" }.count
+        let conflicts = rows.filter { $0.scores?.verdict == "Contradicted" }.count
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Evidence reliability").font(.title2.bold())
+                Spacer()
+                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+            }
+            if rows.isEmpty {
+                ContentUnavailableView("No Strict 2.0 checks yet", systemImage: "chart.bar.xaxis")
+            } else {
+                Text("Evidence coverage: \(accepted.count)/\(rows.count) answered  ·  \(supported) supported by NLI  ·  \(conflicts) potential conflicts")
+                Text("Reader margin compares the best span with no answer. NLI estimates support for the question and span, not factual accuracy.")
+                    .foregroundStyle(.secondary)
+                List(rows.indices.reversed(), id: \.self) { index in
+                    let check = rows[index]
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(check.question).bold()
+                        Text(check.reason).foregroundStyle(check.accepted ? Color.primary : .orange)
+                        if let scores = check.scores, let rank = check.rank, let margin = check.margin {
+                            Text("Passage \(rank) of \(check.candidates) · Reader margin \(margin, specifier: "%.2f") · Generator agreement: \(check.agreement ? "yes" : "no")")
+                            Text("NLI: \(scores.verdict) · Support \(scores.entailment, format: .percent.precision(.fractionLength(0))) · Conflict \(scores.contradiction, format: .percent.precision(.fractionLength(0)))")
+                        }
+                    }.padding(.vertical, 5)
+                }
+            }
+        }.padding(22).frame(width: 650, height: 480)
+    }
+}

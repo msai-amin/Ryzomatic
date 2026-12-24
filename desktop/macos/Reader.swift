@@ -61,6 +61,7 @@ struct Reader: View {
     @State private var pdf = PDFView()
     @State private var books: [Book] = []
     @State private var desk = Workspace()
+    @State private var reliability = false
     @State private var filter = LibraryFilter.all
     @State private var chatScope = "library"
     @State private var editingMark: Highlight?
@@ -655,7 +656,14 @@ struct Reader: View {
                 if !connected && !starting {
                     Button("Start Ollama") { Task { await start() } }.disabled(starting)
                 }
-                Toggle("Strict Academic Mode", isOn: $strict).disabled(task != nil)
+                HStack {
+                    Toggle("Strict Academic Mode 2.0", isOn: $strict).disabled(task != nil)
+                    Button { reliability = true } label: { Image(systemName: "chart.bar.xaxis") }
+                        .help("Evidence reliability")
+                        .sheet(isPresented: $reliability) {
+                            ReliabilityView(findings: desk.findings + (desk.lab?.run?.findings ?? []))
+                        }
+                }
                 Picker("Sources", selection: $chatScope) {
                     Text("Whole library").tag("library")
                     Text("Current document").tag("document")

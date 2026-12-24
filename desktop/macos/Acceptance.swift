@@ -152,7 +152,33 @@ enum Acceptance {
         fflush(stdout)
     }
 
+    static func verification(_ client: Ollama) async throws {
+        let text = "The museum is in London."
+        let evidence = Evidence(book: UUID(), page: 0, quote: text, scanned: false)
+        var index = BM25()
+        index.replace(evidence.book, rows: [.init(page: 0, text: text, vector: [], scanned: false)])
+        try require(try index.rank("London", within: [evidence.book]).count == 1, "Missing posting")
+        try require(try index.rank("London", within: []).isEmpty, "Scope leak")
+        index.replace(evidence.book, rows: [])
+        try require(try index.rank("London", within: [evidence.book]).isEmpty, "Stale posting")
+        for (claim, label) in [(text,"Supported"),("The museum is not in London.","Contradicted"),
+                                ("The museum is blue.","Insufficient evidence")] {
+            let scores = try await CrossEncoder.verifier.classify(claim, evidence: text)
+            try require(scores.verdict == label, "Incorrect NLI verdict: " + scores.verdict)
+        }
+        for (question, expected) in [("Where is the museum?", "London"), ("Who founded the museum?", Ollama.refusal)] {
+            let finding = try await client.extract(model: "llama3.2:1b", question: question, scope: "fixture", candidates: [evidence])
+            let answered = expected != Ollama.refusal
+            try require(finding.answer == expected && finding.sources == (answered ? [evidence] : []), "Strict span or refusal failed")
+            try require(finding.checks?.first?.accepted == answered, "Reliability mismatch")
+            let restored = try JSONDecoder().decode(Finding.self, from: JSONEncoder().encode(finding))
+            try require(restored == finding, "Verification persistence failed")
+        }
+        print("METRIC BM25 replacement, scope, NLI, strict span, refusal and telemetry passed")
+    }
+
     static func compare(_ client: Ollama, cache: URL) async throws {
+        try await verification(client)
         let count = try Maintenance.verifyModels(root: Offline.root, cache: cache, repair: false)
         print("METRIC offline resources verified:", count)
         let evidence = Evidence(book: UUID(), page: 2, quote: "The Observatory is in Lisbon. Daily reading improved recall by 20 percent.", scanned: false)

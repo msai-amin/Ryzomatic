@@ -1,4 +1,4 @@
-# Ryzomatic for macOS 0.9.2
+# Ryzomatic for macOS 0.9.2.1
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
@@ -11,6 +11,20 @@ From the repository root:
 
 The app is ad-hoc signed for the build machine, not notarized for distribution.
 Quit the app before replacing an installed copy.
+
+## 0.9.2.1 release candidate
+
+See [the scorecard](ACCEPTANCE-0.9.2.1.md) for the failed refusal and Pro
+accuracy gates. Both offline editions include page BM25, weighted reciprocal
+rank fusion, adaptive passage windows, MiniLM reranking, an English RoBERTa
+span reader and a DeBERTa inference model. Strict Academic Mode 2.0 is opt-in.
+Use the chart button in Ask to inspect new checks, including saved Lab results.
+Old answers lack scores. A generator disagreement or abstention is not a veto:
+the independent reader may still return an exact quote. A high contradiction
+score vetoes the span. Neutral evidence does not. Check the page yourself.
+Projects > Check citations reports a separate NLI assessment alongside the
+existing warnings. Full verification requires the offline package, even when
+using an external local generator.
 
 ## 0.9.2 release candidate
 
@@ -70,7 +84,7 @@ On Apple Silicon, run `bash desktop/macos/offline-dmg.sh` from the repository ro
 The build host needs Homebrew Ollama, uv, jq, the standard llama3.2:1b model
 (ollama pull llama3.2:1b) and the environment from setup-piper.sh. The script
 fetches Ollama, Kokoro ONNX and the voice bank, verifies the runtime and
-model digests, and creates .build/Ryzomatic-0.9.2-Standard-arm64-offline.dmg.
+model digests, and creates .build/Ryzomatic-0.9.2.1-Standard-arm64-offline.dmg.
 For Research Pro, also run `ollama pull qwen3:8b`, then build with
 `bash desktop/macos/offline-dmg.sh Research-Pro`. The Pro image includes both
 models and their license files. Standard and Research Pro have distinct application names and
@@ -91,7 +105,7 @@ To exercise a mounted image from this directory, use a fresh test directory:
 
     testdir=$(mktemp -d)
     ln -s "/Volumes/Ryzomatic Standard/Ryzomatic Standard.app/Contents/Resources/Offline" "$testdir/Offline"
-    swiftc Academic.swift Integrity.swift Ranking.swift Maintenance.swift Acceptance.swift Models.swift Knowledge.swift Citations.swift Workspace.swift Lab.swift GraphTools.swift Extraction.swift Discussion.swift Project.swift Intelligence.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o "$testdir/smoke"
+    swiftc BM25.swift Verification.swift Academic.swift Integrity.swift Ranking.swift Maintenance.swift Acceptance.swift Models.swift Knowledge.swift Citations.swift Workspace.swift Lab.swift GraphTools.swift Extraction.swift Discussion.swift Project.swift Intelligence.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o "$testdir/smoke"
     env PATH=/usr/bin:/bin "$testdir/smoke" --offline
 
 This runs muted multi-page Kokoro playback, checks selection boundaries,
@@ -429,7 +443,7 @@ upgrading; avoid running different app versions against it simultaneously.
 
 After building, from this directory:
 
-    swiftc Academic.swift Integrity.swift Ranking.swift Maintenance.swift Acceptance.swift Models.swift Knowledge.swift Citations.swift Workspace.swift Lab.swift GraphTools.swift Extraction.swift Discussion.swift Project.swift Intelligence.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o .build/smoke
+    swiftc BM25.swift Verification.swift Academic.swift Integrity.swift Ranking.swift Maintenance.swift Acceptance.swift Models.swift Knowledge.swift Citations.swift Workspace.swift Lab.swift GraphTools.swift Extraction.swift Discussion.swift Project.swift Intelligence.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o .build/smoke
     .build/smoke
     .build/smoke llama3.2:1b
 

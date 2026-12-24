@@ -1,0 +1,85 @@
+"""Offline span validation and claim classification. No model hub or network client."""
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import onnxruntime as ort
+from tokenizers import Tokenizer
+
+
+class Verifier:
+    def __init__(self, root):
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = 3
+        options.inter_op_num_threads = 1
+        self.models = {}
+        for name in ("qa", "nli"):
+            folder = Path(root) / name
+            tokens = Tokenizer.from_file(str(folder / "tokenizer.json"))
+            tokens.enable_truncation(max_length=512)
+            session = ort.InferenceSession(str(folder / "model.onnx"), options, providers=["CPUExecutionProvider"])
+            self.models[name] = tokens, session
+        config = json.loads((Path(root) / "nli/config.json").read_text())
+        self.labels = [config["id2label"][str(i)].lower() for i in range(3)]
+        assert set(self.labels) == {"entailment", "neutral", "contradiction"}
+
+    def infer(self, name, left, right):
+        tokenizer, session = self.models[name]
+        row = tokenizer.encode(left, right)
+        inputs = {"input_ids": row.ids, "attention_mask": row.attention_mask, "token_type_ids": row.type_ids}
+        return row, session.run(None, {item.name: np.array([inputs[item.name]], dtype=np.int64)
+                                        for item in session.get_inputs()})
+
+    def nli(self, evidence, claim):
+        _, logits = self.infer("nli", evidence, claim)
+        x = logits[0][0]
+        probs = np.exp(x - np.max(x))
+        return dict(zip(self.labels, (probs / sum(probs)).tolist()))
+
+    def span(self, question, text):
+        encoding, (start, end) = self.infer("qa", question, text)
+        start, end = start[0], end[0]
+        context = np.flatnonzero(np.array([s == 1 for s in encoding.sequence_ids]))
+        if not len(context):
+            return {"span": "", "margin": -1000.0}
+        # Compare one legal contiguous span to the model's no-answer token.
+        starts = context[:, None]
+        ends = starts + np.arange(40)
+        scores = np.where(ends <= context[-1], start[starts] + end[np.minimum(ends, len(end)-1)], -np.inf)
+        i, width = np.unravel_index(np.argmax(scores), scores.shape)
+        a = context[i]
+        offsets = encoding.offsets
+        span = text[offsets[a][0]:offsets[a + width][1]].strip()
+        return {"span": span, "margin": float(scores[i, width] - start[0] - end[0])}
+
+    def check(self, question, texts):
+        options = [dict(self.span(question, text), index=i) for i, text in enumerate(texts)]
+        best = max(options, key=lambda item: item["margin"])
+        claim = f'The answer to "{question}" is {best["span"]}.'
+        return {**best, **self.nli(texts[best["index"]], claim)}
+
+
+def decide(signal, proposed, threshold):
+    span = signal["span"]
+    agreement = bool(proposed) and proposed.strip().casefold() == span.casefold()
+    cutoff = threshold - (1 if agreement else 0)
+    if signal["margin"] < cutoff or signal["contradiction"] >= 0.65:
+        return ""
+    return span if any(c.isalnum() for c in span) else ""
+
+
+if __name__ == "__main__":
+    verifier = Verifier(Path(__file__).resolve().parent)
+    threshold = json.loads(Path(__file__).with_name("policy.json").read_text())["threshold"]
+    for line in sys.stdin.buffer:
+        try:
+            payload = json.loads(line)
+            if "claim" in payload:
+                result = verifier.nli(payload["text"], payload["claim"])
+            else:
+                result = verifier.check(payload["query"], payload["texts"])
+                result["answer"] = decide(result, payload.get("proposed", ""), threshold)
+            print(json.dumps(result, allow_nan=False), flush=True)
+        except Exception as error:
+            print(json.dumps({"error": type(error).__name__}), flush=True)
