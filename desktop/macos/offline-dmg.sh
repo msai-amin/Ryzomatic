@@ -19,6 +19,8 @@ if [[ ! -f "$archive" ]]; then
     curl -fLsS https://github.com/ollama/ollama/releases/download/v0.40.25/ollama-darwin.tgz -o "$archive"
 fi
 test "$(shasum -a 256 "$archive" | cut -d' ' -f1)" = 156f23311c9c6fe4c103f9f8dcbb9333856993d670991ab77205cfe23eadd988
+edition=${1:-Standard}
+case "$edition" in Standard|Research-Pro) ;; *) exit 2 ;; esac
 bash build.sh
 stage=$(mktemp -d "$PWD/.build/offline.XXXXXX")
 app="$stage/Ryzomatic.app"
@@ -54,24 +56,33 @@ cp "$piper"/en_US-lessac-medium.onnx{,.json} "$root/Piper/"
 env -i PATH=/usr/bin:/bin "$runtime/bin/python" -I -B -c 'from piper import PiperVoice; import sys; PiperVoice.load(sys.argv[1])' "$root/Piper/en_US-lessac-medium.onnx"
 tar xzf "$archive" -C "$root/Ollama"
 cp "$(brew --prefix ollama)/LICENSE" "$root/Ollama/LICENSE"
-model=manifests/registry.ollama.ai/library/llama3.2/1b
+copy_model() {
+local model="manifests/registry.ollama.ai/library/$1"
 src="$HOME/.ollama/models"
 dest="$root/models"
 mkdir -p "$dest/blobs" "$dest/$(dirname "$model")"
 cp "$src/$model" "$dest/$model"
-jq -e '.layers[0].digest=="sha256:74701a8c35f6c8d9a4b91f3f3497643001d63e0c7a84e085bed452548fa88d45"' "$dest/$model"
+jq -e --arg hash "sha256:$2" '.layers[0].digest==$hash' "$dest/$model"
 for digest in $(jq -r '.config.digest, .layers[].digest' "$dest/$model"); do
     [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
     blob=$(printf '%s' "$digest" | tr : -)
     cp "$src/blobs/$blob" "$dest/blobs/"
     test "$(shasum -a 256 "$dest/blobs/$blob" | cut -d' ' -f1)" = "$(cut -d: -f2 <<< "$digest")"
 done
+}
+
+copy_model llama3.2/1b 74701a8c35f6c8d9a4b91f3f3497643001d63e0c7a84e085bed452548fa88d45
+if [[ "$edition" == Research-Pro ]]; then
+    copy_model qwen3/8b a3de86cd1c132c822487ededd47a324c50491393e6565cd14bafa40d0b8e686f
+    cp "$dest"/blobs/sha256-d18a5cc71b84* "$root/Qwen3-License.txt"
+fi
 cp "$dest"/blobs/sha256-fcc5a6* "$root/Llama-License.txt"
 cp "$dest"/blobs/sha256-a70ff7* "$root/Llama-Use-Policy.txt"
 cp Offline.txt "$root/Notice.txt"
-cp Offline.txt "$stage/Read Me.txt"
+printf '\nEdition: %s\n' "$edition" >> "$root/Notice.txt"
+cp "$root/Notice.txt" "$stage/Read Me.txt"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 printf 'Staged %s\n' "$stage"
 version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Info.plist)
-hdiutil create -volname "Ryzomatic Offline" -srcfolder "$stage" -fs HFS+ -format UDZO ".build/Ryzomatic-$version-arm64-offline.dmg"
+hdiutil create -volname "Ryzomatic Offline" -srcfolder "$stage" -fs HFS+ -format UDZO -imagekey zlib-level=1 ".build/Ryzomatic-$version-$edition-arm64-offline.dmg"

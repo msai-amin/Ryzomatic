@@ -79,13 +79,14 @@ struct Library {
 
 enum Offline {
     static let root = Bundle.main.resourceURL!.appendingPathComponent("Offline")
+    static var pro: Bool { FileManager.default.fileExists(atPath: root.appendingPathComponent("Qwen3-License.txt").path) }
     static let server = root.appendingPathComponent("Ollama/ollama")
     static var available: Bool { FileManager.default.isExecutableFile(atPath: server.path) }
     static let port = Int.random(in: 49152...65535)
     static func launch(home: URL = URL.applicationSupportDirectory.appendingPathComponent("Ryzomatic/Server")) async throws -> Process {
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         // Ollama migrates manifests on startup. Never point it at the signed bundle.
-        let models = home.appendingPathComponent("llama3.2-1b-74701a8c")
+        let models = home.appendingPathComponent(pro ? "pro-a3de86cd1c13" : "llama3.2-1b-74701a8c")
         try await Task.detached(priority: .userInitiated) {
             let fm = FileManager.default
             guard !fm.fileExists(atPath: models.path) else { return }
@@ -133,6 +134,12 @@ final class Ollama: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     struct Request: Encodable {
         let model: String
         let messages: [Turn]
+        var think: Bool?
+        init(model: String, messages: [Turn]) {
+            self.model = model
+            self.messages = messages
+            think = model.hasPrefix("qwen3:") ? false : nil
+        }
         let stream = false
         var options: [String:Double] = ["num_predict": 1024]
         var format: String?

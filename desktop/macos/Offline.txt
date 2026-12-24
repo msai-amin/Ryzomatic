@@ -1,4 +1,6 @@
-Ryzomatic 0.7.0 Offline | Apple Silicon | Built with Llama
+Ryzomatic 0.8.0 Offline | Apple Silicon | Built with Llama
+
+Projects (Command-Shift-P): screen documents, inspect gaps, draft and verify a manuscript. Model suggestions require review. Citation checks are heuristic, not proof.
 
 Review Studio (Command-Shift-L): select at least two indexed documents, enter a topic and choose Synthesis or Literature review. Inspect page citations before using drafts. Export Markdown or the CSV evidence matrix.
 

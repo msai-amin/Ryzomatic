@@ -51,7 +51,48 @@ import AVFoundation
             desk.forget(books[1].id)
             precondition(desk.reviews?.isEmpty == true)
         }
+        try await projects(client, engine: engine, books: books, studies: studies, paper: paper)
         print("Offline synthesis and literature reviews passed")
+    }
+    @MainActor static func projects(_ client: Ollama, engine: Research, books: [Book], studies: [Study], paper: Paper) async throws {
+        var project = Project()
+        project.records[books[0].id] = .init(stage: .included)
+        project.records[books[1].id] = .init(stage: .excluded, reason: "Population")
+        var copy = paper
+        copy.book = books[1].id
+        precondition(project.duplicates(books, [paper, copy]).count == 2)
+        let flow = project.screeningReport(books, studies: studies)
+        precondition(flow.contains("Included: 1") && flow.contains("Population") && flow.contains("Daily reading"))
+        var opposing = studies[1]
+        opposing.finding = Evidence(book: opposing.id, page: 0, quote: "Reading reduced recall.", scanned: false)
+        let gaps = Project.gaps([studies[0], opposing])
+        precondition(gaps.contains { $0.title.contains("conflict") && $0.sources.count >= 2 })
+        let marker = Project.marker(books[0], [paper], 0)
+        project.manuscript = "# Results\nDaily reading improved recall by 99 percent. " + marker + "\nUnlinked [@Absent]"
+        let flags = try await engine.audit(project.manuscript, books: books, papers: [paper])
+        precondition(flags.count == 2 && flags[0].title.contains("99") && flags[1].title.contains("Missing"))
+        project.snapshot()
+        project.manuscript = "# Results\nDaily reading improved recall by 20 percent. " + marker
+        let document = project.document(books, [paper])
+        precondition(document.contains("Reed, Ana"))
+        let tex = try Project.export(document, format: "tex")
+        precondition(String(decoding: tex, as: UTF8.self).contains("\\section{Results}"))
+        let docx = try Project.export(document, format: "docx")
+        let decoded = try NSAttributedString(data: docx, options: [.documentType:NSAttributedString.DocumentType.officeOpenXML], documentAttributes: nil)
+        precondition(decoded.string.contains("Daily reading") && decoded.string.contains("Reed, Ana"))
+        var desk = Workspace()
+        desk.projects = [project]
+        let restored = try JSONDecoder().decode(Workspace.self, from: JSONEncoder().encode(desk))
+        precondition(restored == desk && project.versions[0].text.contains("99"))
+        let inventory = try await client.inventory()
+        let model = try Project.choose("Writing", preferences: [:], inventory: inventory, available: 20_000_000_000)
+        let small = try Project.choose("Writing", preferences: [:], inventory: inventory, available: 3_000_000_000)
+        precondition(small == "llama3.2:1b" && model == (Offline.pro ? "qwen3:8b" : small))
+        let response = try await client.assist("Proofread this sentence. Retain the word recall.", input: "Daily reading improved recall.", model: model)
+        print("Project response:", response.prefix(140))
+        fflush(stdout)
+        guard response.lowercased().contains("recall") else { throw LocalError("Unexpected proofreading output") }
+        print("Project screening, gaps, audit, history, DOCX, LaTeX and \(model) writing passed")
     }
     static func manage(_ client: Ollama) async throws {
         let base = "llama3.2:1b"

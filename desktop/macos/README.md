@@ -1,4 +1,4 @@
-# Ryzomatic for macOS 0.7.0
+# Ryzomatic for macOS 0.8.0
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
@@ -18,14 +18,19 @@ On Apple Silicon, run `bash desktop/macos/offline-dmg.sh` from the repository ro
 The build host needs Homebrew Ollama, uv, jq, the standard llama3.2:1b model
 (ollama pull llama3.2:1b) and the environment from setup-piper.sh. The script
 fetches Ollama, Kokoro ONNX and the voice bank, verifies the runtime and
-model digests, and creates .build/Ryzomatic-0.7.0-arm64-offline.dmg.
+model digests, and creates .build/Ryzomatic-0.8.0-Standard-arm64-offline.dmg.
+For Research Pro, also run `ollama pull qwen3:8b`, then build with
+`bash desktop/macos/offline-dmg.sh Research-Pro`. The Pro image includes both
+models and their license files. Both editions install as Ryzomatic.app and
+share a workspace, but have separate server caches. Back up the library
+before switching versions; older versions may discard new project data.
 Move any existing image aside first. See Offline.txt for notices. This is for
 local use, not a notarized public release.
 
 The offline edition starts its own loopback server with cloud disabled. It
 copies the bundled model to ~/Library/Application Support/Ryzomatic/Server
 on first launch to keep metadata writes outside the app. Allow about 4 GiB
-for the installed app and model, excluding the DMG. Select External Ollama
+for Standard or 15 GiB for Pro, excluding the DMG. Select External Ollama
 for an independently running server on port 11434. Piper uses the included
 Python interpreter and Lessac voice. The separate setup steps below are for
 the standard edition.
@@ -34,7 +39,7 @@ To exercise a mounted image from this directory, use a fresh test directory:
 
     testdir=$(mktemp -d)
     ln -s "/Volumes/Ryzomatic Offline/Ryzomatic.app/Contents/Resources/Offline" "$testdir/Offline"
-    swiftc Models.swift Knowledge.swift Citations.swift Workspace.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o "$testdir/smoke"
+    swiftc Models.swift Knowledge.swift Citations.swift Workspace.swift Project.swift Intelligence.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o "$testdir/smoke"
     env PATH=/usr/bin:/bin "$testdir/smoke" --offline
 
 This runs muted multi-page Kokoro playback, checks selection boundaries,
@@ -179,6 +184,38 @@ including tags, and exports visible results to Markdown. Highlights are
 applied to the in-memory PDF, never to the original. OCR marks show text
 rather than approximating coordinates on a scan.
 
+## Projects (offline editions)
+
+Open Command-Shift-P. The folder menu creates and switches between projects.
+Project state lives in workspace.json. The PDF library is shared. Removing a
+book clears its screening record and linked project insights, not quotations
+already copied into manuscript text or snapshots.
+
+- Screen: add library records or collections, set eligibility criteria, review
+  duplicate candidates (same normalized title or DOI), assign stages and record
+  reasons. Mark studies Included to use them for analysis. Quality checklists
+  are prompts, not validated scales. Export the flow and evidence as Markdown.
+  Counts reflect current decisions, not a full PRISMA compliance assessment.
+- Gaps: enter a question and compare at least two included, indexed documents.
+  The app checks rare words and opposing direction cues in selected findings,
+  then asks a local model to compare methods and propose hypotheses. Inspect
+  source excerpts: signals apply only to this sample, not the entire field.
+- Write: select a PDF, drag a citation or selected quotation, or append it with
+  the buttons. Choose included studies or a saved review for the outline.
+  AI edits require acceptance. Long drafts are processed in parts, so review
+  transitions and citation accuracy. Preview and exports support a limited
+  Markdown subset. DOCX and LaTeX use static references, not live fields.
+- Verify: use one claim per line with [@key, p. 1]. Checks flag missing keys,
+  low overlap, possible polarity reversals and numbers absent from the closest
+  indexed chunk. These signals do not establish entailment. Export the report
+  and open linked evidence to check it yourself.
+- History: take snapshots, compare with the current draft and restore. Accepting
+  an AI revision or restoring a snapshot preserves the previous draft.
+- Models: choose local generation models per project. Automatic routing estimates
+  free plus inactive memory, preferring a smaller model for query expansion and
+  larger models for writing and reasoning. Semantic indexing itself stays native.
+  Standard ships Llama 3.2 1B. Pro adds Qwen3 8B. Both can use imported models.
+
 ## Review Studio
 
 Open Review Studio (Command-Shift-L), choose an indexed collection or individual
@@ -294,7 +331,7 @@ upgrading; avoid running different app versions against it simultaneously.
 
 After building, from this directory:
 
-    swiftc Models.swift Knowledge.swift Citations.swift Workspace.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o .build/smoke
+    swiftc Models.swift Knowledge.swift Citations.swift Workspace.swift Project.swift Intelligence.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o .build/smoke
     .build/smoke
     .build/smoke llama3.2:1b
 

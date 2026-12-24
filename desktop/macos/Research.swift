@@ -27,6 +27,7 @@ struct Connection: Identifiable {
 
 actor Research {
     private lazy var embedding = NLEmbedding.sentenceEmbedding(for: .english)
+    func passages(_ id: UUID) -> [Passage] { data[id] ?? [] }
     private var data: [UUID: [Passage]] = [:]
     private var summaries: [UUID: (vector: [Float], terms: Set<String>)] = [:]
     var semantic: Bool { embedding != nil }

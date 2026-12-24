@@ -131,6 +131,7 @@ struct Workspace: Codable, Equatable {
     var queue: Set<UUID> = []
     var findings: [Finding] = []
     var references: [Paper]?
+    var projects: [Project]?
     var reviews: [Review]?
 
     func members(_ id: UUID) -> Set<UUID> {
@@ -148,6 +149,10 @@ struct Workspace: Codable, Equatable {
         shelves.removeAll { $0.id == id }
     }
     mutating func forget(_ id: UUID) {
+        for i in projects?.indices ?? 0..<0 {
+            projects?[i].records[id] = nil
+            projects?[i].insights.removeAll { $0.sources.contains { $0.book == id } }
+        }
         reviews?.removeAll { review in review.studies.contains { $0.id == id } }
         for i in references?.indices ?? 0..<0 where references?[i].book == id { references?[i].book = nil }
         favorites.remove(id)

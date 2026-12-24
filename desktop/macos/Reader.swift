@@ -49,6 +49,7 @@ struct Reader: View {
     @State private var chatScope = "library"
     @State private var editingMark: Highlight?
     @State private var palette = false
+    @State private var showingProjects = false
     @State private var showingStudio = false
     @State private var showingReferences = false
     @State private var additionalQuotes: [Evidence] = []
@@ -149,6 +150,9 @@ struct Reader: View {
         .sheet(isPresented: $managingModels, onDismiss: { Task { await refresh() } }) {
             ModelManager(client: ollama, active: $model, profiles: $profiles)
         }
+        .sheet(isPresented: $showingProjects) {
+            ProjectsView(library: library, books: books, desk: $desk, engine: research, client: ollama, models: models)
+        }
         .sheet(isPresented: $showingStudio) {
             ReviewStudio(books: books, indexed: Set(scans.keys), desk: $desk, engine: research,
                 client: ollama, model: connected && models.contains(model) && (!bundled || process?.isRunning == true) ? model : nil,
@@ -241,6 +245,9 @@ struct Reader: View {
                 .help("Model manager").keyboardShortcut("m", modifiers: [.command, .shift])
                 .disabled(starting || task != nil)
             if Offline.available {
+                Button { showingProjects = true } label: { Label("Projects", systemImage: "folder.badge.plus") }
+                    .keyboardShortcut("p", modifiers: [.command, .shift])
+                    .help("Research projects").disabled(!ready || task != nil)
                 Button { showingStudio = true } label: { Label("Review Studio", systemImage: "text.book.closed") }
                     .keyboardShortcut("l", modifiers: [.command, .shift])
                     .help("Review Studio").disabled(!ready || task != nil)
@@ -305,6 +312,7 @@ struct Reader: View {
     }
     private func runCommand(_ command: DeskCommand) {
         switch command {
+        case .projects: if ready && task == nil { showingProjects = true }
         case .reviews: if ready && task == nil { showingStudio = true }
         case .models: manageModels()
         case .references: showingReferences = true
@@ -836,7 +844,7 @@ struct Reader: View {
             models = names
             connected = true
             status = "No local models. Run ollama pull llama3.2:1b in Terminal."
-            if !models.contains(model) { model = models.first ?? "" }
+            if !models.contains(model) { model = local && Offline.pro && models.contains("qwen3:8b") ? "qwen3:8b" : models.first ?? "" }
         } catch {
             models = []
             connected = false
