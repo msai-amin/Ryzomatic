@@ -1,0 +1,3 @@
+reader,generator,answerable,exact,missing,refused,reader_seconds,generator_seconds,peak_reader_bytes
+std,llama3.2-1b,368,212,368,338,0.0499,0.0399,1205993472
+std,qwen3-8b,368,228,368,337,0.0499,0.3136,1205993472

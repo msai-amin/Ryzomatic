@@ -1,0 +1,129 @@
+"""Strict Academic Mode 2.7. Protected extraction, independent answerability, then corroboration."""
+from answerability928 import hypothesis, score
+from arbitrate import words
+from precision924 import calibrated
+from precision926 import correction, norm, predict, refusal
+from precision927 import NEG, boundary, domain, evidence_unit, features
+from premise928 import CONTRADICTIONS, negation_forms, polar_issue, preflight, pro_screen, sentence_issue
+from semantic928 import semantic_issue
+
+
+def screen928(gate, q, text):
+    return pro_screen(q, text) if "fields" in gate else preflight(q, text)
+
+
+def admissible(q, text, span, *, extended=True):
+    if not span:
+        return "No literal candidate"
+    sentence, _ = evidence_unit(q, text, span)
+    if words(q) & NEG and not words(sentence) & NEG and not (
+            extended and words(q) & {"not", "no", "without"} and words(negation_forms(sentence)) & NEG):
+        return "Negated premise not supported by answer sentence"
+    issue = sentence_issue(q, sentence, extended=extended)
+    if issue or not extended:
+        return issue
+    return polar_issue(q, span) or semantic_issue(q, text, span, sentence)
+
+
+def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader=None, academic=None, second=None):
+    if not texts or not q.strip():
+        return refusal("No question or evidence")
+    if any(items is not None and len(items) != len(texts) for items in (books, digests, academic)):
+        raise ValueError("Misaligned evidence")
+    reasons = [screen928(gate, q, t) for t in texts]
+    audit = [f"#{i+1} premise: {r}" for i, r in enumerate(reasons) if r]
+    if all(reasons) and "Denied relationship" not in reasons:
+        fixed = correction(q, texts, books, digests)
+        if fixed:
+            # A denied reverse claim or support for the original in passive voice
+            # must not be silently outvoted by a pair of matching documents.
+            reverse = fixed["answer"]
+            if not any(preflight(reverse, text) in CONTRADICTIONS for text in texts):
+                return dict(fixed, audit=audit)
+
+    rejected = []
+    pool = []
+    for i, text in enumerate(texts):
+        if reasons[i]:
+            continue
+        pred = reader if reader is not None and len(texts) == 1 else v.span(q, text)
+        span, why = boundary(q, text, pred, proposal)
+        issue = admissible(q, text, span) if span else why
+        if issue:
+            reasons[i] = issue
+            audit.append(f"#{i+1} {issue}")
+            continue
+        x = features(q, text, proposal, pred)
+        if x is None:
+            continue
+        key = domain(q, academic and academic[i])
+        profile = fit[key]
+        protected = False
+        if "fields" in gate:
+            from pro928 import check
+            probability, protected, detail = check(v, q, text, proposal, pred, span, gate)
+            corroborated = False
+            audit.append(f"#{i+1} Pro verifier: {detail}")
+        else:
+            probability, corroborated = score(v, q, text, proposal, pred, span, gate, second)
+        audit.append(f"#{i+1} {key}: {why}; answerability {probability:.3f} vs {gate['cutoff']:.3f}")
+        if probability < gate["cutoff"] and not protected:
+            rejected.append((probability, i))
+            continue
+        sentence, nearby = evidence_unit(q, text, span)
+        if not corroborated and (not proposal or proposal not in text):
+            claim = hypothesis(q, span)
+            if v.nli(sentence, claim)["contradiction"] > .5 and v.nli(nearby, claim)["entailment"] < .5:
+                reasons[i] = "Context does not resolve a conflicting answer"
+                audit.append(f"#{i+1} {reasons[i]}")
+                continue
+        nli = v.nli(sentence, f'The answer to "{q}" is {span}.')
+        if nli["contradiction"] > .90 and words(sentence) & NEG and not words(q) & NEG:
+            reasons[i] = "Denied relationship"
+            audit.append(f"#{i+1} explicit negation of the proposed answer")
+            continue
+        confidence = calibrated(predict(profile["rank"], x), profile["calibration"])
+        pool.append(dict(index=i, span=span, margin=pred["margin"], reason=why,
+                         extracted=span == pred["span"], generated=bool(proposal) and norm(proposal) == norm(span),
+                         confidence=confidence, answerability=probability, relevance=x[8],
+                         support=nli["entailment"], opposition=nli["contradiction"], **nli))
+
+    conflict = next((i for i, reason in enumerate(reasons) if reason in CONTRADICTIONS), None)
+    if not pool:
+        if conflict is not None:
+            return refusal(reasons[conflict], conflict, "Contradicted", audit)
+        if rejected:
+            probability, i = max(rejected)
+            return dict(refusal("Independent answerability check failed", i, audit=audit),
+                        answerability=probability)
+        return refusal(next(filter(bool, reasons), "No admissible reader answer"), audit=audit)
+
+    def witness(row):
+        if not books or not digests:
+            return None
+        i = row["index"]
+        for other in pool:
+            j = other["index"]
+            if (books[i] and books[j] and books[i] != books[j]
+                    and digests[i] and digests[j] and digests[i] != digests[j]
+                    and norm(texts[i]) != norm(texts[j]) and row["span"] == other["span"]):
+                return other
+
+    def priority(r):
+        return (.60 * r["confidence"] + .25 * r["answerability"] + .15 * r["relevance"]
+                - .015 * r["index"] + .05 * (witness(r) is not None))
+
+    best = max(pool, key=priority)
+    if conflict is not None:
+        return dict(refusal("Evidence conflicts with the premise: " + reasons[conflict],
+                            conflict, "Ambiguous", audit), counterpoint=best["index"])
+    rival = next((r for r in pool if norm(r["span"]) != norm(best["span"])
+                  and priority(best) - priority(r) < .035), None)
+    if rival:
+        return dict(refusal("Competing literal answers", best["index"], "Ambiguous", audit),
+                    alternatives=[dict(index=r["index"], span=r["span"]) for r in (best, rival)])
+    other = witness(best)
+    verified = (other is not None and best["confidence"] >= .9
+                and min(best["support"], other["support"]) >= .8)
+    return dict(best, answer=best["span"], category="Verified" if verified else "Supported",
+                second=other["index"] if verified else None, audit=audit)

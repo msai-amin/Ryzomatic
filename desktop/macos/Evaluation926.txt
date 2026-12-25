@@ -1,0 +1,18 @@
+Ryzomatic 0.9.2.6 (19) | Testing only
+These diagnostics are not release approval. Verify quotations against the source.
+
+trials926: matched historical proposals, reader selection before final NLI,
+736 held-out development questions. Generation and reader timings in seconds.
+These measurements do not establish end-to-end model latency or energy use.
+confidence926: separate answerability and candidate fits plus calibration and
+historical reliability bins. Not measured accuracy on a user's own library.
+claims926: 188 SciFact development claims and 312 labeled historical controls
+seen by older releases. They are not 500 independent validation examples.
+science926: development claims plus 250 single-span QASPER and 250 extractive
+SciQ examples with supplied evidence, not full-library retrieval.
+controls926: constructed adversarial, numeric, two-passage and correction tests.
+They do not establish performance on independent human questions.
+
+The app's Checksums.json covers offline resources. SHA256SUMS in this folder
+covers the evaluation data. The completed image hashes, gate results and final
+scores are published separately from the disk images.

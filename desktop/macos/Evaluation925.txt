@@ -1,0 +1,19 @@
+Ryzomatic 0.9.2.5 (18) | Testing only
+
+Do not rely on generated answers without checking the original sources.
+Release gates have not been met. This folder is supporting evidence, not approval.
+
+trials925: six cached generations per development question compared across two
+readers. Ten answerable and ten unanswerable prompts per pair. Timing in seconds.
+Peak memory is cumulative across the verifier process, not per model.
+science925: classification on 188 annotated SciFact development claims and
+supplied-evidence extraction on 250 QASPER and 250 SciQ questions.
+controls925: templated premise, numeric and two-passage selection probes.
+Mismatched proofs are negative controls, not independent annotated claims.
+confidence925: historical calibration fit, diagnostic residual radius, Brier
+losses and held-out bins (mean confidence, empirical exact rate, sample count).
+The historical chart is not an accuracy measurement for your own library.
+
+The final scorecard, application launch tests and disk image hashes are external
+because they require the completed packages. The app contains a separate signed
+Checksums.json manifest for offline assets.
