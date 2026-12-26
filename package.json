@@ -26,7 +26,7 @@
     "prepare": "husky install"
   },
   "lint-staged": {
-    "*.{ts,tsx,js,jsx,mjs,cjs}": "eslint --max-warnings 0 --fix",
+    "*.{ts,tsx,js,jsx,mjs,cjs}": "eslint --max-warnings 0 --no-warn-ignored --fix",
     "*.{json,md,yml,yaml}": []
   },
   "dependencies": {
@@ -78,6 +78,7 @@
     "neo4j-driver": "^6.0.0",
     "openai": "^4.104.0",
     "pdfjs-dist": "^3.11.174",
+    "perfect-freehand": "^1.2.3",
     "prismjs": "^1.30.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
