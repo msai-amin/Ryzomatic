@@ -1,5 +1,5 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 
 vi.mock('../../../src/services/inkService', () => ({
   inkService: {
@@ -86,5 +86,25 @@ describe('InkPageLayer', () => {
     expect(strokes()).toHaveLength(0)
     await act(async () => useInkStore.getState().redo())
     expect(strokes()).toHaveLength(1)
+  })
+
+  it('writes with the tool, color and width picked in the palette', async () => {
+    await act(async () => useInkStore.getState().setMode('on'))
+    fireEvent.click(screen.getByLabelText('Highlighter'))
+    fireEvent.click(screen.getByLabelText('Green ink'))
+    fireEvent.click(screen.getByLabelText('Thick line'))
+    await drag(page)
+    expect(strokes()[0]).toMatchObject({ tool: 'highlighter', color: '#16a34a', size: 42 })
+
+    fireEvent.click(screen.getByLabelText('Eraser'))
+    fireEvent.click(screen.getByLabelText('Red ink'))
+    expect(useInkStore.getState().tool).toBe('pen')
+
+    fireEvent.click(screen.getByLabelText('Undo'))
+    expect(strokes()).toHaveLength(0)
+    fireEvent.click(screen.getByLabelText('Redo'))
+    expect(strokes()).toHaveLength(1)
+    fireEvent.click(screen.getByLabelText('Close pen tools'))
+    expect(screen.queryByTestId('ink-palette')).toBeNull()
   })
 })
