@@ -1,8 +1,6 @@
 name: iPad app
 
 on:
-  push:
-    branches: [claude/ipad-app]
   pull_request:
     paths: ['desktop/ipad/**', 'desktop/macos/*.swift', '.github/workflows/ipad-app.yml']
 
@@ -16,7 +14,8 @@ concurrency:
 jobs:
   test:
     name: Build and test on iPad simulator
-    runs-on: macos-26
+    # GitHub's arm64 Macs were out of capacity. The Intel pool has the same Xcode and simulators.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
