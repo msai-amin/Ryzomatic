@@ -1,0 +1,769 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+		077F064F04FF3F07CDCF379A = {
+			isa = PBXBuildFile;
+			fileRef = 0DFA8BB0EEB94026FE4237DE;
+		};
+		222D1ED9FA578ECA1FEBA7F0 = {
+			isa = PBXBuildFile;
+			fileRef = CB0821FE4C7DAB7935F0EB4F;
+		};
+		2D9430190BB5E73CBC64C906 = {
+			isa = PBXBuildFile;
+			fileRef = 4A8F6B06243229D082E34ADC;
+		};
+		33AD57C88523897F10EDE1B7 = {
+			isa = PBXBuildFile;
+			fileRef = 5392A8C6198F129086628275;
+		};
+		40B786220E5EE9C783C371E7 = {
+			isa = PBXBuildFile;
+			fileRef = 7A40CB6F4225434AB5289CA2;
+		};
+		46524B2338396A106A52A32E = {
+			isa = PBXBuildFile;
+			fileRef = DF861F8454014898B573E74B;
+		};
+		4DEF42407F5D143AB413EA1C = {
+			isa = PBXBuildFile;
+			fileRef = 0067CF60A4F5791E915E3BA8;
+		};
+		575CEE09FCB618A4FBB8F8BB = {
+			isa = PBXBuildFile;
+			fileRef = A0D0B30051EEC851BEB0A4C9;
+		};
+		5D2693D101AE1A24A6DE6F76 = {
+			isa = PBXBuildFile;
+			fileRef = FC8B749929621B98E7D73D79;
+		};
+		6BEF124D0E7EFF2E664E6A9F = {
+			isa = PBXBuildFile;
+			fileRef = CF9A3B2413C2507FB5BF7574;
+		};
+		7980C4727CAC58DF9C944D05 = {
+			isa = PBXBuildFile;
+			fileRef = F0FE7202B0C032C6ACB63F9A;
+		};
+		7CAAD8C29637D67EA8C28174 = {
+			isa = PBXBuildFile;
+			fileRef = 1D7EF9DB8689461836B72CEE;
+		};
+		8103FDB7293F6AE918E2AF6B = {
+			isa = PBXBuildFile;
+			fileRef = 0C37E07DFF9C3079B1B04ACB;
+		};
+		888E5A9286B4F7FB0C651366 = {
+			isa = PBXBuildFile;
+			fileRef = F12E3AB5BA36377504FE139B;
+		};
+		941F6736A48BC7E655620CD5 = {
+			isa = PBXBuildFile;
+			fileRef = 324BD4B5129B556048933F01;
+		};
+		95BFDC7F12A3C2475BAD5916 = {
+			isa = PBXBuildFile;
+			fileRef = 972CF2525498B50D3FFCE4C5;
+		};
+		ADB3305E05C70804B1ABB3B1 = {
+			isa = PBXBuildFile;
+			fileRef = 201C3123377A094904766D14;
+		};
+		AE637E0B8D37A08DFB3AD8FE = {
+			isa = PBXBuildFile;
+			fileRef = D967CBAA5D91E1FC828D6520;
+		};
+		B6A37C242AEAF90208072E9F = {
+			isa = PBXBuildFile;
+			fileRef = 94466D000FC4645BA25B6A22;
+		};
+		B7B25892DF9CC5885FBB0EEA = {
+			isa = PBXBuildFile;
+			fileRef = 4FBB206AC67A20B71F29E028;
+		};
+		BDA662C6BF658FEB162CC788 = {
+			isa = PBXBuildFile;
+			fileRef = E2DF79C68AB409051DFB7F9C;
+		};
+		C27BCF618030D6FD6B07B005 = {
+			isa = PBXBuildFile;
+			fileRef = 6C5CFE392A246B43FB5241C3;
+		};
+		E22BDCB2E6CCC35196EBC29D = {
+			isa = PBXBuildFile;
+			fileRef = 313550A09FC54C9D906626F1;
+		};
+		E761E7483418E50A37F58CD7 = {
+			isa = PBXBuildFile;
+			fileRef = C45D33601AA650F4861B768C;
+		};
+		E7A6C29FC5BB3949800FAC33 = {
+			isa = PBXBuildFile;
+			fileRef = 389E2C97994C0BF798702B34;
+		};
+		EB915D9105EE735E6BB8978A = {
+			isa = PBXBuildFile;
+			fileRef = 47631BADCFB4C0C4D97BA94A;
+		};
+		F8B0CEAAA6DD2FAE74B1EE23 = {
+			isa = PBXBuildFile;
+			fileRef = 101312A79BB77EE750B28869;
+		};
+		FB64A3FECF9E96D8515B1150 = {
+			isa = PBXBuildFile;
+			fileRef = 7B7053C2AE31ABA02A6AC6D5;
+		};
+		FE8A48F400F12604F1C88B44 = {
+			isa = PBXBuildFile;
+			fileRef = 2518F199CD44244CAACC8E12;
+		};
+		B90F21441020B8E089A298A7 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 10C50F5F08EA87F4300ABAEC;
+			proxyType = 1;
+			remoteGlobalIDString = 30524DE31DE118E3D5E0651C;
+			remoteInfo = Ryzomatic;
+		};
+		DA8BA967F8E570D7A6713E4C = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 10C50F5F08EA87F4300ABAEC;
+			proxyType = 1;
+			remoteGlobalIDString = 30524DE31DE118E3D5E0651C;
+			remoteInfo = Ryzomatic;
+		};
+		0067CF60A4F5791E915E3BA8 = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder.assetcatalog;
+			path = Assets.xcassets;
+			sourceTree = "<group>";
+		};
+		0C37E07DFF9C3079B1B04ACB = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = RyzomaticApp.swift;
+			sourceTree = "<group>";
+		};
+		0DFA8BB0EEB94026FE4237DE = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Models.swift;
+			sourceTree = "<group>";
+		};
+		101312A79BB77EE750B28869 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = BM25.swift;
+			sourceTree = "<group>";
+		};
+		131FC76E6C6B3A49B07A3617 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = RyzomaticTests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		1D7EF9DB8689461836B72CEE = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = WritingUITests.swift;
+			sourceTree = "<group>";
+		};
+		201C3123377A094904766D14 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Maintenance.swift;
+			sourceTree = "<group>";
+		};
+		2518F199CD44244CAACC8E12 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = InkStore.swift;
+			sourceTree = "<group>";
+		};
+		313550A09FC54C9D906626F1 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Project.swift;
+			sourceTree = "<group>";
+		};
+		324BD4B5129B556048933F01 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = InkTests.swift;
+			sourceTree = "<group>";
+		};
+		389E2C97994C0BF798702B34 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = InkController.swift;
+			sourceTree = "<group>";
+		};
+		47631BADCFB4C0C4D97BA94A = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Knowledge.swift;
+			sourceTree = "<group>";
+		};
+		4A8F6B06243229D082E34ADC = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PanelView.swift;
+			sourceTree = "<group>";
+		};
+		4FBB206AC67A20B71F29E028 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = PageLayout.swift;
+			sourceTree = "<group>";
+		};
+		5392A8C6198F129086628275 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Verification.swift;
+			sourceTree = "<group>";
+		};
+		606CF4BC05B1B58F79215EE9 = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Info.plist;
+			sourceTree = "<group>";
+		};
+		68209DD073B4E8D2778F0174 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = RyzomaticUITests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		6C5CFE392A246B43FB5241C3 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = LibraryView.swift;
+			sourceTree = "<group>";
+		};
+		7A40CB6F4225434AB5289CA2 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = ReaderView.swift;
+			sourceTree = "<group>";
+		};
+		7B7053C2AE31ABA02A6AC6D5 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Lab.swift;
+			sourceTree = "<group>";
+		};
+		94466D000FC4645BA25B6A22 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = ReaderModel.swift;
+			sourceTree = "<group>";
+		};
+		972CF2525498B50D3FFCE4C5 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Integrity.swift;
+			sourceTree = "<group>";
+		};
+		A0D0B30051EEC851BEB0A4C9 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Workspace.swift;
+			sourceTree = "<group>";
+		};
+		C45D33601AA650F4861B768C = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Research.swift;
+			sourceTree = "<group>";
+		};
+		CB0821FE4C7DAB7935F0EB4F = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Narration.swift;
+			sourceTree = "<group>";
+		};
+		CF9A3B2413C2507FB5BF7574 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Citations.swift;
+			sourceTree = "<group>";
+		};
+		D432FF02C6C93AE0236CC275 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = Ryzomatic.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		D967CBAA5D91E1FC828D6520 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Ranking.swift;
+			sourceTree = "<group>";
+		};
+		DF861F8454014898B573E74B = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Review.swift;
+			sourceTree = "<group>";
+		};
+		E2DF79C68AB409051DFB7F9C = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Intelligence.swift;
+			sourceTree = "<group>";
+		};
+		F0FE7202B0C032C6ACB63F9A = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Academic.swift;
+			sourceTree = "<group>";
+		};
+		F12E3AB5BA36377504FE139B = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Platform.swift;
+			sourceTree = "<group>";
+		};
+		FC8B749929621B98E7D73D79 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Local.swift;
+			sourceTree = "<group>";
+		};
+		B9A6178D8C8B1E08891DC1B7 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CD8F7A65C20CA7BF4F026490 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F6BD2DCD4F7186BD21D130B1 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5065F66157ED7E83D081A1DF = {
+			isa = PBXGroup;
+			children = (
+				324BD4B5129B556048933F01,
+			);
+			sourceTree = "<group>";
+			path = Tests;
+		};
+		810E4CE787BCE119F4D6F5B4 = {
+			isa = PBXGroup;
+			children = (
+				F0FE7202B0C032C6ACB63F9A,
+				101312A79BB77EE750B28869,
+				CF9A3B2413C2507FB5BF7574,
+				972CF2525498B50D3FFCE4C5,
+				E2DF79C68AB409051DFB7F9C,
+				47631BADCFB4C0C4D97BA94A,
+				7B7053C2AE31ABA02A6AC6D5,
+				FC8B749929621B98E7D73D79,
+				201C3123377A094904766D14,
+				0DFA8BB0EEB94026FE4237DE,
+				CB0821FE4C7DAB7935F0EB4F,
+				4FBB206AC67A20B71F29E028,
+				313550A09FC54C9D906626F1,
+				D967CBAA5D91E1FC828D6520,
+				C45D33601AA650F4861B768C,
+				DF861F8454014898B573E74B,
+				5392A8C6198F129086628275,
+				A0D0B30051EEC851BEB0A4C9,
+			);
+			sourceTree = "<group>";
+			name = "Shared with Mac";
+			path = ../macos;
+		};
+		98F974D532933527B05D438F = {
+			isa = PBXGroup;
+			children = (
+				389E2C97994C0BF798702B34,
+				2518F199CD44244CAACC8E12,
+				6C5CFE392A246B43FB5241C3,
+				4A8F6B06243229D082E34ADC,
+				F12E3AB5BA36377504FE139B,
+				94466D000FC4645BA25B6A22,
+				7A40CB6F4225434AB5289CA2,
+				0C37E07DFF9C3079B1B04ACB,
+				0067CF60A4F5791E915E3BA8,
+				606CF4BC05B1B58F79215EE9,
+			);
+			sourceTree = "<group>";
+			path = Ryzomatic;
+		};
+		BB08632C3D9C9821EBE5CA20 = {
+			isa = PBXGroup;
+			children = (
+				98F974D532933527B05D438F,
+				810E4CE787BCE119F4D6F5B4,
+				5065F66157ED7E83D081A1DF,
+				D000294E27DE475AEF3B022B,
+				C23DAC9A9FB52AC3FE5E6571,
+			);
+			sourceTree = "<group>";
+		};
+		C23DAC9A9FB52AC3FE5E6571 = {
+			isa = PBXGroup;
+			children = (
+				D432FF02C6C93AE0236CC275,
+				131FC76E6C6B3A49B07A3617,
+				68209DD073B4E8D2778F0174,
+			);
+			sourceTree = "<group>";
+			name = Products;
+		};
+		D000294E27DE475AEF3B022B = {
+			isa = PBXGroup;
+			children = (
+				1D7EF9DB8689461836B72CEE,
+			);
+			sourceTree = "<group>";
+			path = UITests;
+		};
+		30524DE31DE118E3D5E0651C = {
+			isa = PBXNativeTarget;
+			name = Ryzomatic;
+			productName = Ryzomatic;
+			productType = "com.apple.product-type.application";
+			productReference = D432FF02C6C93AE0236CC275;
+			buildPhases = (
+				6C75C0278E956314325D6FA8,
+				F6BD2DCD4F7186BD21D130B1,
+				3312F934DAEE6F552B5ECDA3,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			buildConfigurationList = C63C177D2E19126B08A6C8B0;
+		};
+		699E0D46B81AF074C2481384 = {
+			isa = PBXNativeTarget;
+			name = RyzomaticUITests;
+			productName = RyzomaticUITests;
+			productType = "com.apple.product-type.bundle.ui-testing";
+			productReference = 68209DD073B4E8D2778F0174;
+			buildPhases = (
+				A56A5E39ACCDE3867D892F26,
+				B9A6178D8C8B1E08891DC1B7,
+				BA287A4A56798BC336B2E51B,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				14FF4986E7E8843F2C95BCBB,
+			);
+			buildConfigurationList = E489F338774E6BF13B6CD3DC;
+		};
+		DDC80AF10B48B6B29A013265 = {
+			isa = PBXNativeTarget;
+			name = RyzomaticTests;
+			productName = RyzomaticTests;
+			productType = "com.apple.product-type.bundle.unit-test";
+			productReference = 131FC76E6C6B3A49B07A3617;
+			buildPhases = (
+				8B7B554FA5A4753CEE77FF55,
+				CD8F7A65C20CA7BF4F026490,
+				0A230A2EBB3094DB0433D025,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				1DB406527F31F2D72A253183,
+			);
+			buildConfigurationList = 5AA059B27A94FC8BA24C82FA;
+		};
+		10C50F5F08EA87F4300ABAEC = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					DDC80AF10B48B6B29A013265 = {
+						TestTargetID = 30524DE31DE118E3D5E0651C;
+					};
+					699E0D46B81AF074C2481384 = {
+						TestTargetID = 30524DE31DE118E3D5E0651C;
+					};
+				};
+			};
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = BB08632C3D9C9821EBE5CA20;
+			productRefGroup = C23DAC9A9FB52AC3FE5E6571;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				30524DE31DE118E3D5E0651C,
+				DDC80AF10B48B6B29A013265,
+				699E0D46B81AF074C2481384,
+			);
+			buildConfigurationList = 35A887C790C0D75021B81C3E;
+		};
+		0A230A2EBB3094DB0433D025 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3312F934DAEE6F552B5ECDA3 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4DEF42407F5D143AB413EA1C,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BA287A4A56798BC336B2E51B = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6C75C0278E956314325D6FA8 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E7A6C29FC5BB3949800FAC33,
+				FE8A48F400F12604F1C88B44,
+				C27BCF618030D6FD6B07B005,
+				2D9430190BB5E73CBC64C906,
+				888E5A9286B4F7FB0C651366,
+				B6A37C242AEAF90208072E9F,
+				40B786220E5EE9C783C371E7,
+				8103FDB7293F6AE918E2AF6B,
+				7980C4727CAC58DF9C944D05,
+				F8B0CEAAA6DD2FAE74B1EE23,
+				6BEF124D0E7EFF2E664E6A9F,
+				95BFDC7F12A3C2475BAD5916,
+				BDA662C6BF658FEB162CC788,
+				EB915D9105EE735E6BB8978A,
+				FB64A3FECF9E96D8515B1150,
+				5D2693D101AE1A24A6DE6F76,
+				ADB3305E05C70804B1ABB3B1,
+				077F064F04FF3F07CDCF379A,
+				222D1ED9FA578ECA1FEBA7F0,
+				B7B25892DF9CC5885FBB0EEA,
+				E22BDCB2E6CCC35196EBC29D,
+				AE637E0B8D37A08DFB3AD8FE,
+				E761E7483418E50A37F58CD7,
+				46524B2338396A106A52A32E,
+				33AD57C88523897F10EDE1B7,
+				575CEE09FCB618A4FBB8F8BB,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8B7B554FA5A4753CEE77FF55 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				941F6736A48BC7E655620CD5,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A56A5E39ACCDE3867D892F26 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7CAAD8C29637D67EA8C28174,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		14FF4986E7E8843F2C95BCBB = {
+			isa = PBXTargetDependency;
+			target = 30524DE31DE118E3D5E0651C;
+			targetProxy = DA8BA967F8E570D7A6713E4C;
+		};
+		1DB406527F31F2D72A253183 = {
+			isa = PBXTargetDependency;
+			target = 30524DE31DE118E3D5E0651C;
+			targetProxy = B90F21441020B8E089A298A7;
+		};
+		0CFE835DF847922B33655353 = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = net.ryzomatic.reader.ipad;
+				INFOPLIST_FILE = Ryzomatic/Info.plist;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+			};
+		};
+		64998BCAB03E647AEDD70AB2 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = net.ryzomatic.reader.ipad.tests;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Ryzomatic.app/Ryzomatic";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+			};
+		};
+		9316DB260E102BB6DFDF0B6C = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = net.ryzomatic.reader.ipad;
+				INFOPLIST_FILE = Ryzomatic/Info.plist;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+			};
+		};
+		9BF441A8E65B010BA23EE518 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				TARGETED_DEVICE_FAMILY = 2;
+				SWIFT_VERSION = 5.0;
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				ENABLE_TESTABILITY = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+			};
+		};
+		AE519A60C455CB783B4FAFA7 = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				TARGETED_DEVICE_FAMILY = 2;
+				SWIFT_VERSION = 5.0;
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				VALIDATE_PRODUCT = YES;
+			};
+		};
+		CD06D73415567B6ABEA08EEC = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = net.ryzomatic.reader.ipad.uitests;
+				TEST_TARGET_NAME = Ryzomatic;
+			};
+		};
+		D0ADB666DADB4D2D10283EE6 = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = net.ryzomatic.reader.ipad.tests;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Ryzomatic.app/Ryzomatic";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+			};
+		};
+		F1E78D0C4A10981F965C446F = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GENERATE_INFOPLIST_FILE = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = net.ryzomatic.reader.ipad.uitests;
+				TEST_TARGET_NAME = Ryzomatic;
+			};
+		};
+		35A887C790C0D75021B81C3E = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9BF441A8E65B010BA23EE518,
+				AE519A60C455CB783B4FAFA7,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5AA059B27A94FC8BA24C82FA = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				64998BCAB03E647AEDD70AB2,
+				D0ADB666DADB4D2D10283EE6,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C63C177D2E19126B08A6C8B0 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9316DB260E102BB6DFDF0B6C,
+				0CFE835DF847922B33655353,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E489F338774E6BF13B6CD3DC = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CD06D73415567B6ABEA08EEC,
+				F1E78D0C4A10981F965C446F,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+	};
+	rootObject = 10C50F5F08EA87F4300ABAEC;
+}
