@@ -1,0 +1,77 @@
+.ink-layer,
+.ink-layer > svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.ink-layer > svg {
+  z-index: 2;
+}
+
+.ink-layer__highlighter {
+  mix-blend-mode: multiply;
+}
+
+/* Dark mode inverts the page canvas, so pen ink is inverted with it to keep
+   black ink visible. The highlighter keeps its color and lightens instead. */
+.pdf-viewer-dark-mode .ink-layer__pen {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+.pdf-viewer-dark-mode .ink-layer__highlighter {
+  mix-blend-mode: screen;
+}
+
+.ink-palette {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(2, 44px);
+  gap: 2px;
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--color-border, #374151);
+  background: var(--color-surface, #111827);
+  color: var(--color-text-primary, #f9fafb);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.ink-palette__button,
+.ink-palette__status {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+
+.ink-palette__button[aria-pressed='true'] {
+  background: rgba(128, 128, 128, 0.3);
+}
+
+.ink-palette__button:disabled {
+  opacity: 0.35;
+}
+
+.ink-palette__swatch {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+}
+
+.ink-palette__dot {
+  border-radius: 50%;
+  background: currentColor;
+}

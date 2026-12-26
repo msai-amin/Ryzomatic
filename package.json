@@ -26,7 +26,7 @@
     "prepare": "husky install"
   },
   "lint-staged": {
-    "*.{ts,tsx,js,jsx,mjs,cjs}": "eslint --max-warnings 0 --fix",
+    "*.{ts,tsx,js,jsx,mjs,cjs}": "eslint --max-warnings 0 --no-warn-ignored --fix",
     "*.{json,md,yml,yaml}": []
   },
   "dependencies": {
@@ -78,6 +78,7 @@
     "neo4j-driver": "^6.0.0",
     "openai": "^4.104.0",
     "pdfjs-dist": "^3.11.174",
+    "perfect-freehand": "^1.2.3",
     "prismjs": "^1.30.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -114,6 +115,7 @@
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.5",
+    "fake-indexeddb": "^6.2.9",
     "fast-xml-parser": "^5.8.0",
     "globals": "^16.4.0",
     "happy-dom": "^20.0.11",
