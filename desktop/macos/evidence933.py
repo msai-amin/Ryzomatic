@@ -1,0 +1,120 @@
+"""Strict 3.0: verify the requested relation before accepting a reader vote."""
+import re
+from arbitrate import words
+from precision926 import norm, STOP, typed
+from precision927 import evidence_unit
+from evidence932 import classify as prior
+
+CONFLICTS = {"Opposite time constraint", "Excluded group", "Reversed roles",
+             "Opposite geographic constraint", "Incompatible experimental scope"}
+
+
+def premise(q, text, span):
+    line, nearby = evidence_unit(q, text, span)
+    clauses = re.split(r";|,\s+(?:but|whereas|while|yet)\s+",line,flags=re.I)
+    if line.count(span) == 1:
+        line = next((c for c in clauses if span in c),line)
+    if re.search(r"\b(?:only|solely|exclusively)\b", q, re.I) and not re.search(
+            r"\b(?:only|solely|exclusively|alone|exclusive)\b",nearby,re.I) and re.match(
+            r"\s*(?:did|was|is|were|are|has|have)\b",q,re.I):
+        return "Exclusive relationship not stated"
+    if re.search(r'\b(?:only|solely|exclusively)\b',q,re.I) and not re.search(
+            r'\b(?:only|solely|exclusively|alone|exclusive)\b',nearby,re.I):
+        if re.search(r'\b(?:also|both|as well as|among others|including)\b',line,re.I):
+            return "Exclusivity not established"
+    for count, kind, noun in re.findall(r"\b(\d+)[ -]([a-z]+) ([a-z]+)\b", q.lower()):
+        qualifiers = re.findall(rf"\b{count}[ -]{kind} ([a-z]+)\b",nearby.lower())
+        if qualifiers and noun not in qualifiers and noun not in STOP and noun not in words(nearby):
+            return "Unconfirmed numeric referent"
+    if re.match(r"\s*[Ww]hat [A-Z] (?:or|and) (?:was|were|did)\b", q):
+        return "Incomplete coordinated subject"
+    for a, b in [("before", "after"), ("earlier than", "later than"),
+                 ("east of", "west of"), ("north of", "south of")]:
+        for left, right in [(a,b),(b,a)]:
+            for referent in re.findall(rf"\b{left} (?:the )?(\w+)", q, re.I):
+                if (re.search(rf"\b{right} (?:the )?{referent}\b", line, re.I)
+                        and not re.search(rf"\b{left} (?:the )?{referent}\b", nearby, re.I)):
+                    return "Opposite geographic constraint" if a.endswith(" of") else "Opposite time constraint"
+    for group in re.findall(r"\b(?:excluding|except for|but not) (?:the )?(\w+)", line, re.I):
+        if group.lower() in words(q) - STOP and not words(q) & {"except","excluding","not"}:
+            return "Excluded group"
+    roles = r"\b([A-Z]\w+) (defeated|hired|replaced|succeeded|acquired|appointed) ([A-Z]\w+)\b"
+    for actor, verb, obj in re.findall(roles, q):
+        if actor != obj and re.search(rf"\b{obj} {verb} {actor}\b", line):
+            return "Reversed roles"
+    if re.search(r"\b(?:clinical(?:ly)?|patients?|humans?)\b", q, re.I) and re.search(
+            r"\b(?:in vitro only|mice only|no human trials|cell cultures only)\b", line, re.I):
+        return "Incompatible experimental scope"
+    for ident in re.findall(r"\b[A-Z]{1,5}[-–]\d+\b", q):
+        if ident.replace("–","-") not in nearby.replace("–","-"):
+            return "Identifier absent from supporting context"
+    if re.search(r"\b(?:first|only|last)\b", q, re.I) and re.search(
+            r"\b(?:not the first|not the only|not the last)\b", line, re.I):
+        for term in ("first","only","last"):
+            if term in words(q) and f"not the {term}" in line.lower() and "not" not in words(q):
+                return "Unsupported ordinal"
+    return ""
+
+
+def refine(v, q, text, primary, scores, second, draft):
+    span = primary["span"]
+    if (draft and norm(span) == norm(draft)) or not span or span not in scores or primary["margin"] <= 0:
+        return primary
+    numeric = re.match(r"\s*(?:how many|what (?:year|percentage|number))\b", q, re.I)
+    entity = re.match(r"\s*(?:who|which (?:person|city|country))\b", q, re.I)
+    if primary["margin"] > 5 and not (numeric or entity or len(span.split()) > 10):
+        return primary
+    peer = second if second is not None else v.secondary(q, text)
+    candidate = peer["span"]
+    if (not candidate or peer["margin"] < 3 or candidate == span or candidate not in scores
+            or text.count(candidate) != 1 or not typed(q,candidate)):
+        return primary
+    margin = primary["margins"][primary["alternatives"].index(candidate)]
+    if margin <= 0 or not re.search(r"(?<!\w)"+re.escape(candidate)+r"(?!\w)", text):
+        return primary
+    line, _ = evidence_unit(q, text, candidate)
+    if line == text or not (words(line) & (words(q)-STOP)):
+        return primary
+    short = candidate in span and len(span.split()) > 10 and len(candidate.split()) < 6
+    typed_number = numeric and re.fullmatch(r"\d+(?:[.,]\d+)*%?",candidate) and candidate in span
+    if typed_number and re.search(r"\d[.,]\d|%|\b(?:million|billion|thousand)\b", span, re.I):
+        return primary
+    if not (short or typed_number or (entity and norm(candidate) == norm(draft))):
+        return primary
+    local = v.span(q, line)
+    if local["margin"] < 3 or norm(local["span"]) != norm(candidate):
+        return primary
+    return dict(primary, span=candidate, margin=margin)
+
+
+def classify(v, claim, proof, model):
+    neutral = dict(entailment=0.,neutral=1.,contradiction=0.)
+    if re.search(r"\b(?:clinically significant|practically significant)\b", claim, re.I) and not re.search(
+            r"\b(?:clinically significant|practically significant)\b", proof, re.I):
+        return neutral
+    if premise(claim,proof,proof) == "Incompatible experimental scope":
+        return neutral
+    parts = re.split(r";\s*|\s+and\s+(?=(?:the |[A-Z])\w+ (?:is|was|were|has|had|can|did)\b)", claim)
+    if 1 < len(parts) <= 4 and all(len(words(p)) >= 3 for p in parts):
+        votes = [prior(v,p,proof,model) for p in parts]
+        if max(x["contradiction"] for x in votes) >= .9:
+            return max(votes,key=lambda x:x["contradiction"])
+        if min(x["entailment"] for x in votes) < .7:
+            return neutral
+    result = prior(v,claim,proof,model)
+    if max(result,key=result.get) != "neutral" or len(parts) > 1:
+        return result
+    from science927 import scope
+    from evidence931 import mismatch
+    terms = words(claim) - STOP
+    if (scope(claim,proof) or mismatch(claim,proof,proof) or not proof.strip()
+            or len(terms & words(proof)) < 3 or result["neutral"] >= .98):
+        return result
+    # Recheck a relevant but unresolved claim with the closest sentence.
+    line = max(re.split(r"(?<=[.!?])\s+",proof),key=lambda s:len(terms & words(s)))
+    votes = [v.nli(source,claim) for source in dict.fromkeys([proof,line])]
+    winner = max(("entailment","contradiction"), key=result.get)
+    if (all(vote[winner] > .55 for vote in votes)
+            and v.relevance(claim,proof) > 1. and re.search(r"\b(?:may|might|possibly)\b",line,re.I) is None):
+        return min(votes,key=lambda vote:vote[winner])
+    return result

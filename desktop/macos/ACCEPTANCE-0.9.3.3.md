@@ -1,0 +1,121 @@
+# Ryzomatic macOS 0.9.3.3 (25)
+
+**Research test candidates only. Promotion blocked.** Ad-hoc signed, not
+notarized. Strict Academic Mode 3.0 is an English-first preview, not the
+default. Use a backup library and quit the other edition before switching.
+
+## Replay results
+
+| Check | Standard | Research Pro | Required |
+| --- | ---: | ---: | --- |
+| Exact / 1,500 | 1,118 (74.53%) | 1,188 (79.20%) | 76% / 85% |
+| Answerable attempts | 1,270 (84.67%) | 1,312 (87.47%) | 85% / 88% |
+| Correct refusals / 1,500 | 1,425 (95%) | 1,412 (94.13%) | 98% |
+| False accepts | 75 | 88 | <=30 |
+| Prior consensus false accepts | n/a | 26 | <=10 Pro |
+| Literal trace | 1,345/1,345 | 1,400/1,400 | 100% |
+| SciQ | 202/250 | 213/250 | 85% / 88% |
+| QASPER | 51/250 | 59/250 | 40% / 50% |
+| SciFact | 119/188 | 119/188 | 80% |
+| Returned-answer ECE | 3.187% | 1.699% | <=2% / 1.5% |
+| Exact at confidence >= 0.9 | 358/383 | 604/633 | >=97% |
+
+[Paired comparisons](intervals933.csv) include 0.9.3.0 (928d/927),
+0.9.3.1 (931) and 0.9.3.2 (932). Wilson 95% intervals and exact McNemar
+tests are descriptive only: questions can share documents and errors
+informed development. Differences versus 932 do not establish a general
+improvement. Standard gained two exact answers. Pro preserved its 932
+answers, still missing two prior 930 successes. Both retained all prior
+932 attempts. Correct refusals increased by one and two respectively.
+
+## Milestone evidence
+
+**M1.** The stale citation in 1807.06212.pdf, p. 30, UTF-16 offset 92,
+ended in a different mathematical symbol than current PDFKit text.
+Refreshing the stale cache exposed offset drift on p. 29. The migration
+checks archived PDF text after an OS change, rebuilds stale pages, and
+tracks pages requiring future validation. Citation fallback maps UTF-16
+ranges across canonical Unicode, common ligatures, wrapped words and
+whitespace, declining ambiguous matches. The reader validates selection
+text and bounds. The isolated migration suite and three consecutive
+standalone probes each located 200/200. The probes select first and middle
+passages, so re-chunking can change what is sampled; these are not 200
+independent human judgments. Old quotes with different symbols must not
+silently jump to a different literal.
+
+**M2-M3.** [Standard](results933-std.csv) and [Pro](results933-pro.csv)
+use frozen proposals and reader outputs, not a fresh end-to-end evaluation.
+3.0 confirms typed alternatives with the peer and isolated sentence,
+protects generator agreement, and checks clause-scoped temporal, geographic,
+role, group and identifier constraints. These limited checks have not
+resolved the consensus error problem. The priority checkpoint failed.
+
+**M4-M6.** [Standard](science933-std.csv) and [Pro](science933-pro.csv)
+use supplied evidence, not whole-paper retrieval. Clause and scope checks,
+local NLI retries and section-aware companion retrieval use existing
+models. Science scores did not change. No new specialist was validated
+or installed. No independent multi-section synthesis benchmark was run.
+The seven-case routing smoke passed in both modes on each staged edition.
+In one sequential run 2.9 / 3.0 peak verifier memory was 1,722 / 1,847 MiB
+Standard and 1,524 / 2,016 MiB Pro. Elapsed times were 1.77 / 1.45 s and
+2.07 / 1.49 s. Cache order confounds timing. These results do not establish
+a better model combination; Pro memory increased.
+
+**M7.** Domain-specific beta calibration includes answerability. A grouped
+validation split of development examples selects regularization by Brier
+loss. Ten-bin replay ECE improved but missed both targets. Inspector
+signals are not independent calibrated probabilities. Novel-domain
+detection and external calibration remain outstanding.
+
+**M8.** Both initial builds needed fallback termination in all three
+10,000-book runs. The toolbar now builds the comparison list on demand.
+On the revised mounted executables both editions completed 20/20 paired
+launches (ten fresh and ten reused test homes) and 3/3 cycles with 1,000
+documents. Repeat-home medians were 304 ms Standard and 275 ms Pro.
+Standard passed 3/3 at 10,000 documents. Pro passed 1/3 on first mount:
+two launches timed out before app registration and opening the library.
+After the previous image was ejected, the separate large-retry passed 3/3
+with IDs and notes intact. This does not prove the cause. The first-mount
+failure still blocks promotion. No OS-cold measurements were inferred
+from test homes. Background workload cancellation remains uncertified.
+
+**M9.** Independent certification is blocked: no frozen 9,500 reviewed
+text items or 500 completed PDF labels. The 933 intake enforces the new
+3,000 answerable, 2,000 false-premise, 2,000 unanswerable, 1,500 claim and
+1,000 scientific QA quotas. Missing evidence must not be imputed.
+OS-cold launch certification and 500 shutdowns per edition are not established.
+
+**M10.** The opt-in inspector reports Verified, Supported, Qualified,
+Contradicted or Insufficient evidence. It retains source and counterevidence
+details. A qualified outcome does not establish a causal claim.
+63 Python cases passed. The original signed candidates passed PDF Studio,
+OCR, Manim, offline figure and selection checks, including 266 native arm64
+Manim dependencies. The offline suites verified 11,687 / 11,695 resources,
+Llama 3.2 1B in both editions and Qwen3 8B in Pro. The native strict fixture uses the legacy 2.7 label
+with 3.0 enabled by launch argument. Small and cached 100-paper suites
+each located and answered both reference questions on both editions.
+Both full runs reported 200/200 locations. Harness tests use a separately
+compiled suite and the mounted resources. Only the reader executable
+changed for the comparison picker. Final signed images were remounted,
+checked against the unchanged offline inventories and evaluation manifests,
+and tested directly for startup, persistence and shutdown.
+
+- Standard offline arm64: 3,087,602,786 bytes, SHA-256
+  `5aacaeeba8ef861b64224f358f255d17f5a394808410d3ba9f1c93f84aaeb05d`
+- Research Pro offline arm64: 8,184,231,651 bytes, SHA-256
+  `1d75cb4ec1bedfc43375a98d2bacbe69de9700fb4207d99c19695f635b4da795`
+
+## Reproduction
+
+From desktop/macos use the packaged Python with -IB, the frozen inputs and
+cached offline assets. For each edition (std or pro), fit933.py EDITION
+writes the profile, score928.py EDITION --933 and measure.py .build/921
+science EDITION --933 replace replay CSVs. Run paired933.py to compare.
+Use build.sh, build-paper-checks.sh and offline-dmg.sh as in the earlier
+release, with cached MANIM_BUNDLE. Under .build/933 place the rebuilt suite
+and an isolated copy of .build/932/.build with paper data. Compile
+Probe933.swift with swiftc -parse-as-library to .build/933/probe.
+Run check933.py EDITION APP corpus before test933.py --probes.
+Use repeat, library, large, strict, small, corpus, offline and shutdown
+for the signed checks. Independent mode requires reviewed labels. Run
+release933.py to evaluate; a nonzero result is expected.

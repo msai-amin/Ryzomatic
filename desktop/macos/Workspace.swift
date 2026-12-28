@@ -1,5 +1,50 @@
 import PDFKit
 
+// Each folded UTF-16 unit points back to its complete original grapheme.
+struct CitationText {
+    var folded = ""
+    private var ranges = [NSRange]()
+
+    init(_ text: String) {
+        var offset = 0
+        var join = false
+        var newline = false
+        for c in text {
+            let range = NSRange(location: offset, length: c.utf16.count)
+            offset += range.length
+            if c == "\u{ad}" { continue }
+            if c.isWhitespace {
+                newline = newline || c.isNewline
+                if folded.last != " " { folded.append(" "); ranges.append(range) }
+                continue
+            }
+            if newline && join && c.isLowercase && folded.hasSuffix("- ") {
+                folded.removeLast(2)
+                ranges.removeLast(2)
+            }
+            newline = false
+            join = c == "-" && folded.last?.isLetter == true
+            let value = "ﬀﬁﬂﬃﬄﬅﬆ".contains(c) ? String(c).decomposedStringWithCompatibilityMapping
+                : String(c).precomposedStringWithCanonicalMapping
+            folded += value
+            ranges += Array(repeating:range,count:value.utf16.count)
+        }
+    }
+
+    func unique(_ quote: String) -> NSRange? {
+        let needle = CitationText(quote).folded
+        guard !needle.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else { return nil }
+        let source = folded as NSString
+        let hit = source.range(of:needle,options:.literal)
+        guard hit.location != NSNotFound else { return nil }
+        let next = hit.location + 1
+        guard source.range(of:needle,options:.literal,range:NSRange(location:next,length:source.length-next)).location == NSNotFound,
+              hit.location == 0 || ranges[hit.location-1] != ranges[hit.location],
+              NSMaxRange(hit) == ranges.count || ranges[NSMaxRange(hit)-1] != ranges[NSMaxRange(hit)] else { return nil }
+        return NSUnionRange(ranges[hit.location],ranges[NSMaxRange(hit)-1])
+    }
+}
+
 struct Evidence: Codable, Hashable {
     let book: UUID
     let page: Int
@@ -54,9 +99,23 @@ struct Evidence: Codable, Hashable {
             let span = NSRange(location: offset, length: quote.utf16.count)
             if source.substring(with: span) == quote { return span }
         }
-        guard text.components(separatedBy:quote).count == 2 else { return nil }
-        let span = source.range(of: quote, options: .literal)
-        return span.location == NSNotFound ? nil : span
+        return CitationText(text).unique(quote)
+    }
+
+    func selection(on page: PDFPage, range: NSRange) -> PDFSelection? {
+        guard let raw = page.string as NSString?, NSMaxRange(range) <= raw.length else { return nil }
+        let excerpt = raw.substring(with:range)
+        var target = range
+        if let answerSpan, literalRange != nil {
+            if excerpt.utf16.elementsEqual(quote.utf16) { target = focus(in:range) }
+            else if let local = CitationText(excerpt).unique(answerSpan) {
+                target = NSRange(location:range.location+local.location,length:local.length)
+            } else { return nil }
+        }
+        guard let match = page.selection(for:target), let selected = match.string,
+              CitationText(selected).folded == CitationText(raw.substring(with:target)).folded,
+              !match.bounds(for:page).intersection(page.bounds(for:.cropBox)).isEmpty else { return nil }
+        return match
     }
 }
 

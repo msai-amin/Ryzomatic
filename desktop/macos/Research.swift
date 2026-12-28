@@ -63,6 +63,8 @@ actor Research {
         let revision: Int
         var modified: Date?
         let passages: [Passage]
+        var extractionVersion: String?
+        var unstablePages: [Int]?
     }
     static func recognize(_ page: PDFPage) throws -> String { try scan(page).0 }
     static func scan(_ page: PDFPage) throws -> (String, Float, [(NSRange,CitationOrigin.Box,Float)]) {
@@ -129,16 +131,40 @@ actor Research {
         let digest = try Maintenance.hash(library.file(book))
         let changed = digests[book.id] != digest
         var rows = changed ? nil : data[book.id]
+        let version = ProcessInfo.processInfo.operatingSystemVersionString + "/2"
+        var stale = Set<Int>()
+        var migrated = false
+        var unstable = Set<Int>()
         if rows == nil, let bytes = try? Data(contentsOf: file),
            let archive = try? PropertyListDecoder().decode(Archive.self, from: bytes), archive.revision == revision, archive.digest == digest {
             rows = archive.passages
+            unstable = Set(archive.unstablePages ?? [])
+            // PDFKit can reorder adjacent glyphs even for byte-identical PDFs.
+            if book.ext.lowercased() == "pdf" && (archive.extractionVersion != version || archive.unstablePages == nil || !unstable.isEmpty) {
+                let doc = try library.read(book)
+                for (n, group) in Dictionary(grouping:archive.passages.filter { !$0.scanned }, by: \.page) {
+                    try Task.checkCancellation()
+                    if archive.extractionVersion == version && archive.unstablePages != nil && !unstable.contains(n) { continue }
+                    let valid = autoreleasepool {
+                        guard let raw = doc.page(at:n)?.string as NSString? else { return false }
+                        return group.allSatisfy { row in
+                            guard let start = row.start, start >= 0, start <= raw.length - row.text.utf16.count else { return false }
+                            return raw.substring(with:NSRange(location:start,length:row.text.utf16.count)) == row.text
+                        }
+                    }
+                    if !valid { stale.insert(n) }
+                }
+                unstable.formUnion(stale)
+                migrated = !stale.isEmpty || archive.extractionVersion != version || archive.unstablePages == nil
+            }
         }
-        if rows == nil || rescan != nil {
+        if rows == nil || rescan != nil || migrated {
             let doc = try library.read(book)
             let full = rows == nil
             var section = "Body"
-            var fresh = (rows ?? []).filter { $0.page != rescan }
-            for n in 0..<doc.pageCount where full || n == rescan {
+            var fresh = (rows ?? []).filter { $0.page != rescan && !stale.contains($0.page) }
+            for n in 0..<doc.pageCount where full || n == rescan || stale.contains(n) {
+                if !full { section = rows?.first { $0.page == n }?.origin?.section ?? "Body" }
                 try Task.checkCancellation()
                 try autoreleasepool {
                     guard let page = doc.page(at: n) else { return }
@@ -192,11 +218,32 @@ actor Research {
                 }
             }
             try Task.checkCancellation()
-            try PropertyListEncoder().encode(Archive(digest:digest, revision: revision, modified: modified, passages: fresh)).write(to: file, options: .atomic)
+            // PDFKit can produce a different text order when opening a page
+            // directly than during sequential extraction of a multi-page file.
+            if !stale.isEmpty {
+                for n in stale.sorted() {
+                    try Task.checkCancellation()
+                    let reopened = try library.read(book)
+                    guard let page = reopened.page(at:n), let raw = page.string as NSString? else { continue }
+                    for i in fresh.indices where fresh[i].page == n && !fresh[i].scanned {
+                        let row = fresh[i]
+                        guard let old = row.start, raw.length >= row.text.utf16.count,
+                              raw.range(of:row.text,options:.literal).location != NSNotFound,
+                              let hit = CitationText(raw as String).unique(row.text), hit.location != old,
+                              raw.substring(with:hit) == row.text, let selection = page.selection(for:hit),
+                              !selection.bounds(for:page).isEmpty else { continue }
+                        fresh[i].start = hit.location
+                        fresh[i].origin?.boxes = selection.selectionsByLine().map { CitationOrigin.Box($0.bounds(for:page)) }
+                        fresh[i].origin?.cells = nil
+                    }
+                }
+            }
+            if !full { fresh.sort { $0.page < $1.page } }
+            try PropertyListEncoder().encode(Archive(digest:digest, revision: revision, modified: modified, passages: fresh, extractionVersion: version, unstablePages: unstable.sorted())).write(to: file, options: .atomic)
             rows = fresh
         }
         let passages = rows ?? []
-        if changed || rescan != nil { summarize(passages, id: book.id); digests[book.id] = digest }
+        if changed || migrated || rescan != nil { summarize(passages, id: book.id); digests[book.id] = digest }
         var scans: [Int:String] = [:]
         for row in passages where row.scanned { scans[row.page, default: ""] += row.text }
         return scans
@@ -330,15 +377,21 @@ actor Research {
         let terms = Finding.keywords(query)
         var seen = Set(seeds.map(\.quote))
         var options: [(Int, Evidence)] = []
+        let extended = Ollama.strict30
+        var expanded = Set<UUID>()
+        let sections = terms.intersection(["methods","results","discussion","table","figure","limitations"])
         for seed in seeds.prefix(12) {
-            for row in data[seed.book] ?? [] where abs(row.page - seed.page) <= 1 {
+            let crossSection = extended && !sections.isEmpty && expanded.insert(seed.book).inserted
+            for row in data[seed.book] ?? [] {
+                let sectionHit = extended && !sections.isDisjoint(with: Finding.keywords(row.origin?.section ?? ""))
+                guard abs(row.page - seed.page) <= 1 || (crossSection && sectionHit) else { continue }
                 guard pages?.contains(row.page) ?? true, let origin = row.origin,
                       !row.text.isEmpty, !seen.contains(row.text), row.start != nil else { continue }
                 let labels = origin.cells?.map(\.label).joined(separator:" ") ?? ""
                 let overlap = terms.intersection(Finding.keywords(row.text + " " + labels)).count
                 guard overlap >= 2, !seed.quote.contains(row.text) else { continue }
                 seen.insert(row.text)
-                let score = overlap + (origin.section != seed.origin?.section ? 1 : 0)
+                let score = overlap + (sectionHit ? 2 : 0) + (origin.section != seed.origin?.section ? 1 : 0)
                 options.append((score, Evidence(book:seed.book,page:row.page,quote:row.text,
                     scanned:row.scanned,offset:row.start,origin:origin)))
             }

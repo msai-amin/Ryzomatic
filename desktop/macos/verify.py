@@ -116,11 +116,13 @@ if __name__ == "__main__":
     for line in sys.stdin.buffer:
         try:
             payload = json.loads(line)
-            strict29 = payload.get("strict29") is True
+            strict30 = payload.get("strict30") is True
+            strict29 = strict30 or payload.get("strict29") is True
             strict28 = strict29 or payload.get("strict28") is True
             strict27 = strict28 or payload.get("strict27") is True
-            if strict28 and strict29 not in profiles:
-                profiles[strict29] = load("span932.json" if strict29 else "span931.json")
+            version = "933" if strict30 else "932" if strict29 else "931"
+            if strict28 and version not in profiles:
+                profiles[version] = load(f"span{version}.json")
             if payload.get("screen"):
                 query = payload["query"]
                 result = [screen928(gate, query, text) if strict27 else preflight(query, text)
@@ -131,13 +133,15 @@ if __name__ == "__main__":
                     from evidence931 import classify as classifier
                 if strict29:
                     from evidence932 import classify as classifier
+                if strict30:
+                    from evidence933 import classify as classifier
                 result = (classifier(verifier,payload["claim"],payload["text"],science)
                           if payload.get("scientific") else verifier.nli(payload["text"],payload["claim"]))
             else:
                 decide_policy = decide928 if strict27 else decide927
                 options = {"gate": gate} if strict27 else {}
                 if strict28:
-                    options.update(profiles=profiles[strict29], strict29=strict29)
+                    options.update(profiles=profiles[version], strict29=strict29, strict30=strict30)
                 result = decide_policy(verifier, payload["query"], payload["texts"], payload.get("proposed", ""),
                                        fit, books=payload.get("books"), digests=payload.get("digests"),
                                        academic=payload.get("academic"), **options)

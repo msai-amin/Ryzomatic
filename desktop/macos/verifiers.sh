@@ -48,7 +48,8 @@ asset nli model.onnx a1da6815c8da542d16381c7d84892d409b4b6604d655bb3054ecb15dd87
 asset nli tokenizer.json 5124ef2ead1a10a717703bc436de7f353da76d6340e4587719b42b1693707964
 cp verify.py precision927.py science927.py science927.json precision926.py science926.py precision925.py precision924.py arbitrate.py fit923.py evidence923.py "$dest/"
 cp "confidence927-$variant.json" "$dest/confidence927.json"
-cp evidence931.py evidence932.py "$dest/"
+cp evidence931.py evidence932.py evidence933.py "$dest/"
+cp "span933-$variant.json" "$dest/span933.json"
 cp "span932-$variant.json" "$dest/span932.json"
 cp "span931-$variant.json" "$dest/span931.json"
 cp answerability928.py premise928.py semantic928.py precision928.py "$dest/"
@@ -67,7 +68,8 @@ else
 fi
 cp .build/Apache-2.0.txt "$dest/nli/LICENSE"
 printf '%s\n' '{"query":"Where is the museum?","texts":["The museum is in London."]}' \
+    '{"strict30":true,"query":"Where is the museum?","texts":["The museum is in London."]}' \
     '{"strict29":true,"query":"Where is the museum?","texts":["The museum is in London."]}' \
     '{"strict28":true,"query":"Where is the museum?","texts":["The museum is in London."]}' \
     '{"strict27":true,"query":"Where is the museum?","texts":["The museum is in London."]}' |
-    "$1/Piper/runtime/bin/python" -I -B "$dest/verify.py" | jq -es 'length==4 and all(.answer=="London")'
+    "$1/Piper/runtime/bin/python" -I -B "$dest/verify.py" | jq -es 'length==5 and all(.answer=="London")'

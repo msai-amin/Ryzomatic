@@ -131,6 +131,13 @@ import AVFoundation
         guard let paragraph = sheet.blocks.first(where: { $0.text.contains("Madrid") }) else {
             throw LocalError("Paragraph lost during reconstruction")
         }
+        let folded = "😀 ﬁeld  obser-\nvation e\u{301}"
+        let mapped = CitationText(folded).unique("field observation é")
+        try check(mapped == NSRange(location:3,length:folded.utf16.count-3), "Reversible UTF-16 mapping")
+        try check(CitationText("ﬁ ﬁ").unique("fi") == nil && CitationText("ﬁ").unique("i") == nil &&
+                  CitationText("aaaa").unique("aaa") == nil, "Ambiguous and partial glyphs")
+        try check(CitationText("σII -0").unique("σII σ") == nil, "Scientific symbol mismatch")
+        try check(ref.selection(on:doc.page(at:0)!,range:cell.range) != nil, "Cell selection geometry")
         let paragraphRef = paragraph.evidence(book:book.id,page:sheet,section:"Methods")
         try check(paragraphRef.locate(in:raw) == paragraph.range && !paragraph.rect.isEmpty,"Paragraph source")
         try check(ref.locate(in:raw) == cell.range && cell.start != (raw as NSString).range(of:"14").location &&

@@ -1,0 +1,140 @@
+"""Fail closed: report replay gains, misses and required independent evidence."""
+import csv
+import json
+import re
+import sys
+import statistics
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import benchmark933
+
+
+def rows(name):
+    with open(name, newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def evaluate(ed):
+    return all([compare(ed, ref, science) for ref, science in [("932","932"), ("931","931"), ("928d","927")]])
+
+
+def compare(ed, ref, science_ref):
+    print("Against", ref)
+    passed = True
+
+    def gate(label, value, ok):
+        nonlocal passed
+        passed &= ok
+        print(ed, "PASS" if ok else "FAIL", label, value)
+
+    prior = rows(f"results{ref}-{ed}.csv")
+    new = rows(f"results933-{ed}.csv")
+    ids = json.loads(Path("questions926.json").read_text())
+    if len(ids) != 3000 or len(set(ids)) != 3000 or [x["id"] for x in new] != ids or [x["id"] for x in prior] != ids:
+        raise ValueError("Unpaired benchmark")
+    if any(x["missing"] != str(int(i >= 1500)) for i, x in enumerate(new)):
+        raise ValueError("Invalid labels")
+    for r in new:
+        if any(r[k] not in ("0", "1") for k in ("exact", "refused", "trace")):
+            raise ValueError("Nonbinary labels")
+        if r["exact"] == "1" and (r["refused"] == "1" or r["missing"] == "1"):
+            raise ValueError("Inconsistent exact answer")
+    for key, start, end, good, target in [
+        ("exact", 0, 1500, "1", 1140 if ed == "std" else 1275),
+        ("attempts", 0, 1500, "0", 1275 if ed == "std" else 1320),
+        ("refusals", 1500, 3000, "1", 1470),
+    ]:
+        field = "exact" if key == "exact" else "refused"
+        a, b = [{x["id"] for x in data[start:end] if x[field] == good} for data in (prior, new)]
+        gate(key, f"{len(b)}/1500 gained {len(b-a)} lost {len(a-b)}", len(b) >= target and not a-b)
+    answered = [x for x in new if x["refused"] == "0"]
+    gate("trace", len(answered), all(x["trace"] == "1" for x in answered))
+    def ece(returned):
+        bins = [[] for _ in range(10)]
+        for x in returned:
+            p = float(x["confidence"])
+            if not 0 <= p <= 1:
+                raise ValueError("Invalid confidence")
+            bins[min(9, int(10*p))].append(p-int(x["exact"]))
+        return sum(abs(sum(b)) for b in bins)/len(returned)
+
+    error = ece(answered)
+    if ref == "932":
+        previous = ece([x for x in prior if x["refused"] == "0"])
+        gate("ECE change", f"{(error-previous)*100:+.3f} pp", error <= previous)
+    gate("replay ECE", f"{error:.3%}", error <= (.02 if ed == 'std' else .015))
+    high = [r for r in answered if float(r["confidence"]) >= .90]
+    hits = sum(r["exact"] == "1" for r in high)
+    gate("high-confidence precision", f"{hits}/{len(high)}", bool(high) and hits >= .97*len(high))
+    false_accepts = [r for r in answered if r["missing"] == "1"]
+    gate("false accepts", len(false_accepts), len(false_accepts) <= 30)
+    if ed == "pro":
+        consensus = sum(r["prior_agreement"] == "1" for r in false_accepts)
+        gate("three-way false accepts", consensus, consensus <= 10)
+    science = rows(f"science933-{ed}.csv")
+    reference = rows(f"science{science_ref}-{ed}.csv")
+    if [[x["dataset"],x["id"],x["target"]] for x in science] != [[x["dataset"],x["id"],x["target"]] for x in reference]:
+        raise ValueError("Changed science inputs")
+    for name, size, goal in [("SciFact",188,.8), ("QASPER",250,.4 if ed == "std" else .5), ("SciQ",250,.85 if ed == "std" else .88)]:
+        subset = [x for x in science if x["dataset"] == name]
+        n = sum(x["correct"] == "1" for x in subset)
+        lost = sum(x["dataset"] == name and x["correct"] == "1" and y["correct"] != "1"
+                   for x,y in zip(reference,science))
+        gate(name, f"{n}/{size} lost {lost}", len(subset) == size and n/size >= goal and not lost)
+    if ref != "932":
+        return passed
+    root = Path(".build/933")
+    probes = root/"probes.log"
+    gate("three PDF runs", probes, probes.exists() and probes.read_text().splitlines() == ["Locations 200"]*3)
+    for mode in ("small", "corpus", "independent"):
+        path = root / f"{ed}-{mode}.log"
+        log = path.read_text() if path.exists() else ""
+        gate(mode+" suite", path, log.rstrip().endswith("EXIT 0 ORPHANS 0"))
+        if mode != "independent":
+            refs = set(re.findall(r"METRIC PDF QA (\S+) correct true located true", log))
+            gate(mode+" references", len(refs), refs == {"transformer", "bert"})
+            if mode == "corpus":
+                result = re.search(r"METRIC locations (\d+) of 200", log)
+                gate("locations", result[1] if result else "-", bool(result and int(result[1]) == 200))
+        else:
+            try:
+                fingerprint = benchmark933.freeze()
+            except (ValueError, FileNotFoundError) as e:
+                gate("independent inputs", str(e), False)
+                continue
+            pdf = re.findall(r"METRIC PDF reviewed (\S+) correct (\w+) located (\w+)", log)
+            tasks = re.findall(r"METRIC independent (\d+) (\S+) (\w+)", log)
+            gate("blind input", fingerprint, "EVALUATION "+fingerprint in log)
+            gate("reviewed PDFs", len(pdf), len(set(x[0] for x in pdf)) == len(pdf) == 500 and
+                 sum(x[1:] == ("true","true") for x in pdf) >= 475 and sum(x[2]=="true" for x in pdf) >= 495)
+            gate("independent cases", len(tasks), [int(x[0]) for x in tasks] == list(range(9500)))
+            for name, floor in {"false-premise":.98,"unanswerable":.98,"answerable":.76 if ed=="std" else .85,
+                                "claim":.8,"science":.4 if ed=="std" else .5}.items():
+                group = [x for x in tasks if x[1] == name]
+                gate(name, len(group), len(group)==benchmark933.QUOTAS[name] and
+                     sum(x[2]=="true" for x in group) >= floor*len(group))
+    for mode in ("strict", "offline", "large", "library", "shutdown"):
+        path = root / f"{ed}-{mode}.log"
+        log = path.read_text() if path.exists() else ""
+        ok = log.rstrip().endswith("EXIT 0 ORPHANS 0")
+        if mode in ("large", "library", "shutdown"):
+            count = 500 if mode == "shutdown" else 3
+            ok = ok and f"Successful launches: {count} of {count}" in log and (
+                log.count("Saved both files: true") == count and "Fallback:" not in log
+                and "reentrant operation" not in log)
+        gate(mode, path, ok)
+    for name, limit in (("cold",1.5),("repeat",.4)):
+        path = root / f"{ed}-{name}.log"
+        log = path.read_text() if path.exists() else ""
+        prefix = r"Home: repeat\n" if name == "repeat" else ""
+        values = [float(x) for x in re.findall(prefix+r"METRIC first window: ([\d.]+) seconds",log)]
+        total = 20 if name == "repeat" else len(values)
+        gate(name, len(values), len(values)>=10 and statistics.median(values)<=limit and
+             log.count("Saved both files: true")==total and "Fallback:" not in log and log.rstrip().endswith("EXIT 0 ORPHANS 0") and
+             f"Successful launches: {total} of {total}" in log)
+    return passed
+
+
+if __name__ == "__main__":
+    sys.exit(0 if all([evaluate(ed) for ed in ("std","pro")]) else 1)

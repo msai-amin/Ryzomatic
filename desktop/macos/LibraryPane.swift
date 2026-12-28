@@ -137,7 +137,7 @@ struct LibraryPane: View {
                     let index = rows.firstIndex { $0.id == selected } ?? -1
                     selected = rows[max(0, min(rows.count - 1, index + (direction == .down ? 1 : -1)))].id
                 }
-                .onChange(of: selected) { id in
+                .onChange(of: selected) { _, id in
                     if let id { proxy.scrollTo(id) }
                 }
             }.overlay {

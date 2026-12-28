@@ -30,7 +30,8 @@ func launch(_ cycle: Int) throws -> Bool {
         let root = home.appendingPathComponent("Library/Application Support/Ryzomatic")
         try file.createDirectory(at:root,withIntermediateDirectories:true)
         var books = [[String:Any]]()
-        for n in 1...1000 {
+        let size = CommandLine.arguments.contains("--large") ? 10000 : 1000
+        for n in 1...size {
             let id = UUID().uuidString
             expected.insert(id)
             books.append(["id":id,"name":"Study \(n).txt","ext":"txt","page":0,

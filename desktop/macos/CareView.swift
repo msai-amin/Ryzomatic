@@ -11,6 +11,7 @@ struct CareView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("onboard091") private var onboard = false
     @AppStorage("strictAcademic") private var strict = false
+    @AppStorage("strictAcademic30") private var strict30 = false
     @AppStorage("strictAcademic29") private var strict29 = false
     @AppStorage("strictAcademic28") private var strict28 = false
     @AppStorage("strictAcademic27") private var strict27 = false
@@ -86,11 +87,12 @@ struct CareView: View {
                         Toggle("Strict Academic Mode", isOn: $strict)
                             .help("Return verbatim evidence or abstain. Free-form AI drafting is disabled.")
                         if strict {
-                            Picker("Verification", selection: Binding(get: { strict29 ? 29 : strict28 ? 28 : (strict27 ? 27 : 26) }, set: { strict29 = $0 == 29; strict28 = $0 == 28; strict27 = $0 == 27 })) {
+                            Picker("Verification", selection: Binding(get: { strict30 ? 30 : strict29 ? 29 : strict28 ? 28 : (strict27 ? 27 : 26) }, set: { strict30 = $0 == 30; strict29 = $0 == 29; strict28 = $0 == 28; strict27 = $0 == 27 })) {
                                 Text("2.6").tag(26)
                                 Text("2.7").tag(27)
                                 Text("2.8 Preview").tag(28)
                                 Text("2.9 Preview").tag(29)
+                                Text("3.0 Preview").tag(30)
                             }.pickerStyle(.segmented).disabled(!Offline.available)
                         }
                         LabeledContent("Suggested model", value: recommended)

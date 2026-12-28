@@ -1,4 +1,4 @@
-# Ryzomatic for macOS 0.9.3.2 Research Accuracy
+# Ryzomatic for macOS 0.9.3.3 Research Accuracy
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
@@ -12,14 +12,16 @@ From the repository root:
 The app is ad-hoc signed for the build machine, not notarized for distribution.
 Quit the app before replacing an installed copy.
 
-## Strict Academic Mode 2.9 preview
+## Strict Academic Mode 3.0 preview
 
-Enable Strict Academic Mode in Settings and choose **2.9 Preview** in
-Verification. The 2.6 default and the 2.7 and 2.8 options remain available.
-The preview checks isolated sentences and measurement qualifiers, consults
-a second local reader on uncertain spans and estimates confidence from
-both span quality and answerability. Verification is experimental. Read the [0.9.3.2 acceptance
-report](ACCEPTANCE-0.9.3.2.md) before using it for research.
+Enable Strict Academic Mode in Settings and choose **3.0 Preview** in
+Verification. The 2.6 default and the 2.7, 2.8 and 2.9 options remain available.
+The preview checks answer clauses, consults a second reader for disputed
+spans, and uses grouped development data for confidence calibration.
+The inspector exposes supporting passages and evidence requiring review.
+Opening an older index can take longer while PDF text offsets are checked.
+Verification is experimental. Read the [0.9.3.3 acceptance
+report](ACCEPTANCE-0.9.3.3.md) before using it for research.
 
 ## PDF Studio
 
@@ -269,7 +271,7 @@ On Apple Silicon, run `bash desktop/macos/offline-dmg.sh` from the repository ro
 The build host needs Homebrew Ollama, uv, jq, the standard llama3.2:1b model
 (ollama pull llama3.2:1b) and the environment from setup-piper.sh. The script
 fetches Ollama, Kokoro ONNX and the voice bank, verifies the runtime and
-model digests, and creates `.build/Ryzomatic-0.9.3.2-Standard-arm64-offline-rc.dmg`.
+model digests, and creates `.build/Ryzomatic-0.9.3.3-Standard-arm64-offline-rc.dmg`.
 The Manim build also needs `pkg-config` and a managed CPython 3.12. See
 [the build instructions](TESTING-VISUALIZATION.md) for runtime caching.
 For Research Pro, also run `ollama pull qwen3:8b`, then build with

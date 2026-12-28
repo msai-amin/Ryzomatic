@@ -114,7 +114,9 @@ if [[ "$edition" == Research-Pro ]]; then variant=pro; fi
 mkdir -p "$stage/Evaluation"
 cp TESTING-928.md "results928d-$variant.csv" intervals928d.csv claims927.csv "trials927-$variant.csv" "science927-$variant.csv" "controls927-$variant.csv" "confidence927-$variant.json" \
    "results927-$variant.csv" intervals927.csv reliability927.html "$stage/Evaluation/"
-cp Evaluation932.txt "$stage/Evaluation/Read Me.txt"
+cp Evaluation933.txt "$stage/Evaluation/Read Me.txt"
+cp "results933-$variant.csv" "science933-$variant.csv" "span933-$variant.json" "$stage/Evaluation/"
+cmp "$root/Verifier/span933.json" "$stage/Evaluation/span933-$variant.json"
 cp "results932-$variant.csv" "science932-$variant.csv" "span932-$variant.json" "$stage/Evaluation/"
 cmp "$root/Verifier/span932.json" "$stage/Evaluation/span932-$variant.json"
 cp "results931-$variant.csv" "science931-$variant.csv" "span931-$variant.json" "$stage/Evaluation/"

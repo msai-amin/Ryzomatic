@@ -200,6 +200,8 @@ enum Acceptance {
                    let range = citation.locate(in:text), range.location == passage.start,
                    let match = page.selection(for:range), !match.bounds(for:page).isEmpty,
                    passage.origin?.boxes.isEmpty == false { probes += 1 }
+                else { print("MISS citation",book.name,"page",passage.page+1,"offset",passage.start ?? -1,
+                             "length",passage.text.utf16.count,"boxes",passage.origin?.boxes.count ?? 0) }
             }
             print("Indexed",books.count,book.name,doc.pageCount)
             fflush(stdout)

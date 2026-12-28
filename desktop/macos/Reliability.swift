@@ -100,7 +100,7 @@ struct ReliabilityView: View {
                             Text("Estimated span accuracy: \(confidence, format: .percent.precision(.fractionLength(0)))")
                         }
                         if let category = check.category {
-                            Text(category == "Supported" && (check.confidence ?? 1) < 0.65 ? "Uncertain" :
+                            Text(!Ollama.strict30 && category == "Supported" && (check.confidence ?? 1) < 0.65 ? "Uncertain" :
                                  category == "Insufficient" ? "Insufficient evidence" : category).bold()
                         }
                         if let s = check.signals, let a = s.answerability, let r = s.relevance,
@@ -120,6 +120,12 @@ struct ReliabilityView: View {
                             DisclosureGroup("Evidence inspector") {
                                 ForEach(entries[index].sources.indices,id: \.self) { i in
                                     CitationDetail(source:entries[index].sources[i])
+                                }
+                                if let counter = check.reviewSources, !counter.isEmpty {
+                                    Text("Evidence requiring review").bold()
+                                    ForEach(counter.indices, id: \.self) { i in
+                                        CitationDetail(source:counter[i])
+                                    }
                                 }
                                 if let audit = check.audit {
                                     Text(audit.joined(separator:"\n")).font(.caption).textSelection(.enabled)

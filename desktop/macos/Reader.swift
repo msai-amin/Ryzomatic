@@ -186,6 +186,7 @@ struct Reader: View {
     @State private var setup = false
     @AppStorage("onboard091") private var onboard = false
     @AppStorage("strictAcademic") private var strict = false
+    @AppStorage("strictAcademic30") private var strict30 = false
     @AppStorage("strictAcademic29") private var strict29 = false
     @AppStorage("strictAcademic28") private var strict28 = false
     @AppStorage("strictAcademic27") private var strict27 = false
@@ -254,6 +255,8 @@ struct Reader: View {
     @State private var process: Process?
     @AppStorage("workspacePanel") private var panel = 0
     @State private var question = ""
+    @State private var choosingComparison = false
+    @State private var comparisonQuery = ""
     @State private var task: Task<Void, Never>?
     @State private var removing = false
     @State private var chatError = ""
@@ -448,7 +451,7 @@ struct Reader: View {
         }
         .task(id: stopping ? [] : books.map(\.id)) {
             guard ready && !stopping else { return }
-            do { try await Task.sleep(for: .milliseconds(650)) } catch { return }
+            do { try await Task.sleep(for: .milliseconds(books.count >= 1000 ? 1500 : 650)) } catch { return }
             await indexLibrary()
         }
         .onChange(of: speech.failure) {
@@ -537,11 +540,26 @@ struct Reader: View {
             }
             Button { annotate() } label: { Image(systemName: "highlighter") }
                 .help("Annotate selection or page").keyboardShortcut("h", modifiers: [.command, .shift]).disabled(index == nil)
-            Menu {
-                ForEach(books.filter { $0.id != selected }) { book in
-                    Button(book.title) { compare(book) }
-                }
-            } label: { Image(systemName: "rectangle.split.2x1") }
+            Button { comparisonQuery = ""; choosingComparison = true } label: { Image(systemName: "rectangle.split.2x1") }
+            .popover(isPresented: $choosingComparison) {
+                VStack {
+                    TextField("Filter titles", text: $comparisonQuery).textFieldStyle(.roundedBorder)
+                    ScrollView {
+                        LazyVStack(alignment: .leading) {
+                            ForEach(books.filter { $0.id != selected && (comparisonQuery.isEmpty ||
+                                $0.title.localizedCaseInsensitiveContains(comparisonQuery)) }) { book in
+                                Button {
+                                    choosingComparison = false
+                                    compare(book)
+                                } label: {
+                                    Text(book.title).lineLimit(2).frame(maxWidth:.infinity,alignment:.leading)
+                                        .padding(5).contentShape(Rectangle())
+                                }.buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }.padding().frame(width:340,height:390)
+            }
             .disabled(books.count < 2 || selected == nil).help("Compare documents")
             Menu {
                 Picker("Appearance", selection: $appearance) {
@@ -924,7 +942,7 @@ struct Reader: View {
                     Button("Start Ollama") { Task { await start() } }.disabled(starting)
                 }
                 HStack {
-                    Toggle(strict29 ? "Strict Academic Mode 2.9" : strict28 ? "Strict Academic Mode 2.8" : strict27 ? "Strict Academic Mode 2.7" : "Strict Academic Mode 2.6", isOn: $strict)
+                    Toggle(strict30 ? "Strict Academic Mode 3.0" : strict29 ? "Strict Academic Mode 2.9" : strict28 ? "Strict Academic Mode 2.8" : strict27 ? "Strict Academic Mode 2.7" : "Strict Academic Mode 2.6", isOn: $strict)
                         .disabled(task != nil)
                     Button { reliability = true } label: { Image(systemName: "chart.bar.xaxis") }
                         .help("Evidence reliability")
@@ -1126,11 +1144,11 @@ struct Reader: View {
             }
             showOCR = true
         }
-        else if let match = p.selection(for: source.focus(in: range)) {
+        else if let match = source.selection(on:p,range:range) {
             accessible = false
             pdf.setCurrentSelection(match, animate: false)
             pdf.go(to: match.bounds(for: p), on: p)
-        }
+        } else { problem = "PDF selection does not match this citation." }
     }
     private func jump(_ id: UUID, _ n: Int) {
         guard let i = books.firstIndex(where: { $0.id == id }) else { return }

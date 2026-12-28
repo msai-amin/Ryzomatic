@@ -56,13 +56,13 @@ def development():
             for r in json.loads(f.read("SciQ dataset-2 3/"+split+".json")): add(r["question"],r["support"] or "")
     return questions,docs
 
-def validate(rows,questions,blocked):
+def validate(rows,questions,blocked,quotas=QUOTAS):
     counts=Counter()
     seen=set()
     for r in rows:
         task=r["task"]
         q=normalized(r["question"])
-        if task=="pdf" or task not in QUOTAS or not q or q in questions or len(r["question"])>800:
+        if task=="pdf" or task not in quotas or not q or q in questions or len(r["question"])>800:
             raise ValueError("Invalid or reused question")
         if not r["id"] or r["id"] in seen or r["reviewed"] is not True:
             raise ValueError("Duplicate or unreviewed case")
@@ -90,11 +90,11 @@ def validate(rows,questions,blocked):
             valid=isinstance(gold,list) and gold and all(a.strip() and any(a in d["text"] for d in docs) for a in gold)
         if not valid: raise ValueError("Invalid reference: "+r["id"])
         counts[task]+=1
-    if counts!={k:n for k,n in QUOTAS.items() if k!="pdf"}: raise ValueError(f"Wrong task counts: {counts}")
+    if counts!={k:n for k,n in quotas.items() if k!="pdf"}: raise ValueError(f"Wrong task counts: {counts}")
 
-def freeze():
+def freeze(quotas=QUOTAS, lockname='frozen.sha256'):
     reviewed=review()
-    if len(reviewed)!=QUOTAS["pdf"]: raise ValueError("PDF review incomplete")
+    if len(reviewed)!=quotas["pdf"]: raise ValueError("PDF review incomplete")
     labels=ROOT/"labels.json"
     corpus=ROOT/"independent.jsonl"
     rows=list(map(json.loads,corpus.read_text().splitlines()))
@@ -103,9 +103,9 @@ def freeze():
     exclusions=set(registry.read_text().splitlines())
     if not exclusions or any(len(k)!=64 for k in exclusions): raise ValueError("Missing development fingerprint inventory")
     blocked.update(exclusions)
-    validate(rows,questions|reviewed,blocked)
+    validate(rows,questions|reviewed,blocked,quotas)
     key=digest(b"".join(bytes.fromhex(digest(p.read_bytes())) for p in (labels,corpus,registry)))
-    lock=ROOT/"frozen.sha256"
+    lock=ROOT/lockname
     if lock.exists():
         if lock.read_text().strip()!=key: raise ValueError("Frozen evaluation has changed")
     else:

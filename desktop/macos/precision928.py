@@ -30,7 +30,10 @@ def admissible(q, text, span, *, extended=True, strict29=False):
     return polar_issue(q, span) or semantic_issue(q, text, span, sentence)
 
 
-def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader=None, academic=None, second=None, profiles=None, strict29=False):
+def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader=None, academic=None, second=None, profiles=None, strict29=False, strict30=False):
+    if strict30:
+        import evidence933 as specialist
+        strict29 = True
     if strict29:
         import evidence932 as checks
     if not texts or not q.strip():
@@ -67,8 +70,15 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
                 if revised is not pred:
                     audit.append(f"#{i+1} isolated reader and peer agree on alternative")
                     pred = revised
+            if strict30:
+                alternative = specialist.refine(v, q, text, pred, scores, second, proposal)
+                if alternative is not pred:
+                    audit.append(f"#{i+1} typed span confirmed by isolated and peer readers")
+                    pred = alternative
         span, why = boundary(q, text, pred, proposal)
         issue = admissible(q, text, span, strict29=strict29) if span else why
+        if strict30 and not issue and span:
+            issue = specialist.premise(q, text, span)
         if issue:
             reasons[i] = issue
             audit.append(f"#{i+1} {issue}")
@@ -121,7 +131,7 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
                 a, b, intercept = curve["beta"]
                 curve = {"beta": [a, b, intercept + curve["support"] * probability]}
             confidence = calibrated(quality, curve)
-            audit.append(f"#{i+1} {'2.9' if strict29 else '2.8'} {key} reranked {len(scores)} candidates")
+            audit.append(f"#{i+1} {'3.0' if strict30 else '2.9' if strict29 else '2.8'} {key} reranked {len(scores)} candidates")
         if strict29 and checks.qualified(q, sentence, span):
             why += "; possible outcome only, not certain"
             audit.append(why)
@@ -131,6 +141,8 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
                          support=nli["entailment"], opposition=nli["contradiction"], **nli))
 
     conflict = next((i for i, reason in enumerate(reasons) if reason in CONTRADICTIONS), None)
+    if strict30 and conflict is None:
+        conflict = next((i for i, reason in enumerate(reasons) if reason in specialist.CONFLICTS), None)
     if profiles and conflict is None:
         conflict = next((i for i, reason in enumerate(reasons) if reason in
                          {"Mismatched quantity qualifier", "Wrong study arm", "Opposite direction", "Different measurement",
@@ -191,5 +203,8 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
     other = witness(best)
     verified = (other is not None and best["confidence"] >= .9
                 and min(best["support"], other["support"]) >= .8)
-    return dict(best, answer=best["span"], category="Verified" if verified else "Supported",
+    category = "Verified" if verified else "Supported"
+    if strict30 and "possible outcome" in best["reason"]:
+        category, verified = "Qualified", False
+    return dict(best, answer=best["span"], category=category,
                 second=other["index"] if verified else None, audit=audit)
