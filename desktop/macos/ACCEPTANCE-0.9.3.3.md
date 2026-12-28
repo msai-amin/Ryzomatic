@@ -4,6 +4,54 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: guarded reference calibration
+
+**Offline only, P1 blocked.** Run guard933.py after consistency933.py.
+The guard leaves forecasts at or above 80% unchanged and caps increases
+at 80%. It withholds boosts for negative-margin peers on already likely
+answers. For disagreement it uses development counts from 925: a
+smoothed ceiling for disputed partial matches and partial pooling for
+strong primary spans without a confirming draft match. These are
+heuristics; the original correction uses correlated signals. The 926
+replay and both earlier draft checks informed rule selection, so do not
+interpret them as independent evidence.
+
+The Pro guard replay retains 1256 exact, 1350 attempts, 30 false accepts
+and 785/803 high precision. ECE fell from 0.966% to 0.925%, clearing
+the 0.936% ceiling. Shared Brier .06918 to .06912. All frozen paired
+retention checks passed. Still 19 short of 1275; no release.
+
+Run reference933.py --guard, also with --validation and --final.
+For the last set, first use reference933.py collect --final once with
+the same local model. All three draft caches are pinned. The first two
+samples return to the pre-regression forecasts exactly. Guard rules were
+frozen before evaluating the final 208 questions (104 per label, held
+out by normalized question, not article). These exhaust the remaining
+questions in batch 3. Do not reuse this batch as new validation.
+
+| Reference sample | ECE: anchor / consistency / guard | Brier: same order |
+| --- | ---: | ---: |
+| 64 | 17.644% / 18.242% / 17.644% | .16877 / .17606 / .16877 |
+| 128 | 5.026% / 7.273% / 5.026% | .08552 / .08817 / .08552 |
+| 208 | 6.532% / 3.602% / 3.594% | .06574 / .06542 / .06389 |
+
+On the last sample, all three returned the same 93 answers: 83 exact,
+90 answerable attempts, 101 correct refusals, 48/49 high precision.
+Ten guard forecasts differed from anchor. Small sample; no claim of
+statistically significant improvement. The previous 400-question
+draft-free check remains blocked by the Toulouse label conflict.
+
+**Rejected boundary experiment:** focus933.py after guard933.py, and
+reference933.py --focus --final for regression only. Four answers
+improved by narrowing a verified span to a literal constituent while
+keeping the original span as evidence. This trial reuses the original
+confidence, not a newly fitted probability for the narrowed answer.
+1260/1500 exact (zero lost), 1350 attempts, 30 false accepts, high
+785/803, shared Brier .06912 to .06901. ECE worsened to 1.172%.
+No answers changed on the 208-question check, so it does not confirm
+the new boundaries. Do not combine this accuracy number with the
+guard's calibration score. The guard remains the preferred experiment.
+
 ## P0: reference consistency
 
 **Not approved.** Run consistency933.py after anchor933.py. The new

@@ -82,7 +82,11 @@ def trial_retention(ed,trial,candidate,gate,*,recovered=False):
 
 
 def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, conditioned=False,
-            recovery=False, scope=False, document=False, anchor=False, consistency=False):
+            recovery=False, scope=False, document=False, anchor=False, consistency=False, guard=False, focus=False):
+    if focus and not guard:
+        raise ValueError("Focus requires guard comparison")
+    if guard and not consistency:
+        raise ValueError("Guard requires consistency comparison")
     if consistency and not anchor:
         raise ValueError("Consistency requires anchor comparison")
     if anchor and not document:
@@ -121,6 +125,10 @@ def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, c
         prefix = "anchor"
     if consistency:
         prefix = "consistency"
+    if guard:
+        prefix = "guard"
+    if focus:
+        prefix = "focus"
     new = rows(root/f"{prefix}-{ed}.csv" if p0 else f"results933-{ed}.csv")
     if p0:
         import checkpoint933
@@ -189,6 +197,8 @@ def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, c
                 (document,"scope","a3376e5302494ead6fde7693b35bef5dc3114067eb60d177ba3a7bb74b4eb979"),
                 (anchor,"document","8bf7ce6a55de8b319c92ce6cce8effc0660033af1bb2cab3c32846a41f16751a"),
                 (consistency,"anchor","12a8d2aff2658a320a5787fcdb626c5a3843ded69907f0c7fc019dff6eedd749"),
+                (guard,"consistency","8cfb67b719fa70c73bfbbcba685123c392dd24c96ef7fc0e6db481814fa7805d"),
+                (focus,"guard","7bb1faf66cc654d525762249a36292afb801501f3a3839de3c24b832557b94cc"),
             ]
             for required,label,digest in baselines:
                 if not required:

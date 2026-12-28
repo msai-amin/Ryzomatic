@@ -312,5 +312,13 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
             audit.append(f"#{i+1} independent reader agreement: {agrees}")
     if best["index"] in anchors:
         best["evidence"] = anchors[best["index"]]
+    if (strict30 and len(texts)==1 and proposal and hasattr(trial,"focus")
+            and not verified and category=="Supported" and not (academic and academic[0])):
+        original = best["span"]
+        focused = trial.focus(q,texts[0],original,proposal,second)
+        if focused!=original and focused in original and not admissible(
+                q,texts[0],focused,strict29=strict29,strict30=True):
+            best.update(span=focused,evidence=original,generated=True,extracted=False)
+            audit.append("Narrowed to a literal constituent of the supported span")
     return dict(best, answer=best["span"], category=category,
                 second=other["index"] if verified else None, audit=audit)
