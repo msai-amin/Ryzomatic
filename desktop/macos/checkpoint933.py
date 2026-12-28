@@ -14,6 +14,10 @@ REFERENCES = {
     "std": "0786ce92faf4048e7a799b4b764bcac78a08425dc30ee9541e6634516952ed12",
     "pro": "48b622a101da46e4821a09169ce092ec42ae7743d2bcdbb7e62725391cfb9a53",
 }
+CALIBRATION_REFERENCES = {
+    "std":"7736939ad404e6c312194e5eb8e94dabca42ab62d3407ca6aa78e5983db9eaeb",
+    "pro":"a9c1604cdd21a497dcbf8882b52065fdd37de4e012b59b3457105a2cb6e60f11",
+}
 P0_REFERENCES = {
     "std":"bbef110b4c2b95a3b3ff1a41f294b323c2030093c1b30b5f53654903565e48bf",
     "pro":"999cbc01fd6ba487378780d38168221ba7bd5843aa583c802bf5a76adfb41d25",
@@ -92,7 +96,10 @@ def baseline(ed):
     p0 = Path(f"checkpoint-p0-{ed}.csv")
     if digest(p0) != P0_REFERENCES[ed]:
         raise ValueError("Changed P0 reference: "+ed)
-    return read(p0)
+    calibrated = Path(f"checkpoint-a639d4e-{ed}.csv")
+    if digest(calibrated) != CALIBRATION_REFERENCES[ed]:
+        raise ValueError("Changed calibration reference: "+ed)
+    return read(calibrated)
 
 
 def checkpoint():

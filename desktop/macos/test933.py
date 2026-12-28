@@ -80,6 +80,31 @@ class Strict30(unittest.TestCase):
         self.assertTrue(unsupported_role(q,"The weight may vary.","","weight"))
         self.assertFalse(unsupported_role(q,"The weight may vary due to temperature.","","weight"))
 
+    def test_tier_calibration(self):
+        from evidence933 import tier_probability
+        for offset in (-4.,0.,4.):
+            prev = -1.
+            for i in range(1001):
+                p = i/1000
+                actual = tier_probability(p,offset)
+                self.assertEqual(actual>=.9,p>=.9)
+                self.assertGreater(actual,prev)
+                self.assertLessEqual(actual,1.)
+                if not offset:
+                    self.assertAlmostEqual(actual,p)
+                prev = actual
+
+    def test_reader_competition(self):
+        from evidence933 import reader_signals
+        primary = dict(span="The Moon",alternatives=["The Moon","Moon","Mars"],
+                       margin=9.,margins=[9.,8.9,5.])
+        peer = dict(span="Mars",alternatives=["Mars","Moon"],margin=4.,margins=[4.,2.])
+        result = reader_signals(primary,peer,"Moon")
+        self.assertFalse(result["peer"])
+        self.assertEqual(result["competition"][:2],[.5,-.25])
+        self.assertEqual(reader_signals(primary,peer,"Earth")["competition"][:2],[-1.,-1.])
+        self.assertTrue(reader_signals(peer,primary,"Moon")["peer"])
+
     def test_reporting_inputs(self):
         row = dict(confidence=1.,generated=True,margin=4.,answerability=.8,
                    support=.2,opposition=.3,relevance=.4)

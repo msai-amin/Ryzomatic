@@ -29,11 +29,36 @@ def insufficient(v, q, text, span, second, nli):
     return peer["margin"] <= 0 and norm(peer["span"]) != norm(span)
 
 
+def tier_probability(p, offset):
+    # Shift odds within a confidence tier, preserving ordering and membership.
+    lower,upper = (0.,.9) if p < .9 else (.9,1.)
+    mass = (p-lower)*math.exp(offset)
+    return lower + (upper-lower)*mass/(mass+upper-p)
+
+
+def reader_signals(primary, peer, answer):
+    from fit923 import norm as normalize
+    target = normalize(answer)
+    def gap(reader):
+        # Ignore punctuation and article variants of the same answer.
+        same,other = [],[]
+        for span,score in zip(reader["alternatives"],reader["margins"],strict=True):
+            (same if normalize(span)==target else other).append(score)
+        if not same:
+            return -1.
+        if not other:
+            return 1.
+        return max(-1.,min(1.,(max(same)-max(other))/8))
+    agrees = peer["margin"] > 0 and normalize(peer["span"]) == target
+    return dict(peer=agrees,competition=[gap(primary),gap(peer),
+                max(-2.,min(2.,peer["margin"]/6)),math.log1p(len(answer.split()))])
+
+
 def report_features(signals, numeric, agrees):
     p = max(.00001,min(.99999,signals["confidence"]))
     return [1., math.log(p/(1-p)), float(numeric), float(agrees), float(signals["generated"]),
             max(-2., min(2.,signals["margin"]/6)), signals["answerability"],
-            signals["support"],signals["opposition"],signals["relevance"]]
+            signals["support"],signals["opposition"],signals["relevance"]] + signals.get("competition",[])
 
 
 def unsupported_role(q, line, nearby, span):

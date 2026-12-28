@@ -4,6 +4,36 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: Standard confidence and source review
+
+**P1 blocked.** Relative to a639d4e (pinned checkpoint-a639d4e CSVs),
+the paired 3,000-question replays per edition retain the same exact,
+refusal, category and trace outcomes. Source changes only.
+
+| Metric | Standard | Research Pro | Required |
+| --- | ---: | ---: | --- |
+| Exact / 1,500 | 1,122 | 1,190 | 1,140 / 1,275 |
+| Attempts / 1,500 | 1,270 | 1,312 | 1,275 / 1,320 |
+| False accepts | 66 | 74 | <=30 |
+| Returned-answer ECE | 3.350% to 2.203% | 1.413% | <=2% / 1.5% |
+| Brier | 0.10168 to 0.09464 | 0.09637 | no increase |
+| Exact at confidence >=0.9 | 678/710 to 656/676 | 745/778 | >=97% |
+
+Standard high-confidence errors fell from 32 to 20, with 22 fewer correct
+answers in that tier, not fewer correct answers overall. The Standard
+report now uses both readers' margins against competing answers and span
+length. The first fit alone missed the ECE retention gate. A monotone
+adjustment within each tier uses median article offsets from the same
+1,353 development answers. It preserves tier membership after the new
+fit. Regenerate with `python -IB calibrate_p0.py std` (old caches lack
+the new signals). The replay informed method choice; do not interpret
+these figures as independent validation.
+
+See [the 15-case source review](P0-CONSENSUS-REVIEW.md). Ten likely
+supported and five needing qualification or abstention. All 15 count
+against the Pro limit of ten. No benchmark relabeling, model integration
+or science profile change. Independent human review remains outstanding.
+
 ## P0 follow-up: calibration and consensus
 
 **P1 blocked. Source only.** Relative to 2cd2d24 (pinned checkpoint-p0

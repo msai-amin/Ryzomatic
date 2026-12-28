@@ -20,7 +20,7 @@ def evaluate(ed):
 
 
 def compare(ed, ref, science_ref, *, p0=False):
-    print("Against", "P0 checkpoint 2cd2d24 (science: 933)" if p0 else ref)
+    print("Against", "P0 checkpoint a639d4e (science: 933)" if p0 else ref)
     passed = True
 
     def gate(label, value, ok):
@@ -69,6 +69,9 @@ def compare(ed, ref, science_ref, *, p0=False):
         previous = ece([x for x in prior if x["refused"] == "0"])
         gate("ECE change", f"{(error-previous)*100:+.3f} pp", error <= previous)
     if p0:
+        print(ed,"identical paired outcomes:",all(
+            a[k]==b[k] for a,b in zip(prior,new,strict=True)
+            for k in ("exact","refused","category","trace")))
         common = [(a,b) for a,b in zip(prior,new,strict=True) if a["refused"]==b["refused"]=="0"]
         if not common:
             raise ValueError("No shared answers")
@@ -91,7 +94,7 @@ def compare(ed, ref, science_ref, *, p0=False):
             old = {r["id"] for r in prior[1500:] if r["prior_agreement"]=="1" and r["refused"]=="0"}
             remaining = {r["id"] for r in false_accepts if r["prior_agreement"]=="1"}
             gate("consensus retention", f"resolved {len(old-remaining)}, introduced {len(remaining-old)}",
-                 len(old)==23 and not remaining-old)
+                 len(old)==15 and not remaining-old)
     science = rows(root/f"p0-science-{ed}.csv" if p0 else f"science933-{ed}.csv")
     reference = rows(f"science{science_ref}-{ed}.csv")
     if [[x["dataset"],x["id"],x["target"]] for x in science] != [[x["dataset"],x["id"],x["target"]] for x in reference]:

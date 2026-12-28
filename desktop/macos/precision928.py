@@ -53,10 +53,12 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
 
     rejected = []
     pool = []
+    originals = {}
     for i, text in enumerate(texts):
         if reasons[i]:
             continue
         pred = reader if reader is not None and len(texts) == 1 else v.span(q, text)
+        originals[i] = pred
         key = domain(q, academic and academic[i])
         if profiles:
             from evidence931 import choose, challenge
@@ -220,11 +222,14 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
         if reporting:
             # Never feed a reporting adjustment back into ranking or abstention.
             peer = second if second is not None and len(texts)==1 else v.secondary(q,texts[i])
-            from fit923 import norm as answer_norm
-            agrees = peer["margin"] > 0 and answer_norm(peer["span"]) == answer_norm(best["span"])
-            inputs = specialist.report_features(best, key=="numeric", agrees)
+            signals = specialist.reader_signals(originals[i],peer,best["span"])
+            agrees = signals["peer"]
+            inputs = specialist.report_features({**best,**signals}, key=="numeric", agrees)
             weights = reporting["weights"]
-            best["confidence"] = predict(weights, inputs[:len(weights)])
+            p = predict(weights, inputs[:len(weights)])
+            if "tierOffsets" in reporting:
+                p = specialist.tier_probability(p, reporting["tierOffsets"][int(p>=.9)])
+            best["confidence"] = p
             audit.append(f"#{i+1} independent reader agreement: {agrees}")
     return dict(best, answer=best["span"], category=category,
                 second=other["index"] if verified else None, audit=audit)

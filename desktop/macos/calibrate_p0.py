@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from evidence931 import vectors
 from fit923 import norm
-from evidence933 import report_features
+from evidence933 import report_features, reader_signals, tier_probability
 from precision926 import predict
 from fit926 import logistic
 from fit927 import history, load
@@ -47,7 +47,7 @@ def collect(ed):
             if not result["answer"] or result["category"]=="Corrected":
                 continue
             signals = {k:result[k] for k in ("confidence","answerability","margin","support","opposition","relevance","generated")}
-            signals["peer"] = other["margin"] > 0 and norm(other["span"]) == norm(result["answer"])
+            signals.update(reader_signals(r["reader"],other,result["answer"]))
             data.append(dict(group=r["group"],domain=r["domain"],signals=signals,
                              correct=int(norm(result["answer"]) in r["gold"])))
         print(ed,fold,len(data),flush=True)
@@ -80,16 +80,41 @@ def robust_intercept(weights, pairs):
     return [weights[0]+median(offsets),*weights[1:]], "median-fold"
 
 
+def article_offsets(data,pairs,weights):
+    # Target a typical article, not a typical question from a long article.
+    # Estimate each tier independently so the high-confidence set is fixed.
+    tiers = [{},{}]
+    for row,(_,x,y) in zip(data,pairs,strict=True):
+        p = predict(weights,x)
+        tiers[int(p>=.9)].setdefault(row["group"],[]).append((p,y))
+    result = []
+    for articles in tiers:
+        estimates = []
+        for rows in articles.values():
+            lo,hi = -4.,4.
+            for _ in range(24):
+                mid = (lo+hi)/2
+                if sum(tier_probability(p,mid)-y for p,y in rows)<0:
+                    lo = mid
+                else:
+                    hi = mid
+            estimates.append((lo+hi)/2)
+        result.append(median(estimates))
+    return result
+
+
 def fit(ed):
     data = load(f".build/933/calibration-{ed}.json")
     pairs = [(r["group"] % 5,report_features(r["signals"], r["domain"]=="numeric",r["signals"]["peer"]),
               r["correct"]) for r in data]
+    if any(len(x)!=14 for _,x,_ in pairs):
+        raise ValueError("Recollect reader competition signals")
     if {k for k,_,_ in pairs} != set(range(5)):
         raise ValueError("Incomplete article folds")
     # Evaluate reliability on out-of-article predictions, alongside Brier
-    # loss. Include a compact variant that omits noisy continuous signals.
+    # loss. Require both readers' candidate margins in the new profile.
     trials = []
-    for width in (5,10):
+    for width in ((14,) if ed == 'std' else (5,10)):
         for penalty in (.5,2,8,32):
             residuals = []
             bins = [0.] * 10
@@ -110,6 +135,8 @@ def fit(ed):
     profiles = load(path)
     for name in ("general","numeric"):
         profiles[name]["report"] = dict(weights=weights,examples=len(pairs),penalty=best,selectionBrier=brier,selectionECE=ece,offset=offset)
+        if ed=="std":
+            profiles[name]["report"]["tierOffsets"] = article_offsets(data,pairs,weights)
     print(ed,offset,min(trials))
     path.write_text(json.dumps(profiles,indent=2)+"\n")
 
