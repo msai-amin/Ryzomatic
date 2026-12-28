@@ -37,8 +37,10 @@ def evaluate(ed):
     return all([compare(ed, ref, science) for ref, science in [("932","932"), ("931","931"), ("928d","927")]])
 
 
-def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False):
-    if calibrated and not review:
+def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, conditioned=False):
+    if calibrated and conditioned:
+        raise ValueError("Conflicting calibration experiments")
+    if (calibrated or conditioned) and not review:
         raise ValueError("Calibration experiments require review mode")
     if review:
         if not p0:
@@ -56,6 +58,8 @@ def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False):
     prior = rows(f"results{ref}-{ed}.csv")
     root = Path(".build/933")
     prefix = "reliability" if calibrated else "review" if review else "p0"
+    if conditioned:
+        prefix = "conditioned"
     new = rows(root/f"{prefix}-{ed}.csv" if p0 else f"results933-{ed}.csv")
     if p0:
         import checkpoint933

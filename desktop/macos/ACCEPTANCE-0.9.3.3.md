@@ -4,6 +4,68 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: evidence-conditioned calibration
+
+**Offline experiment only. P1 blocked.** No desktop profile, generator,
+answer-selection rule, high-confidence threshold or benchmark label
+changed. Models are pinned in conditioned933-{std,pro}.json. The dev
+key is for academic evidence; 925 is for the general paired replay.
+
+The academic evaluation uses the separately released
+[QASPER v0.3 test archive](https://qasper-dataset.s3.us-west-2.amazonaws.com/qasper-test-and-evaluator-v0.3.tgz)
+and its existing annotations ([Dasigi et al., 2021](https://aclanthology.org/2021.naacl-main.365/)).
+It is a custom text-only subset, not the official full QASPER score.
+The archive is hash-checked. Exclusions include training and development
+paper IDs and titles, prior benchmark questions and verbatim passages,
+duplicate questions, disputed answerability, and cases without a usable
+single-span text reference. For answerable questions the input is an
+annotator-supplied evidence passage containing the span. For unanimous
+unanswerables it is the paragraph with greatest lexical overlap. No
+generator draft is provided. This is not full-paper retrieval testing,
+fresh human grading of model outputs or the independent PDF suite.
+
+Each edition fits a regularized correction to the original forecast
+within its original confidence tier, using reader agreement and
+competition, answerability, entailment, contradiction, relevance,
+draft agreement and span length. Five document-grouped folds select
+the penalty using ECE plus Brier. Refusals are excluded from both
+metrics. Intervals use 2,000 paired document bootstrap replicates;
+negative changes favor calibration. No test labels enter the fit.
+
+| Held-out QASPER: 312 papers, 550 questions | Standard | Research Pro |
+| --- | ---: | ---: |
+| ECE before to after | 7.779% to 6.344% | 13.721% to 6.036% |
+| Brier before to after | 0.19588 to 0.17497 | 0.23065 to 0.19295 |
+| Attempted / 483 answerable | 288 | 290 |
+| Exact / 483 answerable | 91 | 97 |
+| False accepts / 67 unanswerable | 9 | 4 |
+| High-confidence correct / returned at >=90% | 2/2 | 0/0 |
+
+Paired 95% bootstrap intervals for Brier change were [-0.02837,
+-0.01343] and [-0.06098, -0.01328]. ECE change intervals included
+zero ([-5.46, +2.14] and [-12.20, +0.26] percentage points).
+The academic high tier is too small to estimate precision reliably.
+These results support continued testing, not deployment.
+
+The separate general fits increased replay ECE to 5.113% and 5.715%.
+They are diagnostic only. The retained offline path conditions only
+explicit academic inputs. Across the two general replays all 6,000
+trial outcomes and high-tier assignments matched, including six Pro
+exact recoveries and 11 corrected refusals. Coverage stayed at
+1,300/1,500 and 1,340/1,500; high precision at 677/691 and 779/799.
+General ECE remains 1.577% and 1.479%, above 1808f41 retention limits.
+Pro still needs 39 exact answers in the trial, and 31 and 34 false
+accepts exceed the maximum of 30. Both gates correctly exit 1.
+
+Reproduction from desktop/macos with the bundled evaluation runtime:
+
+1. Put the linked archive at `.build/933/qasper-test.tgz` and run
+   `review933.py` to generate the original offline trial results.
+2. For each EDITION (std, pro) run `academic933.py EDITION STEP`
+   with STEP in order: dev, 925, fit, 926, test, evaluate.
+3. Run `test_academic933.py`, `test_checkpoint933.py` and
+   `test933.py --probes`. Nonzero evaluation blocks promotion.
+
 ## P0: calibration retention after 3b64da1
 
 **Not promoted.** The trial retains the six Pro exact recoveries, 11
