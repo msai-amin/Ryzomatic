@@ -4,6 +4,74 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: cross-domain confidence
+
+Offline experiment only. The caller must explicitly declare a narrative
+collection. Only Pro reader-only results from document933 are adjusted.
+There is no automatic genre inference, fallback to narrative on unknown
+input, or use of filenames, IDs or labels to select a forecast. Academic,
+reference, Standard and draft-assisted decisions retain their own
+forecasts. No shipping change. Keep all previous release requirements.
+
+Use ParaphraseRC_train.json and ParaphraseRC_dev.json from the same
+revision as the test file below in .build/933/duorc-{train,dev}.json.
+Run transfer933.py with the bundled Python for train, dev, test, long,
+fit and evaluate, in that order. The four collection steps cache features
+without source text. Evaluation verifies the model against a fresh fit.
+Use transfer933.calibrated_result only after answer selection.
+
+Training excludes all test documents. The short dev check excludes
+both train and test. Block by document ID, normalized title or plot
+and by question ID or normalized wording in addition to the previous
+corpus checks. Train on 902 questions from 606 documents; select the
+regularization penalty in five document-grouped folds using the
+333 training answers from 297 documents. A regularized direct estimate
+starts at tier midpoints with the original forecast as a feature. A second
+estimate uses observed success rates, shrinking sparse reader agreement
+groups toward confidence bands and tier means. Select band count by
+grouped Brier. Average the two estimates equally. Keep refusals and the
+90% boundary fixed. Neither model nor the blend is shipped.
+
+The old test and short dev sample informed method selection and are
+regression checks only. The independent long sample is from the same
+task, not another academic corpus. It uses disjoint dev documents longer
+than 1800 characters, a leading 1200-1800 character window ending at
+a sentence boundary, and the same literal-answer and refusal rules.
+Freeze transfer933-pro.json before scoring the long sample. Compare
+with candidate933 and document933 on all and shared answers. Require
+no increased ECE or Brier, no lost correct answers, correct refusals,
+attempted answerable cases or correct high-tier IDs, and no high-tier
+precision loss. The 95% intervals resample documents with returned
+answers 2,000 times, paired across forecasts. They are diagnostic.
+
+| Sample | Questions / documents | ECE: pre-regression / document / blend | Brier: same order | High correct |
+| --- | ---: | ---: | ---: | ---: |
+| Original external | 235 / 161 | 21.32% / 22.21% / 13.64% | .23984 / .24566 / .20895 | 27/33 |
+| Short dev | 138 / 88 | 23.60% / 28.22% / 16.63% | .28098 / .28876 / .27207 | 7/11 |
+| Longer documents | 281 / 184 | 19.17% / 19.90% / 11.45% | .21935 / .23108 / .18878 | 18/21 |
+
+All three relative checks pass. On longer documents, 68 answers were
+returned, including 43 exact and 6 false accepts. Relative to document933,
+the 95% intervals for ECE change (-17.77 to +6.66 percentage points)
+and Brier change (-.10766 to +.02140) include zero. These data do not
+establish a general improvement. Preserving high-tier membership also
+preserves poor high-tier precision on this task. No release approval.
+The previous 400-question reference check still loses the disputed
+Toulouse answer. Do not change its label or omit it from the gate.
+
+**Reference replay remains blocked.** After the external checks, run
+anchor933.py with the frozen document-pro.csv available. The generator
+and both readers must support the literal span; a matching extent or
+event sentence must survive the remaining evidence checks. The spatial
+extent recovered one answer; a reconstruction with a high contradiction
+score stayed refused. These rules were informed by replay diagnostics
+and are not validated by the draft-free narrative tests.
+
+Pro: 1249/1500 exact and 1348/1500 attempted, both up one, zero lost
+IDs, 30 false accepts and 785/803 high precision unchanged. ECE moved
+from 1.128% to 1.110%, with identical shared Brier (.07144). Still
+26 exact answers and 0.174 percentage points of ECE from the thresholds.
+
 ## P0: document-disjoint Pro validation
 
 **Rejected. No P1 or promotion.** Run document933.py after the scope

@@ -13,10 +13,10 @@ def screen928(gate, q, text):
     return pro_screen(q, text) if "fields" in gate else preflight(q, text)
 
 
-def admissible(q, text, span, *, extended=True, strict29=False, strict30=False):
+def admissible(q, text, span, *, extended=True, strict29=False, strict30=False, anchor=None):
     if not span:
         return "No literal candidate"
-    sentence, _ = evidence_unit(q, text, span)
+    sentence = anchor or evidence_unit(q, text, span)[0]
     if strict30 and text.count(sentence)==1:
         # The sentence splitter may have treated a circa abbreviation as a full stop.
         prefix = re.search(r"\b[Ii]n \d{4}, (?:c|ca)\.\s+$",text.partition(sentence)[0])
@@ -79,6 +79,7 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
     rejected = []
     pool = []
     originals = {}
+    anchors = {}
     for i, text in enumerate(texts):
         if reasons[i]:
             continue
@@ -105,6 +106,12 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
                 if trial is not None:
                     pred = trial.refine(v,q,text,pred,scores,second,proposal)
         span, why = boundary(q, text, pred, proposal)
+        if strict30 and proposal and len(texts)==1 and hasattr(trial,"anchor") and key!="science":
+            match = trial.anchor(q,text,pred,second,proposal)
+            if match and (span==pred["span"] or why=="Answer type mismatch"):
+                anchors[i],why = match
+                span = pred["span"]
+                audit.append(why)
         if (strict30 and why=="Answer type mismatch" and pred["margin"]>0
                 and specialist.written_quantity(q,pred["span"])):
             peer = second if second is not None and len(texts)==1 else v.secondary(q,text)
@@ -114,11 +121,12 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
             expanded = specialist.qualified_boundary(q,text,span,pred,proposal)
             if expanded != span:
                 span,why = expanded,"Restored literal qualifier"
-        issue = admissible(sentence_query, text, span, strict29=strict29, strict30=strict30) if span else why
+        issue = admissible(sentence_query, text, span, strict29=strict29, strict30=strict30,
+                           anchor=anchors.get(i)) if span else why
         if strict30 and not issue and span:
             issue = specialist.premise(q, text, span)
             if not issue and trial is not None:
-                issue = trial.relation_issue(q,evidence_unit(q,text,span)[0],span,text)
+                issue = trial.relation_issue(q,anchors.get(i) or evidence_unit(q,text,span)[0],span,text)
             if not issue and specialist.incomplete_number(text, span):
                 issue = "Incomplete numeric span"
         if issue:
@@ -152,6 +160,8 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
             rejected.append((probability, i))
             continue
         sentence, nearby = evidence_unit(q, text, span)
+        if i in anchors:
+            sentence = nearby = anchors[i]
         if not corroborated and (not proposal or proposal not in text):
             claim = hypothesis(q, span)
             conflict = v.nli(sentence, claim)["contradiction"] > .5 and v.nli(nearby, claim)["entailment"] < .5
@@ -162,6 +172,10 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
                 audit.append(f"#{i+1} {reasons[i]}")
                 continue
         nli = v.nli(sentence, f'The answer to "{q}" is {span}.')
+        if i in anchors and nli["contradiction"]>.5:
+            reasons[i] = "Conflicting evidence for the selected event or extent"
+            audit.append(reasons[i])
+            continue
         if (strict30 and protected and probability < gate["cutoff"]
                 and specialist.insufficient(v, q, text, span, second, nli)):
             audit.append(f"#{i+1} weak answerability, no independent support")
@@ -274,7 +288,7 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
             if "tierOffsets" in reporting:
                 p = specialist.tier_probability(p, reporting["tierOffsets"][int(p>=.9)])
             if p<.9 and originals[i]["margin"]>0 and best["span"]==originals[i]["span"]:
-                line,_ = evidence_unit(q,texts[i],best["span"])
+                line = anchors.get(i) or evidence_unit(q,texts[i],best["span"])[0]
                 if line != texts[i]:
                     primary,secondary = specialist.sentence_votes(v,q,line,best["span"])
                     if primary and (secondary or (gate["edition"]=="pro" and not agrees)):
@@ -289,5 +303,7 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
                     p = trial.pool(p,agrees,originals[i],peer)
             best["confidence"] = p
             audit.append(f"#{i+1} independent reader agreement: {agrees}")
+    if best["index"] in anchors:
+        best["evidence"] = anchors[best["index"]]
     return dict(best, answer=best["span"], category=category,
                 second=other["index"] if verified else None, audit=audit)
