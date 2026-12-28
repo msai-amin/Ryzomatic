@@ -52,7 +52,7 @@ def replay(ed, preview=False, strict29=False, strict30=False, output=None, trial
     fit = load(f"confidence927-{ed}.json")
     model = "llama3.2-1b" if ed == "std" else "qwen3-8b"
     drafts = load(BASE / f"frozen/{model}.json")
-    pages = [p for a in load(BASE / "dev-v2.0.json")["data"] for p in a["paragraphs"]]
+    pages = [(a["title"].replace("_"," "),p) for a in load(BASE / "dev-v2.0.json")["data"] for p in a["paragraphs"]]
     v = Verifier(".build/921" if ed == "std" else ".build/922/proModels", ".build/ranker92")
     if strict30:
         peer_root = ".build/921" if ed=="pro" else ".build/922/proModels"
@@ -73,12 +73,12 @@ def replay(ed, preview=False, strict29=False, strict30=False, output=None, trial
             first, check = json.loads(a), json.loads(b)
             if not key == old["id"] == proposal["id"] == first["id"] == check["id"]:
                 raise ValueError("Mismatched proposal or reader")
-            p = pages[proposal["index"]]
+            title,p = pages[proposal["index"]]
             item = next(q for q in p["qas"] if q["id"] == key)
             t = p["context"][:1800]
             q, draft = item["question"][:800], proposal.get("span", "")
             agreed = ed == "pro" and prior_agreement(old, q, t, draft, first["reader"], check["reader"])
-            d = decide928(v, q, [t], draft, fit, gate,
+            d = decide928(v, q, [t], draft, fit, gate, source_title=title,
                           reader=first["reader"], second=check["reader"] if preview or gate["secondary"] else None, profiles=profiles, strict29=strict29, strict30=strict30, trial=trial)
             span = d["answer"]
             exact = bool(span and norm(span) in {norm(gold["text"]) for gold in item["answers"]})

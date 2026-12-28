@@ -36,7 +36,7 @@ def admissible(q, text, span, *, extended=True, strict29=False, strict30=False):
     return polar_issue(q, span) or semantic_issue(q, text, span, sentence)
 
 
-def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader=None, academic=None, second=None, profiles=None, strict29=False, strict30=False, trial=None):
+def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader=None, academic=None, second=None, profiles=None, strict29=False, strict30=False, trial=None, source_title=None):
     if strict30:
         import evidence933 as specialist
         strict29 = True
@@ -55,6 +55,11 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
                 if variant != q and not screen928(gate,variant,texts[i]):
                     reasons[i] = ""
                     audit.append(f"#{i+1} matched normalized question: {variant}")
+        if (source_title and reasons==["Named entity not confirmed"]
+                and hasattr(trial,"title_context") and trial.title_context(q,source_title)
+                and not screen928(gate,q,texts[0]+"\n"+source_title)):
+            reasons[0] = ""
+            audit.append("#1 entity confirmed in source title: "+source_title)
     if all(reasons) and "Denied relationship" not in reasons:
         fixed = correction(q, texts, books, digests)
         if fixed:
@@ -271,6 +276,8 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
                         audit.append(f"#{i+1} {voters} confirmed answer in isolation")
             if trial is not None and hasattr(trial,"report") and key!="science":
                 p = trial.report(p,gate["edition"],q,best["span"],peer,proposal,agrees)
+                if hasattr(trial,"compact") and best["span"]==originals[i]["span"]:
+                    p = trial.compact(p,agrees,originals[i])
             best["confidence"] = p
             audit.append(f"#{i+1} independent reader agreement: {agrees}")
     return dict(best, answer=best["span"], category=category,

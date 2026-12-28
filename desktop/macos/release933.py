@@ -51,8 +51,8 @@ def brier(items):
     return statistics.mean((float(x["confidence"])-int(x["exact"]))**2 for x in items)
 
 
-def trial_retention(ed,trial,candidate,gate):
-    if decision_digest(trial)!=TRIAL_DECISIONS[ed]:
+def trial_retention(ed,trial,candidate,gate,*,recovered=False):
+    if not recovered and decision_digest(trial)!=TRIAL_DECISIONS[ed]:
         raise ValueError("Changed review checkpoint")
     if [r["id"] for r in trial]!=[r["id"] for r in candidate]:
         raise ValueError("Unpaired trial")
@@ -81,7 +81,9 @@ def trial_retention(ed,trial,candidate,gate):
          bool(after) and len(new_hits)*len(before)>=len(old_hits)*len(after))
 
 
-def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, conditioned=False, recovery=False):
+def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, conditioned=False, recovery=False, scope=False):
+    if scope and (not recovery or ed!="pro"):
+        raise ValueError("Scope requires Pro recovery")
     if sum((calibrated,conditioned,recovery))>1:
         raise ValueError("Conflicting calibration experiments")
     if (calibrated or conditioned or recovery) and not review:
@@ -105,7 +107,7 @@ def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, c
     if conditioned:
         prefix = "conditioned"
     if recovery:
-        prefix = "recovery"
+        prefix = "scope" if scope else "recovery"
     new = rows(root/f"{prefix}-{ed}.csv" if p0 else f"results933-{ed}.csv")
     if p0:
         import checkpoint933
@@ -169,6 +171,11 @@ def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, c
     if review:
         if recovery:
             trial_retention(ed,rows(root/f"review-{ed}.csv"),new,gate)
+            if scope:
+                frozen = root/"recovery-pro.csv"
+                if hashlib.sha256(frozen.read_bytes()).hexdigest()!="6685779896b427e0f7a08ea284ea827c51f5c3c7cbe81f77fb1fb220ed15b6d7":
+                    raise ValueError("Changed recovery baseline")
+                trial_retention(ed,rows(frozen),new,lambda k,v,ok: gate("recovery "+k,v,ok),recovered=True)
         else:
             gate("trial outcomes and high-tier membership",len(new),decision_digest(new)==TRIAL_DECISIONS[ed])
         return passed

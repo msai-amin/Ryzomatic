@@ -1,0 +1,78 @@
+"""Question-disjoint, shared-source Pro reader check. No generator drafts."""
+import hashlib
+import sys
+from pathlib import Path
+
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import candidate933
+import scope933
+from release933 import ece,brier
+from score928 import Verifier,decide928,load,norm
+
+
+def sample(batch=2):
+    prior = {key for n in range(923,927) for key in load(f"questions{n}.json")}
+    if len(prior)!=9000:
+        raise ValueError("Unexpected prior splits")
+    items = [(q,p["context"][:1800],doc["title"].replace("_"," ")) for doc in load(".build/926/data/dev-v2.0.json")["data"]
+             for p in doc["paragraphs"] for q in p["qas"]]
+    used = {norm(q["question"]) for q,_,_ in items if q["id"] in prior}
+    counts = [0,0]
+    for q,text,title in sorted(items,key=lambda item: hashlib.sha256(item[0]["id"].encode()).digest()):
+        label = int(q["is_impossible"])
+        key = norm(q["question"])
+        if q["id"] in prior or key in used or counts[label]>=200*(batch+1):
+            continue
+        if not label and not any(a["text"] in text for a in q["answers"]):
+            continue
+        used.add(key)
+        counts[label]+=1
+        if counts[label]>200*batch:
+            yield q,text,title
+    if counts!=[200*(batch+1)]*2:
+        raise ValueError("Incomplete holdout")
+
+
+def evaluate():
+    v = Verifier(".build/922/proModels",".build/ranker92")
+    v.models["secondary"] = Verifier(".build/921").models["qa"]
+    fit,gate,profiles = map(load,["confidence927-pro.json","verifier928-pro.json","span933-pro.json"])
+    results = [[],[]]
+    for i,(q,text,title) in enumerate(sample(),1):
+        question = q["question"][:800]
+        a,b = v.span(question,text),v.secondary(question,text)
+        gold = {norm(r["text"]) for r in q["answers"]}
+        for rows,trial in zip(results,(candidate933,scope933)):
+            d = decide928(v,question,[text],"",fit,gate,reader=a,second=b,
+                          profiles=profiles,strict29=True,strict30=True,trial=trial,source_title=title)
+            answer = d["answer"]
+            if answer and answer not in text:
+                raise ValueError("Untraced answer")
+            rows.append(dict(id=q["id"],exact=int(bool(answer) and norm(answer) in gold),
+                             attempted=bool(answer and gold),refusal=not answer and not gold,
+                             confidence=d["confidence"],answer=answer))
+        if i%100==0:
+            print(i,flush=True)
+    passed = True
+    for name,test in [("exact",lambda r:r["exact"]),("attempts",lambda r:r["attempted"]),
+                      ("refusals",lambda r:r["refusal"]),
+                      ("high correct",lambda r:r["exact"] and r["confidence"]>=.9)]:
+        old,new = [{r["id"] for r in data if test(r)} for data in results]
+        print(name,len(old),len(new),"lost",len(old-new))
+        passed &= not old-new
+    answers = [[r for r in rows if r["answer"]] for rows in results]
+    for name,metric in [("ECE",ece),("Brier",brier)]:
+        old,new = map(metric,answers)
+        print(name,old,new)
+        passed &= new<=old
+    high = [[r for r in data if r["confidence"]>=.9] for data in answers]
+    hits = [sum(r["exact"] for r in data) for data in high]
+    print("high precision",[(n,len(data)) for n,data in zip(hits,high)])
+    passed &= bool(all(high)) and hits[1]*len(high[0])>=hits[0]*len(high[1])
+    print("changed answers",sum(a["answer"]!=b["answer"] for a,b in zip(*results)))
+    print("changed forecasts",sum(a["confidence"]!=b["confidence"] for a,b in zip(*results)))
+    return passed
+
+
+if __name__=="__main__":
+    sys.exit(0 if evaluate() else 1)

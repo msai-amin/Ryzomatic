@@ -4,6 +4,51 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: Pro scope and metadata trial
+
+Offline only; P1 remains blocked. Keep 6f549a6 as the frozen recovery
+comparison. Run scope933.py after the recovery replay below, then
+holdout933.py. The --check flag on scope933.py only rescores the CSV.
+The gate checks both previous trials and the original P0 checkpoint;
+the recovery CSV is SHA-256 pinned. Standard is unchanged.
+
+The trial uses article metadata for failed name checks only, never
+as the answer passage. This is additional input compared with paragraph-only
+replay. Inspect title attribution before considering deployment. Condition,
+population and institutional scope checks target ambiguous evidence.
+No official labels change. For short, high-margin primary spans below
+the high tier, low forecasts are averaged with the smoothed 925 success
+rate for the corresponding reader agreement group. The method was
+selected after replay diagnostics; 926 is not an independent test.
+
+Question-level holdout: 200 answerable and 200 unanswerable SQuAD 2.0
+questions per batch, ordered by hashed ID, excluding IDs and normalized
+questions in 923 through 926 and earlier batches. Existing annotations,
+shared articles and passages, no generator drafts. This tests paired
+reader behavior, not new documents or end-to-end generation. The first
+two batches were used to reject earlier adjustments: the first increased
+Brier and the second increased ECE. Use batch 2 (zero-based) for this
+version. Do not reuse it as fresh evidence for subsequent changes.
+
+**Rejected.** Pro replay gained six exact answers and attempts with no
+paired losses (1247/1500 exact, 1346 attempted), 33 to 30 false accepts,
+779/797 to 785/803 high precision, 1.279% to 1.273% ECE. Shared Brier
+improved from 0.07262 to 0.07196. Still 28 short of 1275 and above the
+0.936% ECE baseline. All six gains depend on title metadata. Two are
+names from a list of people: the university title alone does not prove
+attendance. Require section-level attribution before relying on these.
+
+Batch 2 failed: 156 to 155 exact, 169 to 168 attempts, 188/200 refusals
+and 75/77 high precision unchanged. ECE 3.970% to 3.674%, Brier 0.10833
+to 0.10896. Nine forecasts changed, one answer changed. Question
+57111428b654c5140001fb01 asks how many Huguenots were killed in Toulouse
+and has three agreeing span references. Replay 5ad24600d7d075001a428acc
+substitutes "slain" for "killed" on the identical passage and is labeled
+unanswerable. The local count is for Protestants. The new population
+rule refuses both, gaining a replay refusal but losing a holdout answer.
+Do not fit to the verb distinction. Seek independent adjudication and
+document-disjoint validation before promotion.
+
 ## P0: general recovery candidate
 
 Offline only. Standard passes the paired replay; Pro fails. P1 remains
