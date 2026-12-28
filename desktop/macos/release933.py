@@ -37,10 +37,54 @@ def evaluate(ed):
     return all([compare(ed, ref, science) for ref, science in [("932","932"), ("931","931"), ("928d","927")]])
 
 
-def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, conditioned=False):
-    if calibrated and conditioned:
+def ece(returned):
+    bins = [[] for _ in range(10)]
+    for x in returned:
+        p = float(x["confidence"])
+        if not 0 <= p <= 1:
+            raise ValueError("Invalid confidence")
+        bins[min(9, int(10*p))].append(p-int(x["exact"]))
+    return sum(abs(sum(b)) for b in bins)/len(returned)
+
+
+def brier(items):
+    return statistics.mean((float(x["confidence"])-int(x["exact"]))**2 for x in items)
+
+
+def trial_retention(ed,trial,candidate,gate):
+    if decision_digest(trial)!=TRIAL_DECISIONS[ed]:
+        raise ValueError("Changed review checkpoint")
+    if [r["id"] for r in trial]!=[r["id"] for r in candidate]:
+        raise ValueError("Unpaired trial")
+    for field,value,part,label in [
+            ("exact","1",slice(1500),"exact"),
+            ("refused","0",slice(1500),"attempts"),
+            ("refused","1",slice(1500,None),"refusals")]:
+        old,new = [{r["id"] for r in records[part] if r[field]==value}
+                   for records in (trial,candidate)]
+        gate("trial "+label,f"gained {len(new-old)}, lost {len(old-new)}",not old-new)
+    answered = [[r for r in data if r["refused"]=="0"] for data in (trial,candidate)]
+    shared = [(a,b) for a,b in zip(trial,candidate,strict=True) if a["refused"]==b["refused"]=="0"]
+    if not shared:
+        raise ValueError("No shared trial answers")
+    for label,metric,data in [("ECE",ece,answered),("shared ECE",ece,zip(*shared)),
+                              ("shared Brier",brier,zip(*shared))]:
+        old,new = map(metric,data)
+        gate("trial "+label,f"{old:.5f} -> {new:.5f}",new<=old)
+    def high(records):
+        return {r["id"] for r in records if r["refused"]=="0" and float(r["confidence"])>=.9}
+    before,after = high(trial),high(candidate)
+    old_hits,new_hits = [{r["id"] for r in data if r["id"] in ids and r["exact"]=="1"}
+                         for ids,data in ((before,trial),(after,candidate))]
+    gate("trial high correct",f"lost {len(old_hits-new_hits)}",not old_hits-new_hits)
+    gate("trial high precision",f"{len(old_hits)}/{len(before)} -> {len(new_hits)}/{len(after)}",
+         bool(after) and len(new_hits)*len(before)>=len(old_hits)*len(after))
+
+
+def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, conditioned=False, recovery=False):
+    if sum((calibrated,conditioned,recovery))>1:
         raise ValueError("Conflicting calibration experiments")
-    if (calibrated or conditioned) and not review:
+    if (calibrated or conditioned or recovery) and not review:
         raise ValueError("Calibration experiments require review mode")
     if review:
         if not p0:
@@ -60,6 +104,8 @@ def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, c
     prefix = "reliability" if calibrated else "review" if review else "p0"
     if conditioned:
         prefix = "conditioned"
+    if recovery:
+        prefix = "recovery"
     new = rows(root/f"{prefix}-{ed}.csv" if p0 else f"results933-{ed}.csv")
     if p0:
         import checkpoint933
@@ -85,14 +131,6 @@ def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, c
         gate(key, f"{len(b)}/1500 gained {len(b-a)} lost {len(a-b)}", len(b) >= target and not a-b)
     answered = [x for x in new if x["refused"] == "0"]
     gate("trace", len(answered), all(x["trace"] == "1" for x in answered))
-    def ece(returned):
-        bins = [[] for _ in range(10)]
-        for x in returned:
-            p = float(x["confidence"])
-            if not 0 <= p <= 1:
-                raise ValueError("Invalid confidence")
-            bins[min(9, int(10*p))].append(p-int(x["exact"]))
-        return sum(abs(sum(b)) for b in bins)/len(returned)
 
     error = ece(answered)
     if ref == "932" or p0:
@@ -106,8 +144,6 @@ def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, c
         if not common:
             raise ValueError("No shared answers")
         before,after = zip(*common)
-        def brier(items):
-            return statistics.mean((float(x["confidence"])-int(x["exact"]))**2 for x in items)
         for label,metric in (("ECE",ece),("Brier",brier)):
             old_value,new_value = metric(before),metric(after)
             gate("shared "+label,f"{len(common)} answers: {old_value:.5f} -> {new_value:.5f}",new_value<=old_value)
@@ -131,7 +167,10 @@ def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, c
             gate("consensus retention", f"resolved {len(old-remaining)}, introduced {len(remaining-old)}",
                  len(old)==10 and not remaining-old)
     if review:
-        gate("trial outcomes and high-tier membership",len(new),decision_digest(new)==TRIAL_DECISIONS[ed])
+        if recovery:
+            trial_retention(ed,rows(root/f"review-{ed}.csv"),new,gate)
+        else:
+            gate("trial outcomes and high-tier membership",len(new),decision_digest(new)==TRIAL_DECISIONS[ed])
         return passed
     science = rows(root/f"p0-science-{ed}.csv" if p0 else f"science933-{ed}.csv")
     reference = rows(f"science{science_ref}-{ed}.csv")

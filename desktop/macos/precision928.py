@@ -269,6 +269,8 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
                         p = specialist.confirmed_probability(p,gate["edition"],agrees,not secondary)
                         voters = "both readers" if secondary else "primary reader alone"
                         audit.append(f"#{i+1} {voters} confirmed answer in isolation")
+            if trial is not None and hasattr(trial,"report") and key!="science":
+                p = trial.report(p,gate["edition"],q,best["span"],peer,proposal,agrees)
             best["confidence"] = p
             audit.append(f"#{i+1} independent reader agreement: {agrees}")
     return dict(best, answer=best["span"], category=category,

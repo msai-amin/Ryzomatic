@@ -4,6 +4,40 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: general recovery candidate
+
+Offline only. Standard passes the paired replay; Pro fails. P1 remains
+blocked. No changes to shipped profiles or independent academic fits.
+
+| Review trial to candidate (926) | Standard | Research Pro |
+| --- | ---: | ---: |
+| Exact / 1500 | 1158 to 1158 | 1236 to 1241 |
+| Attempted / 1500 | 1300 unchanged | 1340 unchanged |
+| False accepts / 1500 | 31 to 29 | 34 to 33 |
+| ECE | 1.577% to 0.969% | 1.479% to 1.279% |
+| Shared Brier | 0.07755 to 0.07733 | 0.07569 to 0.07315 |
+| High-confidence exact / returned | 677/691 unchanged | 779/799 to 779/797 |
+
+No lost exact answers, correct refusals, answerable attempts or correct
+high-tier answers by ID. Pro needs 1275 exact and at most 30 false
+accepts. It clears the absolute ECE cap but misses the 1808f41 baseline
+by 0.343 percentage points; shared ECE also rises from 1.105% to 1.279%.
+Ten Pro consensus false accepts remain. Keep all official labels.
+
+The candidate checks category, synonym and explanation scope. New span
+boundaries require one literal alternative with positive support from
+both readers. For lower-tier disagreements, Standard uses short peer
+alternatives and Pro separates draft and peer support for the selected
+answer. Smoothed support counts come from 925. Source articles overlap;
+926 error review and diagnostic comparisons informed the rules. This
+is regression testing, not an independent estimate of generalization.
+The prior QASPER checks do not validate these new rules.
+
+After the review and 925 cache steps below, run candidate933.py EDITION
+for std and pro with the bundled Python. Append --check to rescore the
+saved replay against both checkpoints. Run unittest discover -p 'test*933.py'
+and test933.py --probes separately. Do not promote on replay alone.
+
 ## P0: evidence-conditioned calibration
 
 **Offline experiment only. P1 blocked.** No desktop profile, generator,
