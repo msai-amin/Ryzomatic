@@ -81,7 +81,9 @@ def trial_retention(ed,trial,candidate,gate,*,recovered=False):
          bool(after) and len(new_hits)*len(before)>=len(old_hits)*len(after))
 
 
-def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, conditioned=False, recovery=False, scope=False):
+def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, conditioned=False, recovery=False, scope=False, document=False):
+    if document and not scope:
+        raise ValueError("Document trial requires scope comparison")
     if scope and (not recovery or ed!="pro"):
         raise ValueError("Scope requires Pro recovery")
     if sum((calibrated,conditioned,recovery))>1:
@@ -108,6 +110,8 @@ def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, c
         prefix = "conditioned"
     if recovery:
         prefix = "scope" if scope else "recovery"
+    if document:
+        prefix = "document"
     new = rows(root/f"{prefix}-{ed}.csv" if p0 else f"results933-{ed}.csv")
     if p0:
         import checkpoint933
@@ -176,6 +180,11 @@ def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, c
                 if hashlib.sha256(frozen.read_bytes()).hexdigest()!="6685779896b427e0f7a08ea284ea827c51f5c3c7cbe81f77fb1fb220ed15b6d7":
                     raise ValueError("Changed recovery baseline")
                 trial_retention(ed,rows(frozen),new,lambda k,v,ok: gate("recovery "+k,v,ok),recovered=True)
+                if document:
+                    frozen = root/"scope-pro.csv"
+                    if hashlib.sha256(frozen.read_bytes()).hexdigest()!="a3376e5302494ead6fde7693b35bef5dc3114067eb60d177ba3a7bb74b4eb979":
+                        raise ValueError("Changed scope baseline")
+                    trial_retention(ed,rows(frozen),new,lambda k,v,ok: gate("scope "+k,v,ok),recovered=True)
         else:
             gate("trial outcomes and high-tier membership",len(new),decision_digest(new)==TRIAL_DECISIONS[ed])
         return passed

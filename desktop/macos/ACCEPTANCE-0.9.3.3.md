@@ -4,6 +4,54 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: document-disjoint Pro validation
+
+**Rejected. No P1 or promotion.** Run document933.py after the scope
+trial, disjoint933.py for a separate general-reader gate and blind933.py
+model for an optional local second opinion. The combined decision requires
+all gates, including the previous holdout. The scope CSV is hash-pinned.
+
+Pro replay: 1247 to 1248 exact, 1346 to 1347 attempted, 30 false
+accepts and 785/803 high precision unchanged. No paired losses against
+scope. ECE 1.273% to 1.128%, shared Brier 0.07166 to 0.07148. Still
+27 exact answers below target and 0.192 percentage points above the
+original calibration ceiling. The event correction requires both readers
+and a matching clause before moving a location modifier. The additional
+confidence pooling uses 925 rates on peer-supported primary spans outside
+the earlier compact group. The new calibration failed external testing.
+
+To repeat the previous batch comparison with bundled Python from this
+directory, run `python -c 'import holdout933 as h, document933 as d; raise SystemExit(not h.evaluate(trials=(h.candidate933,d)))'`.
+
+The external source is the [DuoRC ParaphraseRC test set](https://raw.githubusercontent.com/duorc/duorc/f8520942ea5e98e135e1eae0f6851db86d3407d9/dataset/ParaphraseRC_test.json).
+Store it in .build/933/duorc-test.json. Both source and selected rows
+are SHA-256 pinned. Only complete plots up to 1800 characters, at most
+one literal-answer and one unanswerable question per document. Exclude
+normalized duplicate titles, plots and questions and screen against
+prior SQuAD, QASPER, SciFact and SciQ material (where available).
+This is a custom, reader-only cross-domain check, not an official score,
+an academic certification or proof of exclusion from model pretraining.
+
+Against candidate933, 161 new documents, 235 questions: both versions
+52/121 exact, 74/121 attempted, 107/114 correct refusals and 27/33 high
+precision. No answer changes. Fourteen forecasts changed; ECE 21.323%
+to 22.211%, Brier 0.23984 to 0.24566. Fail. Do not tune on this sample.
+On the previous shared-source batch 2, 156 to 155 exact, 169 to 168
+attempts, 188/200 correct refusals unchanged, ECE 3.970% to 3.770%,
+Brier 0.10833 to 0.10965. Fail. Neither sample contains the event
+modifier pattern; fixing its sentence-level recheck does not affect them.
+
+Local blinded review: Qwen3 14B, separate from the 8B generator but
+same model family. Four isolated requests using only title, passage
+and question, no labels or prior outputs. It marked all four supported.
+The identical Toulouse quote reports Protestants, not explicitly
+Huguenots. The Harvard quotes establish occupations but not attendance.
+These are unresolved, not human adjudications. No official labels or
+scores changed. Run blind933.py worksheet once to create a local
+review-worksheet.json under .build/933; a reviewer must supply verdict
+(supported, ambiguous or unsupported), literal quote and rationale.
+Use blind933.py check to validate completeness, not correctness.
+
 ## P0: Pro scope and metadata trial
 
 Offline only; P1 remains blocked. Keep 6f549a6 as the frozen recovery

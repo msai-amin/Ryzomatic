@@ -33,16 +33,16 @@ def sample(batch=2):
         raise ValueError("Incomplete holdout")
 
 
-def evaluate():
+def evaluate(cases=None,trials=(candidate933,scope933)):
     v = Verifier(".build/922/proModels",".build/ranker92")
     v.models["secondary"] = Verifier(".build/921").models["qa"]
     fit,gate,profiles = map(load,["confidence927-pro.json","verifier928-pro.json","span933-pro.json"])
     results = [[],[]]
-    for i,(q,text,title) in enumerate(sample(),1):
+    for i,(q,text,title) in enumerate(sample() if cases is None else cases,1):
         question = q["question"][:800]
         a,b = v.span(question,text),v.secondary(question,text)
         gold = {norm(r["text"]) for r in q["answers"]}
-        for rows,trial in zip(results,(candidate933,scope933)):
+        for rows,trial in zip(results,trials,strict=True):
             d = decide928(v,question,[text],"",fit,gate,reader=a,second=b,
                           profiles=profiles,strict29=True,strict30=True,trial=trial,source_title=title)
             answer = d["answer"]
@@ -69,6 +69,13 @@ def evaluate():
     hits = [sum(r["exact"] for r in data) for data in high]
     print("high precision",[(n,len(data)) for n,data in zip(hits,high)])
     passed &= bool(all(high)) and hits[1]*len(high[0])>=hits[0]*len(high[1])
+    shared = [(a,b) for a,b in zip(*results,strict=True) if a["answer"] and b["answer"]]
+    if not shared:
+        raise ValueError("No shared answers")
+    for name,metric in [("shared ECE",ece),("shared Brier",brier)]:
+        old,new = map(metric,zip(*shared))
+        print(name,len(shared),old,new)
+        passed &= new<=old
     print("changed answers",sum(a["answer"]!=b["answer"] for a,b in zip(*results)))
     print("changed forecasts",sum(a["confidence"]!=b["confidence"] for a,b in zip(*results)))
     return passed

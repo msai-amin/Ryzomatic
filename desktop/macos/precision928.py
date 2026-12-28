@@ -47,6 +47,7 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
     if any(items is not None and len(items) != len(texts) for items in (books, digests, academic)):
         raise ValueError("Misaligned evidence")
     reasons = [screen928(gate, q, t) for t in texts]
+    sentence_query = q
     audit = [f"#{i+1} premise: {r}" for i, r in enumerate(reasons) if r]
     if strict30:
         for i,reason in enumerate(reasons):
@@ -60,6 +61,12 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
                 and not screen928(gate,q,texts[0]+"\n"+source_title)):
             reasons[0] = ""
             audit.append("#1 entity confirmed in source title: "+source_title)
+        if reasons==["Relationship not established"] and hasattr(trial,"event_variant"):
+            variant = trial.event_variant(q,texts[0],reader,second)
+            if variant!=q and not screen928(gate,variant,texts[0]):
+                reasons[0] = ""
+                sentence_query = variant
+                audit.append("#1 location modifier confirmed: "+variant)
     if all(reasons) and "Denied relationship" not in reasons:
         fixed = correction(q, texts, books, digests)
         if fixed:
@@ -107,7 +114,7 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
             expanded = specialist.qualified_boundary(q,text,span,pred,proposal)
             if expanded != span:
                 span,why = expanded,"Restored literal qualifier"
-        issue = admissible(q, text, span, strict29=strict29, strict30=strict30) if span else why
+        issue = admissible(sentence_query, text, span, strict29=strict29, strict30=strict30) if span else why
         if strict30 and not issue and span:
             issue = specialist.premise(q, text, span)
             if not issue and trial is not None:
@@ -278,6 +285,8 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
                 p = trial.report(p,gate["edition"],q,best["span"],peer,proposal,agrees)
                 if hasattr(trial,"compact") and best["span"]==originals[i]["span"]:
                     p = trial.compact(p,agrees,originals[i])
+                if hasattr(trial,"pool") and best["span"]==originals[i]["span"]:
+                    p = trial.pool(p,agrees,originals[i],peer)
             best["confidence"] = p
             audit.append(f"#{i+1} independent reader agreement: {agrees}")
     return dict(best, answer=best["span"], category=category,
