@@ -1,4 +1,5 @@
 """Strict 3.0: verify the requested relation before accepting a reader vote."""
+import math
 import re
 from arbitrate import words
 from precision926 import norm, STOP, typed
@@ -28,8 +29,58 @@ def insufficient(v, q, text, span, second, nli):
     return peer["margin"] <= 0 and norm(peer["span"]) != norm(span)
 
 
+def report_features(signals, numeric, agrees):
+    p = max(.00001,min(.99999,signals["confidence"]))
+    return [1., math.log(p/(1-p)), float(numeric), float(agrees), float(signals["generated"]),
+            max(-2., min(2.,signals["margin"]/6)), signals["answerability"],
+            signals["support"],signals["opposition"],signals["relevance"]]
+
+
+def unsupported_role(q, line, nearby, span):
+    """Check the requested role even if all readers selected the same literal."""
+    q = q.strip()
+    if re.search(r"\b(?:caused|affected|changed|determined) by\b", q, re.I):
+        if (re.search(r"\b(?:may|might|can) (?:vary|differ|fluctuate)\b",line,re.I)
+                and not re.search(r"\b(?:due to|because|caused by|depends? on|results? from)\b",line,re.I)):
+            return "Variation alone does not identify a cause"
+    if re.match(r"[Ww]ho (?:is|was|are|were) [A-Z]\w+ (?:has|have|had|is|was)\b", q):
+        return "Unclear subject of the requested relationship"
+    if re.match(r"what (?:was|were|is|are) .+ (?:interested in|willing to|intending to)\b", q, re.I):
+        if (re.search(r"\b(?:research|work|study|project)\b.*\bfor\b",line,re.I)
+                and not re.search(r"\b(?:interest\w*|desired?|aimed|intended|wanted|sought|requested)\b",nearby,re.I)):
+            return "Work for an organization does not establish its intent"
+    if re.match(r"who\b", q, re.I):
+        if re.fullmatch(r"(?:another|some|an? (?:unnamed|unidentified|unknown)) \w+",span,re.I):
+            return "Source does not identify the participant"
+        # A passive clause naming a recipient is not an attribution to the author.
+        event = re.match(r"who (presented|delivered|submitted|sent|reported)\b",q,re.I)
+        if event:
+            verb = event[1].lower()
+            if (re.search(rf",\s*(?:first |later |then )?{verb} to\b",line,re.I)
+                    and not re.search(rf"\b{re.escape(span)}\s+(?:\w+ly )?{verb}\b|\bby {re.escape(span)}\b",line,re.I)):
+                return "Agent of reported event not established"
+    if re.match(r"where (?:was|were|is|are)\b",q,re.I):
+        # Object followed by an explicit separate location, not a place answer.
+        if re.search(rf"\b(?:built|constructed|founded|established|erected) {re.escape(span)}\s+"
+                     r"\(?(?:near|inside|outside|on|in|at)\s",line,re.I):
+            return "Named object is not its location"
+    if re.search(r"\bfirst (?:move|migrate|arrive|settle|relocate)\b",q,re.I):
+        if re.search(r"\b(?:planned|arranged|agreed|proposed) (?:[\w\x27-]+ ){0,10}to (?:establish|create|found)\b",line,re.I):
+            if not re.search(r"\b(?:moved|migrated|arrived|settled|relocated)\b",line,re.I):
+                return "Arrangement does not establish arrival"
+    place = re.search(r"\b(?:at|in|near) ([A-Z][\w-]+)\??$",q)
+    if place and re.search(r"\b(?:cross|capture|occupy|take|seize|reach)\b",q,re.I):
+        local = [part for part in re.split(r"(?<=[.!?])\s+",nearby) if place[1] in part]
+        if local and all(re.search(r"\b(?:failed|unsuccessful|aborted)\b",part,re.I) for part in local):
+            return "Failed operation does not establish completion"
+    return ""
+
+
 def premise(q, text, span):
     line, nearby = evidence_unit(q, text, span)
+    reason = unsupported_role(q, line, nearby, span)
+    if reason:
+        return reason
     clauses = re.split(r";|,\s+(?:but|whereas|while|yet)\s+",line,flags=re.I)
     if line.count(span) == 1:
         line = next((c for c in clauses if span in c),line)

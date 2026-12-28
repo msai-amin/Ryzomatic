@@ -1,0 +1,120 @@
+"""Cross-fit the span ranker by article on development data, never replay labels."""
+import json
+import sys
+from statistics import median, quantiles
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from evidence931 import vectors
+from fit923 import norm
+from evidence933 import report_features
+from precision926 import predict
+from fit926 import logistic
+from fit927 import history, load
+from precision927 import domain
+from precision928 import decide928
+from verify import Verifier
+
+
+def collect(ed):
+    excluded = set(load("questions926.json"))
+    rows = list(history(ed))
+    if not rows or any(r["key"] in excluded for r in rows):
+        raise ValueError("Invalid development split")
+    peer = "std" if ed == "pro" else "pro"
+    peers = {r["key"]:r["reader"] for r in history(peer)}
+    v = Verifier(".build/921" if ed == "std" else ".build/922/proModels", ".build/ranker92")
+    fit = load(f"confidence927-{ed}.json")
+    gate = load("verifier928-pro.json" if ed == "pro" else "answerability928-std.json")
+    examples = []
+    for r in rows:
+        r["gold"] = {norm(g) for g in r["gold"]}
+        r["domain"] = domain(r["q"],False)
+        for span,x in vectors(r["q"],r["context"],r["proposal"],r["reader"]):
+            examples.append((r["group"] % 5, r["domain"], x, int(norm(span) in r["gold"])))
+    data = []
+    for fold in range(5):
+        profiles = load(f"span933-{ed}.json")
+        for name in ("general","numeric"):
+            profiles[name].pop("report",None)
+            profiles[name]["rank"] = logistic([(x,y) for f,k,x,y in examples if f!=fold and k==name],4)
+        for r in rows:
+            if r["group"] % 5 != fold:
+                continue
+            other = peers[r["key"]]
+            result = decide928(v,r["q"],[r["context"]],r["proposal"],fit,gate,
+                               reader=r["reader"],second=other,profiles=profiles,strict30=True)
+            if not result["answer"] or result["category"]=="Corrected":
+                continue
+            signals = {k:result[k] for k in ("confidence","answerability","margin","support","opposition","relevance","generated")}
+            signals["peer"] = other["margin"] > 0 and norm(other["span"]) == norm(result["answer"])
+            data.append(dict(group=r["group"],domain=r["domain"],signals=signals,
+                             correct=int(norm(result["answer"]) in r["gold"])))
+        print(ed,fold,len(data),flush=True)
+    Path(f".build/933/calibration-{ed}.json").write_text(json.dumps(data))
+
+
+def robust_intercept(weights, pairs):
+    # Keep the pooled slopes. Estimate the offset for a typical article
+    # fold rather than letting a single atypical fold move every forecast.
+    residuals = []
+    offsets = []
+    for fold in sorted({k for k,_,_ in pairs}):
+        rows = [(x[:len(weights)],y) for k,x,y in pairs if k == fold]
+        residuals.append(sum(predict(weights,x)-y for x,y in rows)/len(rows))
+        low,high = -4.,4.
+        for _ in range(24):
+            mid = (low+high)/2
+            trial = [weights[0]+mid,*weights[1:]]
+            if sum(predict(trial,x)-y for x,y in rows) < 0:
+                low = mid
+            else:
+                high = mid
+        offsets.append((low+high)/2)
+    # Tukey fences on mean forecast errors. Only correct one-sided
+    # outliers: opposing tails do not establish a directional bias.
+    q1,_,q3 = quantiles(residuals,method="inclusive")
+    fence = 1.5*(q3-q1)
+    if (min(residuals) < q1-fence) == (max(residuals) > q3+fence):
+        return weights, "pooled"
+    return [weights[0]+median(offsets),*weights[1:]], "median-fold"
+
+
+def fit(ed):
+    data = load(f".build/933/calibration-{ed}.json")
+    pairs = [(r["group"] % 5,report_features(r["signals"], r["domain"]=="numeric",r["signals"]["peer"]),
+              r["correct"]) for r in data]
+    if {k for k,_,_ in pairs} != set(range(5)):
+        raise ValueError("Incomplete article folds")
+    # Evaluate reliability on out-of-article predictions, alongside Brier
+    # loss. Include a compact variant that omits noisy continuous signals.
+    trials = []
+    for width in (5,10):
+        for penalty in (.5,2,8,32):
+            residuals = []
+            bins = [0.] * 10
+            for fold in range(5):
+                weights = logistic([(x[:width],y) for k,x,y in pairs if k!=fold], penalty)
+                for k,x,y in pairs:
+                    if k == fold:
+                        p = predict(weights,x[:width])
+                        bins[min(9,int(10*p))] += p-y
+                        residuals.append((p-y)**2)
+            brier = sum(residuals)/len(pairs)
+            ece = sum(map(abs,bins))/len(pairs)
+            trials.append((brier+ece,width,penalty,brier,ece))
+    _,width,best,brier,ece = min(trials)
+    weights = logistic([(x[:width],y) for _,x,y in pairs],best)
+    weights,offset = robust_intercept(weights,pairs)
+    path = Path(f"span933-{ed}.json")
+    profiles = load(path)
+    for name in ("general","numeric"):
+        profiles[name]["report"] = dict(weights=weights,examples=len(pairs),penalty=best,selectionBrier=brier,selectionECE=ece,offset=offset)
+    print(ed,offset,min(trials))
+    path.write_text(json.dumps(profiles,indent=2)+"\n")
+
+
+if __name__ == "__main__":
+    if "--fit" not in sys.argv:
+        collect(sys.argv[1])
+    fit(sys.argv[1])

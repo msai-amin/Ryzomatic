@@ -14,6 +14,10 @@ REFERENCES = {
     "std": "0786ce92faf4048e7a799b4b764bcac78a08425dc30ee9541e6634516952ed12",
     "pro": "48b622a101da46e4821a09169ce092ec42ae7743d2bcdbb7e62725391cfb9a53",
 }
+P0_REFERENCES = {
+    "std":"bbef110b4c2b95a3b3ff1a41f294b323c2030093c1b30b5f53654903565e48bf",
+    "pro":"999cbc01fd6ba487378780d38168221ba7bd5843aa583c802bf5a76adfb41d25",
+}
 READERS = {
     "std": "204a84036a76ec7dafad3a4613f9425316b0308d77ad88326795fef6eb64b718",
     "pro": "55e46df050523d2c4ebc0038ec62d3a987c63fcf6ae5dec2b62fb07cddc90b1c",
@@ -85,7 +89,10 @@ def baseline(ed):
         ref = Path("checkpoint933-pro.csv")
         if digest(ref) != "9669b501af9d19d4059018683f039c386b51f322e1b02bf443033c6bf9e029e6":
             raise ValueError("Changed post-build Pro baseline")
-    return read(ref)
+    p0 = Path(f"checkpoint-p0-{ed}.csv")
+    if digest(p0) != P0_REFERENCES[ed]:
+        raise ValueError("Changed P0 reference: "+ed)
+    return read(p0)
 
 
 def checkpoint():

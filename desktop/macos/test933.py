@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from evidence933 import premise, refine, classify, incomplete_number, insufficient
+from evidence933 import premise, refine, classify, incomplete_number, insufficient, unsupported_role, report_features
 
 
 class Strict30(unittest.TestCase):
@@ -55,6 +55,51 @@ class Strict30(unittest.TestCase):
         self.assertTrue(premise("What is used to generate gas engines?",
                                 "Coal provides gas that powers an engine.","Coal"))
         self.assertTrue(premise("Who manages South-North?", "Lee manages North-South.","Lee"))
+
+    def test_agents_and_plans(self):
+        q = "Who presented the paper?"
+        self.assertTrue(unsupported_role(q,"Kim wrote an article, later presented to the panel.","","Kim"))
+        self.assertFalse(unsupported_role(q,"Kim presented the paper to the panel.","","Kim"))
+        self.assertTrue(unsupported_role("Who named the method?","Another employee named it.","","Another employee"))
+        self.assertTrue(unsupported_role("When did they first arrive?","They planned to establish a post.","","1900"))
+        self.assertTrue(unsupported_role("When did they first move there?",
+                                         "They arranged with Lee-Jones to establish a post in 1900.","","1900"))
+        self.assertFalse(unsupported_role("When did they first arrive?","They arrived and planned to establish a post.","","1900"))
+
+    def test_location_and_intent(self):
+        q = "Where was the fort built?"
+        line = "They built Fort Hill near York."
+        self.assertTrue(unsupported_role(q,line,line,"Fort Hill"))
+        self.assertFalse(unsupported_role(q,line,line,"York"))
+        line = "The team performed research for the institute."
+        self.assertTrue(unsupported_role("What was the institute interested in?",line,line,"research"))
+        self.assertFalse(unsupported_role("The project was intended to help which institute?",line,line,"institute"))
+
+    def test_uncertain_causes(self):
+        q = "What is affected by temperature?"
+        self.assertTrue(unsupported_role(q,"The weight may vary.","","weight"))
+        self.assertFalse(unsupported_role(q,"The weight may vary due to temperature.","","weight"))
+
+    def test_reporting_inputs(self):
+        row = dict(confidence=1.,generated=True,margin=4.,answerability=.8,
+                   support=.2,opposition=.3,relevance=.4)
+        before = row.copy()
+        self.assertEqual(len(report_features(row,True,False)),10)
+        self.assertEqual(row,before)
+
+    def test_fold_robustness(self):
+        from calibrate_p0 import robust_intercept
+        def adjust(counts):
+            samples = [(fold,[1.,0.],int(i < hits)) for fold,hits in enumerate(counts)
+                       for i in range(20)]
+            return robust_intercept([0.,1.],samples)
+
+        self.assertEqual(adjust([10]*5),([0.,1.],"pooled"))
+        self.assertEqual(adjust([1,9,10,11,19]),([0.,1.],"pooled"))
+        weights,method = adjust([2,12,12,12,12])
+        self.assertEqual(method,"median-fold")
+        self.assertAlmostEqual(weights[0],.405465,places=5)
+        self.assertEqual(weights[1],1.)
 
     def test_statistics(self):
         self.assertEqual(classify(Mock(),"Clinically significant effect","Statistically significant effect",{})["neutral"],1)

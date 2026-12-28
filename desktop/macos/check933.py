@@ -1,6 +1,7 @@
 """Run from desktop/macos against one mounted 0.9.3.3 candidate."""
 from pathlib import Path
 import argparse
+import json
 import sys
 import shutil
 import subprocess
@@ -21,7 +22,18 @@ mode = args.mode
 prefix = str(app / "Contents") + "/"
 assert (app / "Contents/Resources/Offline/Qwen3-License.txt").exists() == (args.edition == "pro")
 profile = "span932" if mode == "migration" else "span933"
-subprocess.run(["cmp", profile+"-"+args.edition+".json", app/f"Contents/Resources/Offline/Verifier/{profile}.json"],check=True)
+source_profile = Path(profile+"-"+args.edition+".json")
+installed = app/f"Contents/Resources/Offline/Verifier/{profile}.json"
+if args.p0:
+    def selection_profile(file):
+        data = json.loads(file.read_text())
+        for name in ("general","numeric"):
+            data[name].pop("report",None)
+        return data
+    if selection_profile(source_profile) != selection_profile(installed):
+        raise ValueError("Unexpected reader profile change")
+else:
+    subprocess.run(["cmp",source_profile,installed],check=True)
 
 
 def active():
@@ -60,7 +72,9 @@ with tempfile.TemporaryDirectory(dir=root) as temp:
                     (overlay/entry.name).symlink_to(entry)
             for entry in (resources/"Verifier").iterdir():
                 dest = overlay/"Verifier"/entry.name
-                if entry.suffix == ".py":
+                if entry.name == "span933.json":
+                    shutil.copy2(source_profile,dest)
+                elif entry.suffix == ".py":
                     shutil.copy2(entry.name,dest)
                 else:
                     dest.symlink_to(entry)

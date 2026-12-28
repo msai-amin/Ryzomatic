@@ -4,6 +4,45 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0 follow-up: calibration and consensus
+
+**P1 blocked. Source only.** Relative to 2cd2d24 (pinned checkpoint-p0
+CSVs), no previously correct answer, answerable attempt or correct refusal
+was lost by ID. No newly accepted consensus errors. No DMG update.
+
+| Metric | Standard | Research Pro | Required |
+| --- | ---: | ---: | --- |
+| Exact / 1,500 | 1,122 unchanged | 1,190 unchanged | 1,140 / 1,275 |
+| Attempts / 1,500 | 1,270 unchanged | 1,312 unchanged | 1,275 / 1,320 |
+| Correct refusals / 1,500 | 1,428 to 1,434 | 1,418 to 1,426 | 1,470 |
+| False accepts | 72 to 66 | 82 to 74 | <=30 |
+| Prior consensus errors | n/a | 23 to 15 | <=10 Pro |
+| Returned-answer ECE | 3.591% to 3.350% | 2.017% to 1.413% | <=2% / 1.5% |
+| Exact at confidence >=0.9 | 678/710 | 745/778 | >=97% |
+| Shared-answer ECE | 3.950% to 3.350% | 2.496% to 1.413% | no increase |
+| Shared-answer Brier | 0.11919 to 0.10168 | 0.10042 to 0.09637 | no increase |
+
+Reporting runs after selection on general and numeric answers. It can
+require an extra reader call. The shared comparisons hold the set of
+answered questions fixed (1,336 Standard, 1,386 Pro). Science uses its
+original profile. The new premise checks distinguish participants from
+recipients, objects from locations, and plans from completed actions.
+Some remaining consensus questions have apparent literal support.
+Keep scoring them as errors pending independent adjudication.
+
+To regenerate reporting weights after the original fit933 profiles,
+run `python -IB calibrate_p0.py EDITION` with the evaluation environment
+for std and pro. The span ranker is cross-fitted over five article folds
+of 925 development data, excluding 926 replay IDs. Older components are
+fixed, not independently cross-fitted. Grouped Brier plus ECE selects
+reporting width and penalty before intercept adjustment. One-sided
+outlying fold errors trigger a median fold intercept (Pro); otherwise
+retain the pooled intercept (Standard). Selection scores are not final
+validation scores. Replay inspection informed rule and method changes;
+this is regression testing, not an independent generalization estimate.
+Use the P0 commands below for acceptance. Do not advance on paired
+improvements alone.
+
 ## P0 source checkpoint: M4 and M10
 
 **P1 blocked.** These source changes are not in the packaged DMGs. The

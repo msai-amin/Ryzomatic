@@ -213,5 +213,18 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
     category = "Verified" if verified else "Supported"
     if strict30 and "possible outcome" in best["reason"]:
         category, verified = "Qualified", False
+    if strict30 and profiles:
+        i = best["index"]
+        key = domain(q, academic and academic[i])
+        reporting = profiles[key].get("report")
+        if reporting:
+            # Never feed a reporting adjustment back into ranking or abstention.
+            peer = second if second is not None and len(texts)==1 else v.secondary(q,texts[i])
+            from fit923 import norm as answer_norm
+            agrees = peer["margin"] > 0 and answer_norm(peer["span"]) == answer_norm(best["span"])
+            inputs = specialist.report_features(best, key=="numeric", agrees)
+            weights = reporting["weights"]
+            best["confidence"] = predict(weights, inputs[:len(weights)])
+            audit.append(f"#{i+1} independent reader agreement: {agrees}")
     return dict(best, answer=best["span"], category=category,
                 second=other["index"] if verified else None, audit=audit)

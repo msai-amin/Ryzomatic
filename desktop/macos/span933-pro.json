@@ -42,7 +42,21 @@
     "calibration": 244,
     "groups": 7,
     "penalty": 2,
-    "validationBrier": 0.09916432479532511
+    "validationBrier": 0.09916432479532511,
+    "report": {
+      "weights": [
+        -0.20972729151253128,
+        0.8509665524722019,
+        0.03019199601007615,
+        0.9585999882166598,
+        0.00018584661511230314
+      ],
+      "examples": 1421,
+      "penalty": 0.5,
+      "selectionBrier": 0.11271374099729764,
+      "selectionECE": 0.006492656572185513,
+      "offset": "median-fold"
+    }
   },
   "numeric": {
     "rank": [
@@ -87,7 +101,21 @@
     "calibration": 31,
     "groups": 6,
     "penalty": 16,
-    "validationBrier": 0.16285958615956436
+    "validationBrier": 0.16285958615956436,
+    "report": {
+      "weights": [
+        -0.20972729151253128,
+        0.8509665524722019,
+        0.03019199601007615,
+        0.9585999882166598,
+        0.00018584661511230314
+      ],
+      "examples": 1421,
+      "penalty": 0.5,
+      "selectionBrier": 0.11271374099729764,
+      "selectionECE": 0.006492656572185513,
+      "offset": "median-fold"
+    }
   },
   "science": {
     "rank": [
