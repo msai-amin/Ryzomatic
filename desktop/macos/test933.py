@@ -5,10 +5,24 @@ from pathlib import Path
 import subprocess
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from evidence933 import premise, refine, classify
+from evidence933 import premise, refine, classify, incomplete_number, insufficient
 
 
 class Strict30(unittest.TestCase):
+    def test_numeric_fragment(self):
+        for value in ["3.14", "3,000", "13", "3rd"]:
+            self.assertTrue(incomplete_number(value,"3"))
+        self.assertFalse(incomplete_number("Trials: 3.","3"))
+
+    def test_uncertain_relation(self):
+        v = Mock()
+        peer = dict(span="a station",margin=-2)
+        args = "The report mentions Oslo.", "Oslo", peer, {"entailment":.1}
+        self.assertTrue(insufficient(v,"Where was the trial run?",*args))
+        self.assertTrue(insufficient(v,"What triggered the incident?",*args))
+        self.assertFalse(insufficient(v,"What city was named?",*args))
+        self.assertFalse(insufficient(v,"Where was the trial run?",*args[:-1],{"entailment":.9}))
+
     def test_direction(self):
         self.assertTrue(premise("When did Ada hire Bob before 1998?", "Ada hired Bob after 1998.", "Ada"))
         self.assertFalse(premise("What did Ada do after 1998?", "She studied before 1998, but then retired.", "retired"))

@@ -126,6 +126,7 @@ test -s "$root/Verifier/secondary/model.onnx"
 for asset in Paper/pypdf/__init__.py paper_tools.py Manim/bin/python visualize.py manim_scene.py Ollama/ollama Piper/runtime/bin/python kokoro-v1.0.onnx voices-v1.0.bin narrate.py MiniLM-License.txt models/manifests/registry.ollama.ai/library/all-minilm/22m; do
     test -s "$root/$asset"
 done
+"$runtime/bin/python" -IB checkpoint933.py --staged "$root" --edition "$variant"
 "$runtime/bin/python" -I -B checksums.py "$root"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"

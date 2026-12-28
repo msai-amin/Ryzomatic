@@ -9,6 +9,25 @@ CONFLICTS = {"Opposite time constraint", "Excluded group", "Reversed roles",
              "Opposite geographic constraint", "Incompatible experimental scope"}
 
 
+def incomplete_number(text, span):
+    """Reject a digit fragment, not a number followed by sentence punctuation."""
+    if not re.fullmatch(r"[+-]?\d+(?:[.,]\d+)*", span):
+        return False
+    return not re.search(r"(?<!\d[.,])(?<!\w)" + re.escape(span) + r"(?![.,]\d|\w)",text)
+
+
+def insufficient(v, q, text, span, second, nli):
+    # A large span margin says where the best answer is, not that one exists.
+    # Require independent support for a cause or location, not just a
+    # coincident entity. Do not apply this veto to definitions or notation.
+    if not re.match(r"\s*(?:why\b|where\b|what (?:caused|prompted|led to|triggered)\b)",q,re.I):
+        return False
+    if nli["entailment"] >= .5:
+        return False
+    peer = second if second is not None else v.secondary(q, text)
+    return peer["margin"] <= 0 and norm(peer["span"]) != norm(span)
+
+
 def premise(q, text, span):
     line, nearby = evidence_unit(q, text, span)
     clauses = re.split(r";|,\s+(?:but|whereas|while|yet)\s+",line,flags=re.I)

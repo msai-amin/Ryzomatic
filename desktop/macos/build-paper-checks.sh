@@ -16,5 +16,8 @@ compile paper PaperDesk.swift PaperCheck.swift
 if [[ "${1:-}" != "--samples" ]]; then
     compile visual VisualizeView.swift VisualizationCheck.swift
     compile suite -O Acceptance.swift Smoke.swift
+    mkdir -p .build/933
+    compile probe Probe933.swift
+    cp .build/930/probe .build/933/probe
     swiftc LaunchCheck.swift -o .build/930/launch
 fi

@@ -105,6 +105,19 @@ struct Evidence: Codable, Hashable {
     func selection(on page: PDFPage, range: NSRange) -> PDFSelection? {
         guard let raw = page.string as NSString?, NSMaxRange(range) <= raw.length else { return nil }
         let excerpt = raw.substring(with:range)
+        if let offset, offset != range.location, let boxes = origin?.boxes, !boxes.isEmpty {
+            // A changed extraction order may move the UTF-16 range. Verify
+            // the new selection against the original lines, not the page alone.
+            guard let full = page.selection(for: range), let selected = full.string,
+                  CitationText(selected).folded == CitationText(excerpt).folded else { return nil }
+            let lines = full.selectionsByLine().map { $0.bounds(for:page) }.filter { !$0.isEmpty }
+            guard !lines.isEmpty, lines.allSatisfy({ line in
+                boxes.contains { box in
+                    let common = line.intersection(box.rect)
+                    return !common.isEmpty && common.width * common.height >= line.width * line.height * 0.75
+                }
+            }) else { return nil }
+        }
         var target = range
         if let answerSpan, literalRange != nil {
             if excerpt.utf16.elementsEqual(quote.utf16) { target = focus(in:range) }

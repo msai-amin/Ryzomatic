@@ -4,6 +4,30 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## Mandatory checkpoint after build 25
+
+The following source changes are not in the signed images below. **No new
+scientific model is approved.** Run `bash build-paper-checks.sh` and
+`python -IB checkpoint933.py` with the local evaluation environment.
+Before proposing a model change, require exit code zero. Offline packaging
+checks the staged QA, secondary, NLI and ranker weights and scientific
+profile. A change or an additional recognized weight file under Verifier
+or Ranker triggers the checkpoint against the original models for BOTH
+editions. Failure, missing inputs or changed references stop packaging.
+An unchanged model inventory permits test packaging, not promotion.
+
+- M1: three consecutive 200/200 runs, each with 199 unchanged offsets and
+  one unique literal relocation on p. 29 of 1807.06212.pdf checked against
+  the original line boxes. This is location recovery, not offset stability.
+- M2: no lost exact answers or attempts. Standard 1,118 exact / 1,270
+  attempted; Pro 1,188 / 1,312. Both below the required floors.
+- M3: Standard 1,425 correct refusals, 75 false accepts. Pro 1,415 correct
+  refusals, 85 false accepts, 26 consensus errors. Still blocked.
+  A broader veto cost two Pro exact answers and was rejected. The retained
+  veto applies to weakly supported cause and location answers when the
+  independent reader rejects the extraction. No independent claims of
+  generalization. Ambiguous corroboration is insufficient evidence.
+
 ## Replay results
 
 | Check | Standard | Research Pro | Required |
@@ -109,12 +133,13 @@ and tested directly for startup, persistence and shutdown.
 
 From desktop/macos use the packaged Python with -IB, the frozen inputs and
 cached offline assets. For each edition (std or pro), fit933.py EDITION
-writes the profile, score928.py EDITION --933 and measure.py .build/921
-science EDITION --933 replace replay CSVs. Run paired933.py to compare.
+writes the profile. score928.py EDITION --933 now writes a diagnostic CSV
+under .build/933 without replacing the pinned results933 baseline.
+measure.py .build/921 science EDITION --933 replaces science CSVs. Run paired933.py to compare.
 Use build.sh, build-paper-checks.sh and offline-dmg.sh as in the earlier
 release, with cached MANIM_BUNDLE. Under .build/933 place the rebuilt suite
-and an isolated copy of .build/932/.build with paper data. Compile
-Probe933.swift with swiftc -parse-as-library to .build/933/probe.
+and an isolated copy of .build/932/.build with paper data. The paper build
+compiles Probe933.swift with the native citation implementation.
 Run check933.py EDITION APP corpus before test933.py --probes.
 Use repeat, library, large, strict, small, corpus, offline and shutdown
 for the signed checks. Independent mode requires reviewed labels. Run

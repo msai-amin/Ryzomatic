@@ -197,7 +197,8 @@ enum Acceptance {
                 let citation = Evidence(book:book.id,page:passage.page,quote:passage.text,scanned:passage.scanned,
                                         offset:passage.start,origin:passage.origin)
                 if let page = doc.page(at:passage.page), let text = page.string,
-                   let range = citation.locate(in:text), range.location == passage.start,
+                   let range = citation.locate(in:text),
+                   (range.location == passage.start || citation.selection(on:page,range:range) != nil),
                    let match = page.selection(for:range), !match.bounds(for:page).isEmpty,
                    passage.origin?.boxes.isEmpty == false { probes += 1 }
                 else { print("MISS citation",book.name,"page",passage.page+1,"offset",passage.start ?? -1,

@@ -44,7 +44,7 @@ def prior_agreement(old, question, text, draft, primary, peer):
     return bool(norm(span)) and norm(span) == norm(draft) == norm(peer["span"])
 
 
-def replay(ed, preview=False, strict29=False, strict30=False):
+def replay(ed, preview=False, strict29=False, strict30=False, output=None):
     ids, baseline = reference(ed)
     gate = load("verifier928-pro.json" if ed == "pro" else "answerability928-std.json")
     if gate["edition"] != ed or gate["secondary"] != (ed == "std"):
@@ -59,6 +59,8 @@ def replay(ed, preview=False, strict29=False, strict30=False):
     if preview:
         profiles = load(f"span{'933' if strict30 else '932' if strict29 else '931'}-{ed}.json")
         target = Path(f"results933-{ed}.csv" if strict30 else f"results932-{ed}.csv" if strict29 else f"results931-{ed}.csv")
+    if output is not None:
+        target = Path(output)
     peer = "pro" if ed == "std" else "std"
     with (BASE / f"paired-{ed}.jsonl").open() as primary, (BASE / f"paired-{peer}.jsonl").open() as other, \
             target.with_suffix(".tmp").open("w", newline="") as out:
@@ -143,8 +145,11 @@ if __name__ == "__main__":
         if "--check" in sys.argv:
             from release933 import evaluate
             sys.exit(int(not evaluate(ed)))
-        replay(ed, True, True, True)
-        sys.exit(0)
+        from checkpoint933 import ROOT, compare, read
+        ROOT.mkdir(parents=True,exist_ok=True)
+        target = ROOT/f"candidate-{ed}.csv"
+        replay(ed, True, True, True, output=target)
+        sys.exit(int(not compare(ed,read(f"results933-{ed}.csv"),read(target))))
     if "--check" not in sys.argv:
         replay(ed, '--931' in sys.argv or '--932' in sys.argv, '--932' in sys.argv)
     if '--932' in sys.argv:

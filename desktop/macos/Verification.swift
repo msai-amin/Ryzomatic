@@ -127,6 +127,14 @@ extension Ollama {
                       candidates[second].quote.contains(decision.answer) else { return result }
                 var corroboration = candidates[second]
                 corroboration.mark(decision.answer, question:question)
+                if Self.strict30 && corroboration.literalRange == nil {
+                    result.checks = [.init(question: question, candidates: candidates.count, rank: second + 1,
+                        margin: decision.margin, scores: scores, agreement: false, accepted: false,
+                        explanation: "The corroborating passage has no unique answer location.",
+                        audit: decision.audit, category: "Insufficient evidence", origin: corroboration.origin,
+                        reviewSources: [source, corroboration])]
+                    return result
+                }
                 sources.append(corroboration)
             }
             let label = decision.category == "Qualified" ? "Possible outcome: " : decision.category == "Corrected" ? "Correction: " : ""

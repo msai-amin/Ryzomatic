@@ -1,0 +1,117 @@
+"""Pre-integration gate. Never fit, replace the reference, or average away regressions."""
+import argparse
+import csv
+import hashlib
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+BASE = Path(__file__).resolve().parent
+sys.path.insert(0, str(BASE))
+ROOT = Path(".build/933")
+REFERENCES = {
+    "std": "0786ce92faf4048e7a799b4b764bcac78a08425dc30ee9541e6634516952ed12",
+    "pro": "48b622a101da46e4821a09169ce092ec42ae7743d2bcdbb7e62725391cfb9a53",
+}
+READERS = {
+    "std": "204a84036a76ec7dafad3a4613f9425316b0308d77ad88326795fef6eb64b718",
+    "pro": "55e46df050523d2c4ebc0038ec62d3a987c63fcf6ae5dec2b62fb07cddc90b1c",
+}
+NLI = "a1da6815c8da542d16381c7d84892d409b4b6604d655bb3054ecb15dd8714e6e"
+RANKER = "e9d8ebf845c413e981c175bfe49a3bfa9b3dcce2a3ba54875ee5df5a58639fbe"
+SCIENCE = "597543b3364bf36be61d754e8f8636d61dc82b385725ca07090beb09637074f9"
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream,"sha256").hexdigest()
+
+
+def unchanged(root, ed):
+    peer = "std" if ed == "pro" else "pro"
+    pinned = {"Verifier/qa/model.onnx":READERS[ed], "Verifier/secondary/model.onnx":READERS[peer],
+              "Verifier/nli/model.onnx":NLI, "Ranker/model.onnx":RANKER,
+              "Verifier/science927.json":SCIENCE}
+    for name, expected in pinned.items():
+        if digest(root/name) != expected:
+            return False
+    for folder in ("Verifier","Ranker"):
+        for path in (root/folder).rglob("*"):
+            if path.is_file() and (path.suffix.lower() in {".onnx",".gguf",".safetensors",".pt",".bin",".mlmodel"}
+                                   or path.match("science*.json")):
+                if path.relative_to(root).as_posix() not in pinned:
+                    return False
+    return True
+
+
+def compare(ed, prior, current):
+    if len(prior) != 3000 or len(current) != len(prior):
+        raise ValueError("Incomplete replay")
+    for i,(a,b) in enumerate(zip(prior,current)):
+        if any(a[k] != b[k] for k in ("id","missing","prior_agreement")):
+            raise ValueError("Changed pairing, labels or consensus membership")
+        if b["missing"] != str(int(i>=1500)) or any(b[k] not in {"0","1"} for k in ("exact","refused","trace")):
+            raise ValueError("Invalid labels")
+        if b["trace"] == b["refused"] or (b["exact"]=="1" and (i>=1500 or b["refused"]=="1")):
+            raise ValueError("Inconsistent answer or missing literal trace")
+    passed = True
+    for name,field,value,part,minimum in [
+        ("M2 exact","exact","1",slice(1500),1140 if ed=="std" else 1275),
+        ("M2 attempts","refused","0",slice(1500),1275 if ed=="std" else 1320),
+        ("M3 refusal","refused","1",slice(1500,None),1470)]:
+        old,new = [{r["id"] for r in rows[part] if r[field]==value} for rows in (prior,current)]
+        ok = len(new)>=minimum and not old-new
+        print(ed,name,len(new),"required",minimum,"gained",len(new-old),"lost",len(old-new),"PASS" if ok else "FAIL")
+        passed &= ok
+    if ed == "pro":
+        errors = sum(r["prior_agreement"]=="1" and r["refused"]=="0" for r in current[1500:])
+        print("pro M3 consensus errors",errors,"maximum 10")
+        passed &= errors <= 10
+    return passed
+
+
+def read(path):
+    with path.open(newline="") as stream:
+        return list(csv.DictReader(stream))
+
+
+def checkpoint():
+    from score928 import replay
+    # Run the existing models, never proposed replacements or historical candidate scores.
+    for path,expected in [(".build/921/nli/model.onnx",NLI),(".build/922/proModels/nli/model.onnx",NLI),
+                          (".build/ranker92/model.onnx",RANKER),("science927.json",SCIENCE),
+                          (".build/921/qa/model.onnx",READERS["std"]),(".build/922/proModels/qa/model.onnx",READERS["pro"])]:
+        if digest(Path(path)) != expected:
+            raise ValueError("Restore baseline evaluation assets: "+path)
+    subprocess.run([sys.executable,"-IB","test933.py","--probes"],check=True)
+    if (ROOT/"probes.log").read_text().splitlines() != ["Locations 200"]*3:
+        raise ValueError("M1 needs three complete PDF passes")
+    print("M1 PASS 3 x 200/200",flush=True)
+    passed = True
+    with tempfile.TemporaryDirectory(dir=ROOT) as temp:
+        for ed,expected in REFERENCES.items():
+            ref = Path(f"results933-{ed}.csv")
+            if digest(ref) != expected:
+                raise ValueError("Changed 0.9.3.3 baseline: "+ed)
+            target = Path(temp)/(ed+".csv")
+            replay(ed,True,True,True,output=target)
+            passed &= compare(ed,read(ref),read(target))
+    return passed
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--staged",type=Path)
+    parser.add_argument("--edition",choices=REFERENCES)
+    args = parser.parse_args()
+    if Path.cwd() != BASE or bool(args.staged) != bool(args.edition):
+        parser.error("Run in desktop/macos; --staged and --edition must be supplied together")
+    if args.staged and unchanged(args.staged,args.edition):
+        print("Pinned verifier models unchanged; test packaging only")
+    else:
+        if args.staged:
+            # Don't accept a probe compiled against a different reader.
+            subprocess.run(["bash","build-paper-checks.sh"],check=True)
+        if not checkpoint():
+            sys.exit("BLOCKED: M1-M3 not cleared for scientific model integration")

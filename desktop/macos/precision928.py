@@ -79,6 +79,8 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
         issue = admissible(q, text, span, strict29=strict29) if span else why
         if strict30 and not issue and span:
             issue = specialist.premise(q, text, span)
+            if not issue and specialist.incomplete_number(text, span):
+                issue = "Incomplete numeric span"
         if issue:
             reasons[i] = issue
             audit.append(f"#{i+1} {issue}")
@@ -120,6 +122,11 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
                 audit.append(f"#{i+1} {reasons[i]}")
                 continue
         nli = v.nli(sentence, f'The answer to "{q}" is {span}.')
+        if (strict30 and protected and probability < gate["cutoff"]
+                and specialist.insufficient(v, q, text, span, second, nli)):
+            audit.append(f"#{i+1} weak answerability, no independent support")
+            rejected.append((probability, i))
+            continue
         if nli["contradiction"] > .90 and words(sentence) & NEG and not words(q) & NEG:
             reasons[i] = "Denied relationship"
             audit.append(f"#{i+1} explicit negation of the proposed answer")
