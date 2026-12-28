@@ -1,0 +1,19 @@
+Ryzomatic 0.9.3.2 (24) / Research Accuracy / Test candidate
+
+Promotion blocked. Exact answer, refusal, science and independent
+certification requirements have not all passed. No new blinded labels.
+The result files are for diagnosis, not assurances about another library.
+
+results932: Strict 2.9 paired replay with supplied evidence and frozen
+reader spans and generator proposals. First 1,500 answerable, last 1,500
+unanswerable. "trace" means a returned literal exists in the evidence.
+It does not mean the answer was correct. Compare to results931 and results928d by ID.
+science932: supplied evidence SciFact development claims and extractive
+subsets of QASPER and SciQ. Not equivalent to published leaderboards.
+span932: local candidate ranking and confidence profiles, trained on
+earlier development passages and scientific training examples.
+Earlier CSVs, confidence profiles, intervals and HTML are historical.
+
+The bundled synthetic example PDFs are not scientific publications.
+Verify claims against the source. Quitting or switching editions during
+export can interrupt a job. Back up the shared library before upgrading.

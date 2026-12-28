@@ -12,7 +12,8 @@ extension Research {
 }
 
 extension Ollama {
-    static var strict28: Bool { strict && UserDefaults.standard.bool(forKey: "strictAcademic28") }
+    static var strict29: Bool { strict && UserDefaults.standard.bool(forKey: "strictAcademic29") }
+    static var strict28: Bool { strict29 || strict && UserDefaults.standard.bool(forKey: "strictAcademic28") }
     static var strict: Bool { UserDefaults.standard.bool(forKey: "strictAcademic") }
     static let refusal = "Not enough evidence in these sources."
     static let extractOptions: [String:Double] = ["num_ctx":8192, "num_predict":96, "temperature":0, "seed":42]

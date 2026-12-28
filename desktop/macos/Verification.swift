@@ -73,18 +73,18 @@ extension CrossEncoder {
     }
 
     func classify(_ claim: String, evidence: String, scientific: Bool = false) throws -> InferenceScores {
-        let payload = try JSONSerialization.data(withJSONObject: ["strict28": Ollama.strict28, "scientific": scientific, "claim": String(claim.prefix(800)), "text": String(evidence.prefix(1800))])
+        let payload = try JSONSerialization.data(withJSONObject: ["strict29": Ollama.strict29, "strict28": Ollama.strict28, "scientific": scientific, "claim": String(claim.prefix(800)), "text": String(evidence.prefix(1800))])
         return try JSONDecoder().decode(InferenceScores.self, from: exchange(payload))
     }
 
     func preflight(_ query: String, _ candidates: [Evidence], strict27: Bool) throws -> [String] {
-        let payload: [String:Any] = ["screen":true, "strict28":Ollama.strict28, "strict27":strict27, "query":String(query.prefix(800)),
+        let payload: [String:Any] = ["screen":true, "strict29": Ollama.strict29, "strict28":Ollama.strict28, "strict27":strict27, "query":String(query.prefix(800)),
                                      "texts":candidates.prefix(10).map { String($0.quote.prefix(1800)) }]
         return try JSONDecoder().decode([String].self,from:exchange(JSONSerialization.data(withJSONObject:payload)))
     }
 
     func verify(_ question: String, candidates: [Evidence], proposal: String, strict27: Bool = false) throws -> (SpanDecision, InferenceScores) {
-        let payload: [String:Any] = ["query": String(question.prefix(800)), "proposed": proposal, "strict28":Ollama.strict28, "strict27":strict27,
+        let payload: [String:Any] = ["query": String(question.prefix(800)), "proposed": proposal, "strict29": Ollama.strict29, "strict28":Ollama.strict28, "strict27":strict27,
                                       "books": candidates.prefix(10).map { $0.book.uuidString },
                                       "academic": candidates.prefix(10).map { ["PDFKit","OCR"].contains($0.origin?.method ?? "") },
                                       "digests": candidates.prefix(10).map { $0.origin?.digest ?? "" },

@@ -106,7 +106,7 @@ if __name__ == "__main__":
 
     def load(name):
         return json.loads(Path(__file__).with_name(name).read_text())
-    profiles = None
+    profiles = {}
     science = load("science927.json")
     fit = load("confidence927.json")
     gate = load("answerability928.json")
@@ -116,10 +116,11 @@ if __name__ == "__main__":
     for line in sys.stdin.buffer:
         try:
             payload = json.loads(line)
-            strict28 = payload.get("strict28") is True
+            strict29 = payload.get("strict29") is True
+            strict28 = strict29 or payload.get("strict28") is True
             strict27 = strict28 or payload.get("strict27") is True
-            if strict28 and profiles is None:
-                profiles = load("span931.json")
+            if strict28 and strict29 not in profiles:
+                profiles[strict29] = load("span932.json" if strict29 else "span931.json")
             if payload.get("screen"):
                 query = payload["query"]
                 result = [screen928(gate, query, text) if strict27 else preflight(query, text)
@@ -128,13 +129,15 @@ if __name__ == "__main__":
                 classifier = classify
                 if strict28:
                     from evidence931 import classify as classifier
+                if strict29:
+                    from evidence932 import classify as classifier
                 result = (classifier(verifier,payload["claim"],payload["text"],science)
                           if payload.get("scientific") else verifier.nli(payload["text"],payload["claim"]))
             else:
                 decide_policy = decide928 if strict27 else decide927
                 options = {"gate": gate} if strict27 else {}
                 if strict28:
-                    options["profiles"] = profiles
+                    options.update(profiles=profiles[strict29], strict29=strict29)
                 result = decide_policy(verifier, payload["query"], payload["texts"], payload.get("proposed", ""),
                                        fit, books=payload.get("books"), digests=payload.get("digests"),
                                        academic=payload.get("academic"), **options)

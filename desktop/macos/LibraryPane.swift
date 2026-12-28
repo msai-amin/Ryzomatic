@@ -105,19 +105,40 @@ struct LibraryPane: View {
             }.frame(maxHeight: 228)
             Divider()
             TextField("Filter titles", text: $query).textFieldStyle(.roundedBorder).padding(.horizontal, 10)
-            List(selection: $selected) {
-                ForEach(visible) { book in
-                    HStack(alignment: .top) {
-                        Image(systemName: book.ext == "pdf" ? "doc.richtext" : "doc.text")
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(book.title).fontWeight(.medium).lineLimit(2)
-                            Text("\(book.ext.uppercased())  ·  p. \(book.page + 1)" + (book.pageCount.map { " / \($0)" } ?? ""))
-                                .font(.caption).foregroundStyle(.secondary)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 2) {
+                        ForEach(visible) { book in
+                            Button { selected = book.id } label: {
+                                HStack(alignment: .top) {
+                                    Image(systemName: book.ext == "pdf" ? "doc.richtext" : "doc.text")
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(book.title).fontWeight(.medium).lineLimit(2)
+                                        Text("\(book.ext.uppercased())  ·  p. \(book.page + 1)" + (book.pageCount.map { " / \($0)" } ?? ""))
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    if desk.favorites.contains(book.id) { Image(systemName: "star.fill").foregroundStyle(.orange) }
+                                }.padding(.vertical, 3).help(book.name).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain).padding(6)
+                            .background(selected == book.id ? Color.accentColor.opacity(0.2) : Color.clear,
+                                        in: RoundedRectangle(cornerRadius: 5))
+                            .accessibilityAddTraits(selected == book.id ? .isSelected : [])
+                            .id(book.id)
+                            .contextMenu { bookActions(book) }
                         }
-                        Spacer()
-                        if desk.favorites.contains(book.id) { Image(systemName: "star.fill").foregroundStyle(.orange) }
-                    }.padding(.vertical, 3).help(book.name).tag(book.id)
-                    .contextMenu { bookActions(book) }
+                    }.padding(6)
+                }
+                .focusable()
+                .onMoveCommand { direction in
+                    let rows = visible
+                    guard !rows.isEmpty, direction == .up || direction == .down else { return }
+                    let index = rows.firstIndex { $0.id == selected } ?? -1
+                    selected = rows[max(0, min(rows.count - 1, index + (direction == .down ? 1 : -1)))].id
+                }
+                .onChange(of: selected) { id in
+                    if let id { proxy.scrollTo(id) }
                 }
             }.overlay {
                 if visible.isEmpty {

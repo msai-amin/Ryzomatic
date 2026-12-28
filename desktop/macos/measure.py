@@ -17,7 +17,8 @@ edition = sys.argv[3] if len(sys.argv)>3 else None
 v = Verifier(Path(".build/922/proModels") if edition=="pro" else base)
 if edition:
     from evidence923 import resolve, scientific
-    preview = "--931" in sys.argv
+    strict29 = "--932" in sys.argv
+    preview = strict29 or "--931" in sys.argv
     recovery = preview or "--927" in sys.argv
     new = recovery or "--926" in sys.argv
     current = new or "--925" in sys.argv
@@ -48,9 +49,11 @@ if edition:
 
     if preview:
         from evidence931 import classify
+        if strict29:
+            from evidence932 import classify
         from precision928 import decide928
         gate = json.loads((here/("verifier928-pro.json" if edition == "pro" else "answerability928-std.json")).read_text())
-        profiles = json.loads((here/f"span931-{edition}.json").read_text())
+        profiles = json.loads((here/f"span{'932' if strict29 else '931'}-{edition}.json").read_text())
         v.ranker = Path(".build/ranker92")
         v.models["secondary"] = Verifier(".build/921" if edition == "pro" else ".build/922/proModels").models["qa"]
 
@@ -91,14 +94,14 @@ def science():
         for key, question, context, expected in group[:250 if edition and current else 100]:
             if edition:
                 args = (v,question[:800],[context[:1800]],"",policy,cal)
-                answer = (decide928(*args[:4], fit, gate, academic=[True], profiles=profiles) if preview else decide927(*args[:4],fit,academic=[True]) if recovery else decide926(*args[:4],fit,academic=[True]) if new else decide925(*args,profile,fit) if current else decide924(*args,profile) if latest else resolve(*args))["answer"]
+                answer = (decide928(*args[:4], fit, gate, academic=[True], profiles=profiles, strict29=strict29) if preview else decide927(*args[:4],fit,academic=[True]) if recovery else decide926(*args[:4],fit,academic=[True]) if new else decide925(*args,profile,fit) if current else decide924(*args,profile) if latest else resolve(*args))["answer"]
             else:
                 result = v.check(question, [context])
                 answer = decide(result, "", threshold)
             rows.append([name,key,"extractive", "answered" if answer else "abstained", int(norm(answer)==norm(expected))])
         subset = [r for r in rows if r[0] == name]
         print(name, len(subset), sum(x[-1] for x in subset), flush=True)
-    with (Path(("science931-" if preview else "science927-" if recovery else "science926-" if new else "science925-" if current else "science924-" if latest else "science923-")+edition+".csv") if edition else root / "science.csv").open("w", newline="") as f:
+    with (Path(("science932-" if strict29 else "science931-" if preview else "science927-" if recovery else "science926-" if new else "science925-" if current else "science924-" if latest else "science923-")+edition+".csv") if edition else root / "science.csv").open("w", newline="") as f:
         writer = csv.writer(f,lineterminator="\n")
         writer.writerow(["dataset","id","target","decision","correct"])
         writer.writerows(rows)

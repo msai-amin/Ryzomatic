@@ -44,7 +44,7 @@ def prior_agreement(old, question, text, draft, primary, peer):
     return bool(norm(span)) and norm(span) == norm(draft) == norm(peer["span"])
 
 
-def replay(ed, preview=False):
+def replay(ed, preview=False, strict29=False):
     ids, baseline = reference(ed)
     gate = load("verifier928-pro.json" if ed == "pro" else "answerability928-std.json")
     if gate["edition"] != ed or gate["secondary"] != (ed == "std"):
@@ -57,8 +57,8 @@ def replay(ed, preview=False):
     target = Path(f"results928d-{ed}.csv")
     profiles = None
     if preview:
-        profiles = load(f"span931-{ed}.json")
-        target = Path(f"results931-{ed}.csv")
+        profiles = load(f"span{'932' if strict29 else '931'}-{ed}.json")
+        target = Path(f"results932-{ed}.csv" if strict29 else f"results931-{ed}.csv")
     peer = "pro" if ed == "std" else "std"
     with (BASE / f"paired-{ed}.jsonl").open() as primary, (BASE / f"paired-{peer}.jsonl").open() as other, \
             target.with_suffix(".tmp").open("w", newline="") as out:
@@ -74,7 +74,7 @@ def replay(ed, preview=False):
             q, draft = item["question"][:800], proposal.get("span", "")
             agreed = ed == "pro" and prior_agreement(old, q, t, draft, first["reader"], check["reader"])
             d = decide928(v, q, [t], draft, fit, gate,
-                          reader=first["reader"], second=check["reader"] if preview or gate["secondary"] else None, profiles=profiles)
+                          reader=first["reader"], second=check["reader"] if preview or gate["secondary"] else None, profiles=profiles, strict29=strict29)
             span = d["answer"]
             exact = bool(span and norm(span) in {norm(gold["text"]) for gold in item["answers"]})
             writer.writerow([key, int(item["is_impossible"]), old["exact"], old["refused"],
@@ -140,7 +140,12 @@ if __name__ == "__main__":
     if ed not in FLOORS:
         raise ValueError("Unknown edition")
     if "--check" not in sys.argv:
-        replay(ed, '--931' in sys.argv)
+        replay(ed, '--931' in sys.argv or '--932' in sys.argv, '--932' in sys.argv)
+    if '--932' in sys.argv:
+        if '--check' in sys.argv:
+            from release932 import evaluate
+            sys.exit(int(not evaluate(ed)))
+        sys.exit(0)
     if '--931' in sys.argv:
         if '--check' in sys.argv:
             from release931 import evaluate

@@ -12,7 +12,7 @@ def screen928(gate, q, text):
     return pro_screen(q, text) if "fields" in gate else preflight(q, text)
 
 
-def admissible(q, text, span, *, extended=True):
+def admissible(q, text, span, *, extended=True, strict29=False):
     if not span:
         return "No literal candidate"
     sentence, _ = evidence_unit(q, text, span)
@@ -20,12 +20,19 @@ def admissible(q, text, span, *, extended=True):
             extended and words(q) & {"not", "no", "without"} and words(negation_forms(sentence)) & NEG):
         return "Negated premise not supported by answer sentence"
     issue = sentence_issue(q, sentence, extended=extended)
+    if strict29:
+        import evidence932 as checks
+        if issue == "Tentative explanation, not an established cause" and checks.qualified(q, sentence, span):
+            issue = sentence_issue(q, sentence.replace("may have "+span, "have "+span), extended=extended)
+        issue = issue or checks.challenge(q, sentence, span)
     if issue or not extended:
         return issue
     return polar_issue(q, span) or semantic_issue(q, text, span, sentence)
 
 
-def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader=None, academic=None, second=None, profiles=None):
+def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader=None, academic=None, second=None, profiles=None, strict29=False):
+    if strict29:
+        import evidence932 as checks
     if not texts or not q.strip():
         return refusal("No question or evidence")
     if any(items is not None and len(items) != len(texts) for items in (books, digests, academic)):
@@ -55,8 +62,13 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
                 peer = second if second is not None else v.secondary(q, text)
                 if peer["margin"] > 0 and norm(peer["span"]) == norm(alternative["span"]):
                     pred = alternative
+            if strict29:
+                revised = checks.refine(v, q, text, pred, scores, second, key == "science")
+                if revised is not pred:
+                    audit.append(f"#{i+1} isolated reader and peer agree on alternative")
+                    pred = revised
         span, why = boundary(q, text, pred, proposal)
-        issue = admissible(q, text, span) if span else why
+        issue = admissible(q, text, span, strict29=strict29) if span else why
         if issue:
             reasons[i] = issue
             audit.append(f"#{i+1} {issue}")
@@ -90,7 +102,10 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
         sentence, nearby = evidence_unit(q, text, span)
         if not corroborated and (not proposal or proposal not in text):
             claim = hypothesis(q, span)
-            if v.nli(sentence, claim)["contradiction"] > .5 and v.nli(nearby, claim)["entailment"] < .5:
+            conflict = v.nli(sentence, claim)["contradiction"] > .5 and v.nli(nearby, claim)["entailment"] < .5
+            if conflict and strict29 and key == "science" and checks.resolve(v, q, text, pred, span, probability, second):
+                audit.append(f"#{i+1} isolated literal evidence resolves rewritten claim")
+            elif conflict:
                 reasons[i] = "Context does not resolve a conflicting answer"
                 audit.append(f"#{i+1} {reasons[i]}")
                 continue
@@ -101,8 +116,15 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
             continue
         confidence = calibrated(predict(profile["rank"], x), profile["calibration"])
         if profiles:
-            confidence = calibrated(quality, profiles[key]["curve"])
-            audit.append(f"#{i+1} 2.8 {key} reranked {len(scores)} candidates")
+            curve = profiles[key]["curve"]
+            if strict29 and "support" in curve:
+                a, b, intercept = curve["beta"]
+                curve = {"beta": [a, b, intercept + curve["support"] * probability]}
+            confidence = calibrated(quality, curve)
+            audit.append(f"#{i+1} {'2.9' if strict29 else '2.8'} {key} reranked {len(scores)} candidates")
+        if strict29 and checks.qualified(q, sentence, span):
+            why += "; possible outcome only, not certain"
+            audit.append(why)
         pool.append(dict(index=i, span=span, margin=pred["margin"], reason=why,
                          extracted=span == pred["span"], generated=bool(proposal) and norm(proposal) == norm(span),
                          confidence=confidence, answerability=probability, relevance=x[8],
@@ -111,7 +133,8 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
     conflict = next((i for i, reason in enumerate(reasons) if reason in CONTRADICTIONS), None)
     if profiles and conflict is None:
         conflict = next((i for i, reason in enumerate(reasons) if reason in
-                         {"Mismatched quantity qualifier", "Wrong study arm"}), None)
+                         {"Mismatched quantity qualifier", "Wrong study arm", "Opposite direction", "Different measurement",
+                          "Different chemical formula", "Unsupported spatial relation"}), None)
     if not pool:
         if conflict is not None:
             return refusal(reasons[conflict], conflict, "Contradicted", audit)
@@ -132,9 +155,29 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
                     and norm(texts[i]) != norm(texts[j]) and row["span"] == other["span"]):
                 return other
 
+    # Companion passages can strengthen local support but cannot certify a
+    # second source. Never concatenate text or move a citation between pages.
+    companions = set()
+    if strict29 and academic and books and len(pool) > 1:
+        for row in pool:
+            i = row["index"]
+            if not academic[i] or not books[i]:
+                continue
+            for other in pool:
+                j = other["index"]
+                if (i == j or not academic[j] or books[i] != books[j]
+                        or row["span"] != other["span"] or min(row["support"], other["support"]) < .8):
+                    continue
+                a, b = (words(evidence_unit(q, texts[k], row["span"])[0]) for k in (i, j))
+                terms = words(q) - checks.STOP
+                if (a - b) & terms and (b - a) & terms:
+                    companions.add(i)
+                    audit.append(f"#{i+1} complementary evidence in #{j+1}")
+                    break
+
     def priority(r):
         return (.60 * r["confidence"] + .25 * r["answerability"] + .15 * r["relevance"]
-                - .015 * r["index"] + .05 * (witness(r) is not None))
+                + .025 * (r["index"] in companions) - .015 * r["index"] + .05 * (witness(r) is not None))
 
     best = max(pool, key=priority)
     if conflict is not None:
