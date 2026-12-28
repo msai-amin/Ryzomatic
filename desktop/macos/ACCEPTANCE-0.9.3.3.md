@@ -4,6 +4,47 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0 source checkpoint: M4 and M10
+
+**P1 blocked.** These source changes are not in the packaged DMGs. The
+baseline is the previous checkpoint (7bd67bb), not the earlier signed app.
+The Standard replay was identical to build 25. The additional frozen Pro
+baseline is checkpoint933-pro.csv. The paired comparison retains all
+previously correct answers, attempts and correct refusals by question ID.
+
+| Metric | Standard | Research Pro | Required |
+| --- | ---: | ---: | --- |
+| Exact / 1,500 | 1,118 to 1,122 (74.80%) | 1,188 to 1,190 (79.33%) | 76% / 85% |
+| Attempts / 1,500 | 1,270 unchanged | 1,312 unchanged | 85% / 88% |
+| Correct refusals / 1,500 | 1,425 to 1,428 (95.20%) | 1,415 to 1,418 (94.53%) | 98% |
+| False accepts | 75 to 72 | 85 to 82 | <=30 |
+| Prior consensus errors | n/a | 26 to 23 | <=10 Pro |
+| Returned-answer ECE | 3.187% to 3.591% | 1.686% to 2.017% | <=2% / 1.5% |
+| Exact at confidence >=0.9 | 358/383 | 605/631 | >=97% |
+
+The 3.0 verifier preserves hedges and compound boundaries, checks for
+a single requested example and distinguishes an intermediate from the
+device it powers. It rejects mismatched compound names and measurements
+belonging to different objects. Failure analysis informed these heuristics.
+These small gains on reused data are not independent accuracy evidence.
+All three scientific scores were unchanged, with no prior successes lost.
+Calibration regressed. Independent labels are still incomplete.
+
+M4: Project and annotation selections now share reader validation.
+Wrong-occurrence and missing-answer fixtures passed. The fresh three
+200/200 runs had no relocations. Both native corpus suites located 200/200
+and both reference questions had correct answers and exact selected text
+in the small and full libraries. These runs use a disposable overlay of
+current source with the existing mounted weights, not a new signed DMG.
+
+After build-paper-checks.sh, run test933.py --probes. For each EDITION
+(std or pro) run score928.py EDITION --933 --p0 (nonzero on missed floors),
+measure.py .build/921 science EDITION --933 --p0, and check933.py --p0
+EDITION APP MODE for strict, small and corpus. Run independent with the
+reviewed inputs when available. Use release933.py --p0 for the combined
+decision. P0 logs and candidate CSVs live under .build/933 separately
+from historical build results.
+
 ## Mandatory checkpoint after build 25
 
 The following source changes are not in the signed images below. **No new

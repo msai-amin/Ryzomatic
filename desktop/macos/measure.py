@@ -104,7 +104,7 @@ def science():
             rows.append([name,key,"extractive", "answered" if answer else "abstained", int(norm(answer)==norm(expected))])
         subset = [r for r in rows if r[0] == name]
         print(name, len(subset), sum(x[-1] for x in subset), flush=True)
-    with (Path(("science933-" if strict30 else "science932-" if strict29 else "science931-" if preview else "science927-" if recovery else "science926-" if new else "science925-" if current else "science924-" if latest else "science923-")+edition+".csv") if edition else root / "science.csv").open("w", newline="") as f:
+    with (Path((".build/933/p0-science-" if strict30 and "--p0" in sys.argv else "science933-" if strict30 else "science932-" if strict29 else "science931-" if preview else "science927-" if recovery else "science926-" if new else "science925-" if current else "science924-" if latest else "science923-")+edition+".csv") if edition else root / "science.csv").open("w", newline="") as f:
         writer = csv.writer(f,lineterminator="\n")
         writer.writerow(["dataset","id","target","decision","correct"])
         writer.writerows(rows)

@@ -103,7 +103,8 @@ struct Evidence: Codable, Hashable {
     }
 
     func selection(on page: PDFPage, range: NSRange) -> PDFSelection? {
-        guard let raw = page.string as NSString?, NSMaxRange(range) <= raw.length else { return nil }
+        guard let raw = page.string as NSString?, range.location >= 0, range.length > 0,
+              range.location <= raw.length - range.length, locate(in: raw as String) == range else { return nil }
         let excerpt = raw.substring(with:range)
         if let offset, offset != range.location, let boxes = origin?.boxes, !boxes.isEmpty {
             // A changed extraction order may move the UTF-16 range. Verify
@@ -119,7 +120,8 @@ struct Evidence: Codable, Hashable {
             }) else { return nil }
         }
         var target = range
-        if let answerSpan, literalRange != nil {
+        if let answerSpan {
+            guard literalRange != nil else { return nil }
             if excerpt.utf16.elementsEqual(quote.utf16) { target = focus(in:range) }
             else if let local = CitationText(excerpt).unique(answerSpan) {
                 target = NSRange(location:range.location+local.location,length:local.length)
@@ -364,7 +366,7 @@ struct Highlight: Identifiable, Codable, Hashable {
     }
     func draw(in doc: PDFDocument) -> [PDFAnnotation] {
         guard !source.scanned, let page = doc.page(at: source.page),
-              let range = source.locate(in: page.string ?? ""), let selection = page.selection(for: range) else { return [] }
+              let range = source.locate(in: page.string ?? ""), let selection = source.selection(on:page,range:range) else { return [] }
         return selection.selectionsByLine().map { line in
             let mark = PDFAnnotation(bounds: line.bounds(for: page), forType: .highlight, withProperties: nil)
             mark.color = ink.color.withAlphaComponent(0.45)

@@ -41,7 +41,19 @@ def premise(q, text, span):
             r'\b(?:only|solely|exclusively|alone|exclusive)\b',nearby,re.I):
         if re.search(r'\b(?:also|both|as well as|among others|including)\b',line,re.I):
             return "Exclusivity not established"
+    # Preserve order inside proper names, not just bag-of-words overlap.
+    for left, right in re.findall(r"\b([A-Z][a-z]+)-([A-Z][a-z]+)\b",q):
+        if f"{right}-{left}" in line and f"{left}-{right}" not in nearby:
+            return "Different compound name"
+    # Producing an intermediate is not the same as producing the device it drives.
+    for medium, device in re.findall(r"\b(?:create|produce|generate|make) (\w+) (\w+)",q.lower()):
+        if re.search(rf"\b{medium} (?:which|that) (?:powers|drives|feeds|runs) (?:an? |the )?{device.rstrip('s')}s?\b",line,re.I):
+            return "Product and downstream use conflated"
     for count, kind, noun in re.findall(r"\b(\d+)[ -]([a-z]+) ([a-z]+)\b", q.lower()):
+        if (noun not in STOP and len(noun) > 2 and re.search(rf"\b{count}-{kind} \w+",line,re.I)
+                and not re.search(rf"\b{count}-{kind} {noun}s?\b",line,re.I)
+                and re.search(rf"\b{noun}s?\b",nearby,re.I) and not re.search(rf"\b{noun}s?\b",line,re.I)):
+            return "Quantity attached to a different object"
         qualifiers = re.findall(rf"\b{count}[ -]{kind} ([a-z]+)\b",nearby.lower())
         if qualifiers and noun not in qualifiers and noun not in STOP and noun not in words(nearby):
             return "Unconfirmed numeric referent"
@@ -81,7 +93,11 @@ def refine(v, q, text, primary, scores, second, draft):
         return primary
     numeric = re.match(r"\s*(?:how many|what (?:year|percentage|number))\b", q, re.I)
     entity = re.match(r"\s*(?:who|which (?:person|city|country))\b", q, re.I)
-    if primary["margin"] > 5 and not (numeric or entity or len(span.split()) > 10):
+    single = re.search(r"\bone (?:example|type|kind|way|method|form|instance|reason)\b", q, re.I)
+    broken = span.count("(") != span.count(")")
+    weekday = re.search(r"\b(?:day of (?:the )?week|weekday)\b",q,re.I)
+    modifier = re.search(r"\b(?:may|might|could) "+re.escape(span)+r"\b|\b"+re.escape(span)+r"-\w+", text, re.I)
+    if primary["margin"] > 5 and not (numeric or entity or single or broken or weekday or modifier or len(span.split()) > 10):
         return primary
     peer = second if second is not None else v.secondary(q, text)
     candidate = peer["span"]
@@ -91,6 +107,19 @@ def refine(v, q, text, primary, scores, second, draft):
     margin = primary["margins"][primary["alternatives"].index(candidate)]
     if margin <= 0 or not re.search(r"(?<!\w)"+re.escape(candidate)+r"(?!\w)", text):
         return primary
+    # A question asking for one item does not require an entire enumeration.
+    if (peer["margin"] >= 5 and candidate.count("(") == candidate.count(")")
+            and ((single and span.startswith(candidate + " and "))
+                 or (broken and candidate in span and "(" not in candidate))):
+        return dict(primary,span=candidate,margin=margin)
+    # Retain a literal hedge or compound rather than a truncated answer.
+    if (norm(candidate) == norm(draft) and primary["margin"] - margin <= 2
+            and (re.fullmatch(r"(?:may|might|could) "+re.escape(span),candidate,re.I)
+                 or re.fullmatch(re.escape(span)+r"-\w+",candidate))):
+        return dict(primary,span=candidate,margin=margin)
+    if (weekday and candidate in span and re.fullmatch(
+            r"(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)",candidate,re.I)):
+        return dict(primary,span=candidate,margin=margin)
     line, _ = evidence_unit(q, text, candidate)
     if line == text or not (words(line) & (words(q)-STOP)):
         return primary

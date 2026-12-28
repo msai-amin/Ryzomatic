@@ -11,7 +11,10 @@ parser = argparse.ArgumentParser()
 parser.add_argument("edition", choices=["std", "pro"])
 parser.add_argument("app", type=Path)
 parser.add_argument("mode", choices=["small","corpus","repeat","library","shutdown","migration","large","large-retry","strict","offline","independent"])
+parser.add_argument("--p0", action="store_true", help="Test the current verifier source with the mounted weights")
 args = parser.parse_args()
+if args.p0 and args.mode not in ("small","corpus","strict","independent"):
+    parser.error("--p0 requires a native evidence test")
 root = Path(".build/933").resolve()
 app = args.app.resolve(strict=True)
 mode = args.mode
@@ -45,8 +48,26 @@ with tempfile.TemporaryDirectory(dir=root) as temp:
         if mode in ("large","large-retry"):
             cmd.append("--large")
     else:
-        (home/"Offline").symlink_to(app/"Contents/Resources/Offline")
-        shutil.copy2(root/"suite",home/"suite")
+        resources = app/"Contents/Resources/Offline"
+        if args.p0:
+            overlay = home/"Offline"
+            (overlay/"Verifier").mkdir(parents=True)
+            for entry in resources.iterdir():
+                if entry.name == "models":
+                    # The local server copies this directory and writes its own manifests.
+                    shutil.copytree(entry,overlay/entry.name)
+                elif entry.name != "Verifier":
+                    (overlay/entry.name).symlink_to(entry)
+            for entry in (resources/"Verifier").iterdir():
+                dest = overlay/"Verifier"/entry.name
+                if entry.suffix == ".py":
+                    shutil.copy2(entry.name,dest)
+                else:
+                    dest.symlink_to(entry)
+            shutil.copy2(".build/930/suite",home/"suite")
+        else:
+            (home/"Offline").symlink_to(resources)
+            shutil.copy2(root/"suite",home/"suite")
         policy = '(version 1)(allow default)(deny network-outbound)(allow network-outbound (remote ip "localhost:*") (remote unix-socket))'
         cmd = ["/usr/bin/sandbox-exec","-p",policy,"/usr/bin/env","-i","PATH=/usr/bin:/bin",
                f"HOME={home}",f"CFFIXED_USER_HOME={home}",f"TMPDIR={home}",home/"suite"]
@@ -60,7 +81,7 @@ with tempfile.TemporaryDirectory(dir=root) as temp:
                 cmd[-2] = "-strictAcademic29"
             if mode in ("corpus","migration"):
                 cmd.append("--corpus")
-    path = root/f"{args.edition}-{mode}.log"
+    path = root/f"{'p0-' if args.p0 else ''}{args.edition}-{mode}.log"
     with path.open("w") as log:
         if mode == "independent":
             print("EVALUATION",fingerprint,file=log,flush=True)

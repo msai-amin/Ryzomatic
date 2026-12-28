@@ -19,8 +19,8 @@ def evaluate(ed):
     return all([compare(ed, ref, science) for ref, science in [("932","932"), ("931","931"), ("928d","927")]])
 
 
-def compare(ed, ref, science_ref):
-    print("Against", ref)
+def compare(ed, ref, science_ref, *, p0=False):
+    print("Against", "post-build checkpoint (science: 933)" if p0 else ref)
     passed = True
 
     def gate(label, value, ok):
@@ -29,7 +29,12 @@ def compare(ed, ref, science_ref):
         print(ed, "PASS" if ok else "FAIL", label, value)
 
     prior = rows(f"results{ref}-{ed}.csv")
-    new = rows(f"results933-{ed}.csv")
+    root = Path(".build/933")
+    new = rows(root/f"p0-{ed}.csv" if p0 else f"results933-{ed}.csv")
+    if p0:
+        import checkpoint933
+        prior = checkpoint933.baseline(ed)
+        passed &= checkpoint933.compare(ed,prior,new)
     ids = json.loads(Path("questions926.json").read_text())
     if len(ids) != 3000 or len(set(ids)) != 3000 or [x["id"] for x in new] != ids or [x["id"] for x in prior] != ids:
         raise ValueError("Unpaired benchmark")
@@ -60,7 +65,7 @@ def compare(ed, ref, science_ref):
         return sum(abs(sum(b)) for b in bins)/len(returned)
 
     error = ece(answered)
-    if ref == "932":
+    if ref == "932" or p0:
         previous = ece([x for x in prior if x["refused"] == "0"])
         gate("ECE change", f"{(error-previous)*100:+.3f} pp", error <= previous)
     gate("replay ECE", f"{error:.3%}", error <= (.02 if ed == 'std' else .015))
@@ -72,7 +77,7 @@ def compare(ed, ref, science_ref):
     if ed == "pro":
         consensus = sum(r["prior_agreement"] == "1" for r in false_accepts)
         gate("three-way false accepts", consensus, consensus <= 10)
-    science = rows(f"science933-{ed}.csv")
+    science = rows(root/f"p0-science-{ed}.csv" if p0 else f"science933-{ed}.csv")
     reference = rows(f"science{science_ref}-{ed}.csv")
     if [[x["dataset"],x["id"],x["target"]] for x in science] != [[x["dataset"],x["id"],x["target"]] for x in reference]:
         raise ValueError("Changed science inputs")
@@ -82,13 +87,12 @@ def compare(ed, ref, science_ref):
         lost = sum(x["dataset"] == name and x["correct"] == "1" and y["correct"] != "1"
                    for x,y in zip(reference,science))
         gate(name, f"{n}/{size} lost {lost}", len(subset) == size and n/size >= goal and not lost)
-    if ref != "932":
+    if ref != "932" and not p0:
         return passed
-    root = Path(".build/933")
     probes = root/"probes.log"
     gate("three PDF runs", probes, probes.exists() and probes.read_text().splitlines() == ["Locations 200"]*3)
     for mode in ("small", "corpus", "independent"):
-        path = root / f"{ed}-{mode}.log"
+        path = root / f"{'p0-' if p0 else ''}{ed}-{mode}.log"
         log = path.read_text() if path.exists() else ""
         gate(mode+" suite", path, log.rstrip().endswith("EXIT 0 ORPHANS 0"))
         if mode != "independent":
@@ -114,8 +118,9 @@ def compare(ed, ref, science_ref):
                 group = [x for x in tasks if x[1] == name]
                 gate(name, len(group), len(group)==benchmark933.QUOTAS[name] and
                      sum(x[2]=="true" for x in group) >= floor*len(group))
-    for mode in ("strict", "offline", "large", "library", "shutdown"):
-        path = root / f"{ed}-{mode}.log"
+    modes = ("strict",) if p0 else ("strict", "offline", "large", "library", "shutdown")
+    for mode in modes:
+        path = root / f"{'p0-' if p0 else ''}{ed}-{mode}.log"
         log = path.read_text() if path.exists() else ""
         ok = log.rstrip().endswith("EXIT 0 ORPHANS 0")
         if mode in ("large", "library", "shutdown"):
@@ -124,6 +129,8 @@ def compare(ed, ref, science_ref):
                 log.count("Saved both files: true") == count and "Fallback:" not in log
                 and "reentrant operation" not in log)
         gate(mode, path, ok)
+    if p0:
+        return passed
     for name, limit in (("cold",1.5),("repeat",.4)):
         path = root / f"{ed}-{name}.log"
         log = path.read_text() if path.exists() else ""
@@ -137,4 +144,8 @@ def compare(ed, ref, science_ref):
 
 
 if __name__ == "__main__":
-    sys.exit(0 if all([evaluate(ed) for ed in ("std","pro")]) else 1)
+    if "--p0" in sys.argv:
+        results = [compare(ed,"933","933",p0=True) for ed in ("std","pro")]
+    else:
+        results = [evaluate(ed) for ed in ("std","pro")]
+    sys.exit(0 if all(results) else 1)

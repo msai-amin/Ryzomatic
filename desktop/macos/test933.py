@@ -37,6 +37,25 @@ class Strict30(unittest.TestCase):
         pred = dict(span="plan and combine the statistics", margin=3)
         self.assertIs(refine(Mock(),"What?",pred["span"],pred, {pred["span"]:1},None,pred["span"]), pred)
 
+    def test_single_example(self):
+        span = "solar and wind"
+        reader = dict(span=span,margin=7,alternatives=[span,"solar"],margins=[7,6])
+        peer = dict(span="solar",margin=8)
+        def answer(q):
+            return refine(Mock(),q,"The options are solar and wind.",reader,
+                          {span:.7,"solar":.6},peer,"")["span"]
+        self.assertEqual(answer("Name one type of power."),"solar")
+        self.assertEqual(answer("Name both types of power."),span)
+
+    def test_binding(self):
+        self.assertTrue(premise("Which output does a 3-stage compressor produce?",
+                                "The compressor is separate. A 3-stage filter produces air.","air"))
+        self.assertFalse(premise("Which output does a 3-stage filter produce?",
+                                 "A 3-stage filter produces air.","air"))
+        self.assertTrue(premise("What is used to generate gas engines?",
+                                "Coal provides gas that powers an engine.","Coal"))
+        self.assertTrue(premise("Who manages South-North?", "Lee manages North-South.","Lee"))
+
     def test_statistics(self):
         self.assertEqual(classify(Mock(),"Clinically significant effect","Statistically significant effect",{})["neutral"],1)
 

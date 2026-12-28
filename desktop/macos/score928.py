@@ -145,11 +145,11 @@ if __name__ == "__main__":
         if "--check" in sys.argv:
             from release933 import evaluate
             sys.exit(int(not evaluate(ed)))
-        from checkpoint933 import ROOT, compare, read
+        from checkpoint933 import ROOT, baseline, compare, read
         ROOT.mkdir(parents=True,exist_ok=True)
-        target = ROOT/f"candidate-{ed}.csv"
+        target = ROOT/f"{'p0' if '--p0' in sys.argv else 'candidate'}-{ed}.csv"
         replay(ed, True, True, True, output=target)
-        sys.exit(int(not compare(ed,read(f"results933-{ed}.csv"),read(target))))
+        sys.exit(int(not compare(ed,baseline(ed),read(target))))
     if "--check" not in sys.argv:
         replay(ed, '--931' in sys.argv or '--932' in sys.argv, '--932' in sys.argv)
     if '--932' in sys.argv:

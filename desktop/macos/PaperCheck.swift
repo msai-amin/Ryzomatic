@@ -138,6 +138,12 @@ import AVFoundation
                   CitationText("aaaa").unique("aaa") == nil, "Ambiguous and partial glyphs")
         try check(CitationText("σII -0").unique("σII σ") == nil, "Scientific symbol mismatch")
         try check(ref.selection(on:doc.page(at:0)!,range:cell.range) != nil, "Cell selection geometry")
+        try check(ref.selection(on:doc.page(at:0)!,range:(raw as NSString).range(of:"14")) == nil,
+                  "Wrong occurrence must not be highlighted")
+        var missingAnswer = paragraph.evidence(book:book.id,page:sheet,section:"Methods")
+        missingAnswer.answerSpan = "not present in this document"
+        try check(missingAnswer.selection(on:doc.page(at:0)!,range:paragraph.range) == nil,
+                  "Missing answer must not highlight the whole paragraph")
         let paragraphRef = paragraph.evidence(book:book.id,page:sheet,section:"Methods")
         try check(paragraphRef.locate(in:raw) == paragraph.range && !paragraph.rect.isEmpty,"Paragraph source")
         try check(ref.locate(in:raw) == cell.range && cell.start != (raw as NSString).range(of:"14").location &&

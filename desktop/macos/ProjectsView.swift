@@ -140,9 +140,11 @@ struct ProjectsView: View {
             pdf.document = doc
             if let e = evidence, let page = doc.page(at: e.page) {
                 pdf.go(to: page)
-                if let span = e.locate(in: page.string ?? ""), let selection = page.selection(for: span) {
+                if let span = e.locate(in: page.string ?? ""), let selection = e.selection(on:page,range:span) {
                     pdf.setCurrentSelection(selection, animate: false)
                     pdf.go(to: selection)
+                } else if !e.scanned {
+                    error = "The saved citation could not be verified on this page."
                 }
             }
         } catch { self.error = error.localizedDescription }

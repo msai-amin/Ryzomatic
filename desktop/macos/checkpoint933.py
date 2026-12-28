@@ -76,6 +76,18 @@ def read(path):
         return list(csv.DictReader(stream))
 
 
+def baseline(ed):
+    ref = Path(f"results933-{ed}.csv")
+    if digest(ref) != REFERENCES[ed]:
+        raise ValueError("Changed 0.9.3.3 baseline: "+ed)
+    if ed == "pro":
+        # The post-build checkpoint recovered three more refusals with no losses.
+        ref = Path("checkpoint933-pro.csv")
+        if digest(ref) != "9669b501af9d19d4059018683f039c386b51f322e1b02bf443033c6bf9e029e6":
+            raise ValueError("Changed post-build Pro baseline")
+    return read(ref)
+
+
 def checkpoint():
     from score928 import replay
     # Run the existing models, never proposed replacements or historical candidate scores.
@@ -90,13 +102,11 @@ def checkpoint():
     print("M1 PASS 3 x 200/200",flush=True)
     passed = True
     with tempfile.TemporaryDirectory(dir=ROOT) as temp:
-        for ed,expected in REFERENCES.items():
-            ref = Path(f"results933-{ed}.csv")
-            if digest(ref) != expected:
-                raise ValueError("Changed 0.9.3.3 baseline: "+ed)
+        for ed in REFERENCES:
+            prior = baseline(ed)
             target = Path(temp)/(ed+".csv")
             replay(ed,True,True,True,output=target)
-            passed &= compare(ed,read(ref),read(target))
+            passed &= compare(ed,prior,read(target))
     return passed
 
 
