@@ -4,6 +4,77 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: rescoring shortened answers
+
+**Experimental only. P1 blocked.** Run boundary933.py after guard933.py
+and focus933.py, or add --check for the cached replay. The gate pins
+both preceding CSVs. All four narrowed answers survived, bringing
+Pro to 1260/1500 (84%), still 15 short. Relative to guard, no lost
+exact, attempted, correct refusal or high-correct IDs. Attempts 1350,
+false accepts 30, high precision 785/803. Replay ECE 0.925% to 0.915%,
+shared Brier .06912 to .06784. These numbers are for one candidate.
+
+None of the four exact rules fired in 925. For shortened answers the
+proxy is a lower-tier literal draft nested inside a different primary
+span with positive peer margin. Of drafts retaining at least half the
+words, 16/22 were exact; otherwise 16/31. Use add-one smoothing.
+Separately, low forecasts on eligible unchanged answers are pooled
+toward the lower-tier development rate (426/622 before smoothing).
+Compare original reader spans before reranking. Positive competing
+readers and long primary answers require agreement with the draft or peer.
+The weight, eligibility criteria and length limit were selected with
+replay and earlier holdout diagnostics. Do not treat these as new tests.
+
+Run reference933.py --rescore against guard, then repeat with
+--validation, --final and --boundary separately. For the new batch,
+first run reference933.py collect --boundary once with the local model.
+The frozen candidate was scored on the first 100 cases per label in
+batch 4. Those 200 questions are disjoint by normalized question, not
+by article. Do not reuse them as fresh data.
+
+| Questions | ECE: guard to boundary | Brier: guard to boundary | Changed forecasts | Result |
+| --- | ---: | ---: | ---: | --- |
+| 64 | 17.644% to 17.644% | .16877 to .16877 | 0 | Pass |
+| 128 | 5.026% to 3.127% | .08552 to .07765 | 4 | Pass |
+| 208 | 3.594% to 3.622% | .06389 to .06371 | 1 | Fail |
+| 200 reserved | 6.581% to 5.142% | .10114 to .09450 | 2 | Pass |
+
+The 200-question sample retained 80 exact answers, 89 attempts, 97
+correct refusals and 47/48 high precision. No answers changed on any of
+the four checks, so they do not independently establish the accuracy
+of the four span changes. Only two forecasts changed on the new set.
+The 208-question ECE increase, exact shortfall and unresolved Toulouse
+annotation conflict preclude promotion. Keep the guard frozen.
+
+## P0: constituent confidence
+
+**Offline only; P1 blocked.** Run boundary933.py after guard933.py and
+focus933.py. The gate pins both snapshots and requires retention of the
+four additional exact IDs as well as the guard's calibration, coverage,
+correct refusals and high-confidence performance. Neither frozen trial
+is modified. No changes to desktop defaults or benchmark labels.
+
+The four transformations had no direct matches in 925. For shortened
+spans use the smoothed exact rate of a broader proxy: lower-tier
+answers where a literal draft is nested in the primary answer, the
+normalized spans differ, and the peer has positive margin. The draft
+was exact in 16/22 cases retaining at least half the words and 16/31
+otherwise. These are small proxy groups, not independent validation.
+For unchanged answers below the development lower-tier rate (426/622
+before smoothing), pool eligible low forecasts toward that rate with
+weight 3/4. Check agreement before reranking. A positive competing
+peer or a long primary answer requires a matching draft or peer.
+Do not adjust forecasts in the high tier.
+
+The mixing weight, eligibility rules and candidate selection used
+replay diagnostics and the 64/128/208 checks. Those are regression
+checks, not fresh evidence. Use reference933.py --rescore alone,
+then with --validation and --final. The separate --boundary check uses
+the first 100 questions per label from batch 4, held out by question,
+not article. Run reference933.py collect --boundary once to generate
+the pinned local drafts. The model was frozen before scoring that
+sample. Do not use these questions as fresh validation again.
+
 ## P0: guarded reference calibration
 
 **Offline only, P1 blocked.** Run guard933.py after consistency933.py.

@@ -82,7 +82,10 @@ def trial_retention(ed,trial,candidate,gate,*,recovered=False):
 
 
 def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, conditioned=False,
-            recovery=False, scope=False, document=False, anchor=False, consistency=False, guard=False, focus=False):
+            recovery=False, scope=False, document=False, anchor=False, consistency=False, guard=False,
+            focus=False,boundary=False):
+    if boundary and not focus:
+        raise ValueError("Boundary requires focus comparison")
     if focus and not guard:
         raise ValueError("Focus requires guard comparison")
     if guard and not consistency:
@@ -129,6 +132,8 @@ def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, c
         prefix = "guard"
     if focus:
         prefix = "focus"
+    if boundary:
+        prefix = "boundary"
     new = rows(root/f"{prefix}-{ed}.csv" if p0 else f"results933-{ed}.csv")
     if p0:
         import checkpoint933
@@ -199,6 +204,7 @@ def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, c
                 (consistency,"anchor","12a8d2aff2658a320a5787fcdb626c5a3843ded69907f0c7fc019dff6eedd749"),
                 (guard,"consistency","8cfb67b719fa70c73bfbbcba685123c392dd24c96ef7fc0e6db481814fa7805d"),
                 (focus,"guard","7bb1faf66cc654d525762249a36292afb801501f3a3839de3c24b832557b94cc"),
+                (boundary,"focus","19d2e556de05179a1414d34dbd01dd25ea21f87a4ce526eeb1b6ed860528f418"),
             ]
             for required,label,digest in baselines:
                 if not required:

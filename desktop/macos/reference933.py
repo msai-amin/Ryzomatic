@@ -12,17 +12,19 @@ import consistency933
 
 FROZEN = ("43e1d80f92a97e4eb6936c13b6b27114a0f031d8dd4745fc2b99c1bd21009530",
           "26386a61f1c6fa0d61495ae8ed6076cf89bb7a88b1a06442299418cf0be6ae22",
-          "456b82997d65991372f747b90714859f9a502db49e35c2fa75ce8d487ac41d8d")
+          "456b82997d65991372f747b90714859f9a502db49e35c2fa75ce8d487ac41d8d",
+          "d0ae5acd66a131a60ec39c2acf256f945450020d1e674244a17b4922976ba5ce")
 
 
 def cache(batch):
-    return ROOT/("reference-drafts.json","reference-validation.json","reference-final.json")[batch]
+    return ROOT/("reference-drafts.json","reference-validation.json","reference-final.json",
+                 "reference-boundary.json")[batch]
 
 
 def sample(batch=0):
     counts = [0,0]
-    start,end = ((0,32),(32,96),(96,200))[batch]
-    for item in holdout933.sample(3):
+    start,end = ((0,32),(32,96),(96,200),(0,100))[batch]
+    for item in holdout933.sample(4 if batch==3 else 3):
         label = int(item[0]["is_impossible"])
         if start<=counts[label]<end:
             yield item
@@ -53,7 +55,7 @@ def collect(batch):
 
 
 if __name__=="__main__":
-    batch = 2 if "--final" in sys.argv else int("--validation" in sys.argv)
+    batch = 3 if "--boundary" in sys.argv else 2 if "--final" in sys.argv else int("--validation" in sys.argv)
     if "collect" in sys.argv:
         collect(batch)
     else:
@@ -71,5 +73,9 @@ if __name__=="__main__":
         if "--focus" in sys.argv:
             import focus933
             trial = focus933
-        passed = holdout933.evaluate(cases,(anchor933,trial),drafts=drafts)
+        baseline = anchor933
+        if "--rescore" in sys.argv:
+            import boundary933,guard933
+            baseline,trial = guard933,boundary933
+        passed = holdout933.evaluate(cases,(baseline,trial),drafts=drafts)
         sys.exit(0 if passed else 1)
