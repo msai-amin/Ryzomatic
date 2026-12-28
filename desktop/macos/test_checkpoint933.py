@@ -11,6 +11,18 @@ import checkpoint933 as gate
 
 
 class Checkpoint(unittest.TestCase):
+    def test_review_coverage(self):
+        review = (gate.BASE/"REVIEW-1808f41.md").read_text().splitlines()
+        rows = [[field.strip() for field in line.strip("|").split("|")]
+                for line in review if line.startswith("| ") and line[2].isdigit()]
+        self.assertEqual(len(rows),len({row[0] for row in rows}))
+        for col,ed in enumerate(("std","pro"),2):
+            reference = gate.read(gate.BASE/f"checkpoint-1808f41-{ed}.csv")
+            expected = {i:r["id"] for i,r in enumerate(reference)
+                        if r["missing"]=="1" and r["refused"]=="0"}
+            self.assertTrue(all(row[col] in {"S","A","U","-"} for row in rows))
+            self.assertEqual({int(row[0]):row[1] for row in rows if row[col]!="-"},expected)
+
     def test_added_or_replaced_model_requires_checkpoint(self):
         with tempfile.TemporaryDirectory() as path:
             root = Path(path)

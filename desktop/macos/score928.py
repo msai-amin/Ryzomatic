@@ -44,7 +44,7 @@ def prior_agreement(old, question, text, draft, primary, peer):
     return bool(norm(span)) and norm(span) == norm(draft) == norm(peer["span"])
 
 
-def replay(ed, preview=False, strict29=False, strict30=False, output=None):
+def replay(ed, preview=False, strict29=False, strict30=False, output=None, trial=None):
     ids, baseline = reference(ed)
     gate = load("verifier928-pro.json" if ed == "pro" else "answerability928-std.json")
     if gate["edition"] != ed or gate["secondary"] != (ed == "std"):
@@ -79,7 +79,7 @@ def replay(ed, preview=False, strict29=False, strict30=False, output=None):
             q, draft = item["question"][:800], proposal.get("span", "")
             agreed = ed == "pro" and prior_agreement(old, q, t, draft, first["reader"], check["reader"])
             d = decide928(v, q, [t], draft, fit, gate,
-                          reader=first["reader"], second=check["reader"] if preview or gate["secondary"] else None, profiles=profiles, strict29=strict29, strict30=strict30)
+                          reader=first["reader"], second=check["reader"] if preview or gate["secondary"] else None, profiles=profiles, strict29=strict29, strict30=strict30, trial=trial)
             span = d["answer"]
             exact = bool(span and norm(span) in {norm(gold["text"]) for gold in item["answers"]})
             writer.writerow([key, int(item["is_impossible"]), old["exact"], old["refused"],

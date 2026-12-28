@@ -4,6 +4,49 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: review of 1808f41
+
+**P1 blocked.** The default verifier stays on the pinned 1808f41
+behavior. See [the source review](REVIEW-1808f41.md) for all 76
+flagged responses across 43 questions. Review judgments do not
+override labels, consensus flags, thresholds or scoring. They are
+not independent human certification.
+
+From desktop/macos with the local model runtime and benchmark data,
+run `review933.py` for the isolated extraction and refusal trial. It
+writes `.build/933/review-{std,pro}.csv`, compares both editions
+to the pinned replay and exits nonzero on a failed paired gate.
+It does not use native suite logs to certify the trial. Run the
+regular P0 replay and `release933.py --p0` separately for release
+checks. The same questions informed rule design, so this is not
+a held-out estimate.
+
+| Metric | Standard default to trial | Pro default to trial |
+| --- | ---: | ---: |
+| Exact / 1,500 | 1,158 unchanged | 1,230 to 1,236 |
+| Attempts / 1,500 | 1,300 unchanged | 1,340 unchanged |
+| False accepts | 36 to 31 | 40 to 34 |
+| Returned-answer ECE | 1.346% to 1.577% | 0.936% to 1.479% |
+| Shared Brier | 0.07760 unchanged | 0.07639 to 0.07566 |
+| Exact at confidence >=0.9 | 677/691 unchanged | 778/798 to 779/799 |
+
+The trial lost no exact answers, answerable attempts or correct
+refusals by ID. It fixed Pro rows 208, 769, 879, 999, 1308 and 1322.
+New refusals were all rated unsupported: both editions 1853, 2040,
+2585 and 2793; Standard 2667; Pro 1905 and 2559. The remaining
+unsupported rows are Standard 1779 and 2246 and Pro 2017.
+The ten Pro consensus errors remain. Both editions failed overall
+ECE retention; Pro also failed shared ECE (1.090% to 1.479%).
+Do not promote. Both default CSVs reproduced their pinned hashes.
+45 verifier tests, three checkpoint tests and three 200/200 citation
+probes passed. Science scores remained below target; independent PDF
+review remains open. No fresh native integration run or DMG build.
+
+An earlier experiment also raised confidence after both readers
+repeated a span on the surrounding sentences. That increased ECE
+to 1.672% Standard and 1.193% Pro and worsened Standard shared
+Brier. The extra confidence adjustment was discarded.
+
 ## P0: literal boundaries and refusal checks
 
 **Source only. P1 blocked.** The pinned comparison is now a3feb5b.

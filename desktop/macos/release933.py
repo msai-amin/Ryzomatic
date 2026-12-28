@@ -19,8 +19,13 @@ def evaluate(ed):
     return all([compare(ed, ref, science) for ref, science in [("932","932"), ("931","931"), ("928d","927")]])
 
 
-def compare(ed, ref, science_ref, *, p0=False):
-    print("Against", "P0 checkpoint a3feb5b (science: 933)" if p0 else ref)
+def compare(ed, ref, science_ref, *, p0=False, review=False):
+    if review:
+        if not p0:
+            raise ValueError("Review requires a paired P0 reference")
+        print("Offline review against 1808f41 (paired replay only)")
+    else:
+        print("Against", "P0 checkpoint 1808f41 (science: 933)" if p0 else ref)
     passed = True
 
     def gate(label, value, ok):
@@ -30,7 +35,8 @@ def compare(ed, ref, science_ref, *, p0=False):
 
     prior = rows(f"results{ref}-{ed}.csv")
     root = Path(".build/933")
-    new = rows(root/f"p0-{ed}.csv" if p0 else f"results933-{ed}.csv")
+    prefix = "review" if review else "p0"
+    new = rows(root/f"{prefix}-{ed}.csv" if p0 else f"results933-{ed}.csv")
     if p0:
         import checkpoint933
         prior = checkpoint933.baseline(ed)
@@ -100,6 +106,8 @@ def compare(ed, ref, science_ref, *, p0=False):
             remaining = {r["id"] for r in false_accepts if r["prior_agreement"]=="1"}
             gate("consensus retention", f"resolved {len(old-remaining)}, introduced {len(remaining-old)}",
                  len(old)==10 and not remaining-old)
+    if review:
+        return passed
     science = rows(root/f"p0-science-{ed}.csv" if p0 else f"science933-{ed}.csv")
     reference = rows(f"science{science_ref}-{ed}.csv")
     if [[x["dataset"],x["id"],x["target"]] for x in science] != [[x["dataset"],x["id"],x["target"]] for x in reference]:

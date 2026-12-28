@@ -18,6 +18,10 @@ CALIBRATION_REFERENCES = {
     "std":"7736939ad404e6c312194e5eb8e94dabca42ab62d3407ca6aa78e5983db9eaeb",
     "pro":"a9c1604cdd21a497dcbf8882b52065fdd37de4e012b59b3457105a2cb6e60f11",
 }
+REVIEW_REFERENCES = {
+    "std":"c1e91af59cf0b655edeaf025451e055972626212078e79f912a58701b6591bdd",
+    "pro":"06ed11b115388c0f9406527d4a5c8a044465d01c66ea6c784f62f969d7180f9f",
+}
 PAIRED_REFERENCES = {
     "std":"8f2f7fc3088579665727aeefb9b7ab8336e15abca973287f1b1a3737e2281c6d",
     "pro":"a257f71d9096a39e12b235e9c0965d2b7a8248fbe0eb4d641d2054a792f6dc38",
@@ -131,7 +135,10 @@ def baseline(ed):
     paired = Path(f"checkpoint-a3feb5b-{ed}.csv")
     if digest(paired) != PAIRED_REFERENCES[ed]:
         raise ValueError("Changed paired recovery reference: "+ed)
-    return read(paired)
+    reviewed = Path(f"checkpoint-1808f41-{ed}.csv")
+    if digest(reviewed) != REVIEW_REFERENCES[ed]:
+        raise ValueError("Changed review reference: "+ed)
+    return read(reviewed)
 
 
 def checkpoint():

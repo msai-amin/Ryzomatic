@@ -228,6 +228,42 @@ class Strict30(unittest.TestCase):
         self.assertTrue(scope_mismatch(q,line,"1998","The Beta protocol is open. "+line))
         self.assertFalse(scope_mismatch(q,line,"1998","The Alpha protocol is open. "+line))
 
+    def test_measurement_and_subject(self):
+        from review933 import relation_issue as scope_mismatch
+        cases = [
+            ("On what is the council based?", "charter",
+             "A document based on the charter, which establishes the council.",
+             "The council is based on the charter."),
+            ("What limits engine temperatures?", "coolant",
+             "Efficiency is limited by the coolant.", "Temperature is limited by coolant."),
+            ("How are messages routed?", "separately",
+             "Packets are routed separately.", "Messages are routed separately."),
+            ("Who sets the time limit?", "Board",
+             "Board allocates time and sets the spending limit.", "Board sets the time limit."),
+            ("Where was Lee originally from?", "Canadian",
+             "Lee was a Canadian writer.", "Lee was from the Canadian Arctic."),
+            ("What uses four expansion cylinders?", "A",
+             "A uses four expansion stages; two cylinders may be used per stage.",
+             "A uses four expansion cylinders.")
+        ]
+        for q,span,weak,strong in cases:
+            with self.subTest(q=q):
+                self.assertTrue(scope_mismatch(q,weak,span,weak))
+                self.assertFalse(scope_mismatch(q,strong,span,strong))
+
+    def test_framed_answers(self):
+        from review933 import framed_answer
+        q = "What does access require?"
+        text = "Access requires a pass before entry."
+        primary = dict(span=text[:-1])
+        peer = dict(span="a pass",margin=4)
+        self.assertEqual(framed_answer(q,text,primary,peer,"a pass before entry."),"a pass before entry")
+        self.assertFalse(framed_answer(q,text,primary,peer,"a pass"))
+        self.assertFalse(framed_answer(q,text,primary,dict(peer,margin=-1),"a pass before entry."))
+        self.assertEqual(framed_answer("Why was it delayed?", "due to heavy rain",
+                                       dict(span="due to heavy rain"),dict(span="rain",margin=5),""),
+                         "heavy rain")
+
     def test_single_reader_reporting(self):
         from evidence933 import sentence_votes,confirmed_probability
         reader = Mock()

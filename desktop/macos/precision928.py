@@ -36,7 +36,7 @@ def admissible(q, text, span, *, extended=True, strict29=False, strict30=False):
     return polar_issue(q, span) or semantic_issue(q, text, span, sentence)
 
 
-def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader=None, academic=None, second=None, profiles=None, strict29=False, strict30=False):
+def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader=None, academic=None, second=None, profiles=None, strict29=False, strict30=False, trial=None):
     if strict30:
         import evidence933 as specialist
         strict29 = True
@@ -90,6 +90,8 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
                 if alternative is not pred:
                     audit.append(f"#{i+1} typed span confirmed by isolated and peer readers")
                     pred = alternative
+                if trial is not None:
+                    pred = trial.refine(v,q,text,pred,scores,second,proposal)
         span, why = boundary(q, text, pred, proposal)
         if (strict30 and why=="Answer type mismatch" and pred["margin"]>0
                 and specialist.written_quantity(q,pred["span"])):
@@ -103,6 +105,8 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
         issue = admissible(q, text, span, strict29=strict29, strict30=strict30) if span else why
         if strict30 and not issue and span:
             issue = specialist.premise(q, text, span)
+            if not issue and trial is not None:
+                issue = trial.relation_issue(q,evidence_unit(q,text,span)[0],span,text)
             if not issue and specialist.incomplete_number(text, span):
                 issue = "Incomplete numeric span"
         if issue:
