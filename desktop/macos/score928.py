@@ -44,7 +44,7 @@ def prior_agreement(old, question, text, draft, primary, peer):
     return bool(norm(span)) and norm(span) == norm(draft) == norm(peer["span"])
 
 
-def replay(ed):
+def replay(ed, preview=False):
     ids, baseline = reference(ed)
     gate = load("verifier928-pro.json" if ed == "pro" else "answerability928-std.json")
     if gate["edition"] != ed or gate["secondary"] != (ed == "std"):
@@ -55,11 +55,15 @@ def replay(ed):
     pages = [p for a in load(BASE / "dev-v2.0.json")["data"] for p in a["paragraphs"]]
     v = Verifier(".build/921" if ed == "std" else ".build/922/proModels", ".build/ranker92")
     target = Path(f"results928d-{ed}.csv")
+    profiles = None
+    if preview:
+        profiles = load(f"span931-{ed}.json")
+        target = Path(f"results931-{ed}.csv")
     peer = "pro" if ed == "std" else "std"
     with (BASE / f"paired-{ed}.jsonl").open() as primary, (BASE / f"paired-{peer}.jsonl").open() as other, \
             target.with_suffix(".tmp").open("w", newline="") as out:
         writer = csv.writer(out, lineterminator="\n")
-        writer.writerow("id missing exact928c refused928c exact refused trace category answerability prior_agreement".split())
+        writer.writerow("id missing exact928c refused928c exact refused trace category answerability prior_agreement".split() + (["confidence"] if preview else []))
         for i, (key, old, proposal, a, b) in enumerate(zip(ids, baseline, drafts, primary, other, strict=True)):
             first, check = json.loads(a), json.loads(b)
             if not key == old["id"] == proposal["id"] == first["id"] == check["id"]:
@@ -70,12 +74,12 @@ def replay(ed):
             q, draft = item["question"][:800], proposal.get("span", "")
             agreed = ed == "pro" and prior_agreement(old, q, t, draft, first["reader"], check["reader"])
             d = decide928(v, q, [t], draft, fit, gate,
-                          reader=first["reader"], second=check["reader"] if gate["secondary"] else None)
+                          reader=first["reader"], second=check["reader"] if preview or gate["secondary"] else None, profiles=profiles)
             span = d["answer"]
             exact = bool(span and norm(span) in {norm(gold["text"]) for gold in item["answers"]})
             writer.writerow([key, int(item["is_impossible"]), old["exact"], old["refused"],
                              int(exact), int(not span), int(bool(span) and span in t), d["category"],
-                             round(d.get("answerability", 0), 6), int(agreed)])
+                             round(d.get("answerability", 0), 6), int(agreed)] + ([d["confidence"]] if preview else []))
             if i % 500 == 499:
                 print(ed, i + 1, flush=True)
     target.with_suffix(".tmp").replace(target)
@@ -136,6 +140,12 @@ if __name__ == "__main__":
     if ed not in FLOORS:
         raise ValueError("Unknown edition")
     if "--check" not in sys.argv:
-        replay(ed)
+        replay(ed, '--931' in sys.argv)
+    if '--931' in sys.argv:
+        if '--check' in sys.argv:
+            from release931 import evaluate
+            sys.exit(0 if evaluate(ed) else 1)
+        print("Candidate written; run release931.py to assess promotion.")
+        sys.exit(0)
     if not assess(ed):
         sys.exit("M1 goals not met")

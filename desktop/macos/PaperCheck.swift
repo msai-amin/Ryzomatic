@@ -114,6 +114,15 @@ import AVFoundation
         guard let grid = sheet.tables.first, grid.rows.count == 4, grid.header == ["Group","Control","Treatment"],
               grid.rows[2][1] == nil, let cell = grid.rows[2][2] else { throw LocalError("Table: \(sheet.markdown)") }
         try check(grid.label(for:cell) == "Row: West · Column: Treatment" && cell.text == "14", "Wrong column")
+        let rotatedDoc = try library.read(book)
+        let rotated = rotatedDoc.page(at:0)!
+        rotated.rotation = 90
+        let tokens = TableGeometry.tokens(rotated,text:rotated.string!,ocr:nil)
+        try check(!TableGeometry.grids(tokens,source:rotated.string!).isEmpty,"Page rotation lost the table")
+        let wide = PaperSpan(text:"Combined",start:999,box:.init(grid.rows[0][1]!.rect.union(grid.rows[0][2]!.rect)))
+        let bands = grid.rows.map { $0.compactMap { $0 } } + [[grid.rows[3][0]!,wide]]
+        let joinedGrid = TableGeometry.detect(bands).first
+        try check(joinedGrid?.merged?[999] == 2 && joinedGrid?.label(for:wide) == nil,"Merged column was inferred")
         let ref = cell.evidence(book:book.id,page:sheet,section:"Table")
         let raw = doc.page(at:0)!.string!
         var duplicateHeader = grid.rows

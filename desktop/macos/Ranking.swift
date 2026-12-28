@@ -72,9 +72,15 @@ actor CrossEncoder {
         }
         let weights = frequency.mapValues { log(Double(pool.count+1) / Double($0+1)) }
         let total = max(1,weights.values.reduce(0,+))
+        let strict28 = Ollama.strict28
         let fused = pool.indices.map { i in
             let match = tokens[i].intersection(terms).reduce(0.0) { $0 + weights[$1,default:0] }
-            return scores[i] + 1.2 * match / total + 0.8 / (1 + Double(i)/6)
+            let origin = pool[i].origin
+            let labels = origin?.cells?.map { $0.label }.joined(separator:" ") ?? ""
+            let cellMatch = Finding.keywords(labels).intersection(terms).count
+            let quality = Double(origin?.confidence ?? 1)
+            let adjustment = strict28 ? min(1.5, Double(cellMatch)*0.4) - 2*max(0,0.85-quality) : 0
+            return scores[i] + adjustment + 1.2 * match / total + 0.8 / (1 + Double(i)/6)
         }
         let ordered = pool.indices.filter { scores[$0] > -10 }.sorted {
             fused[$0] == fused[$1] ? $0 < $1 : fused[$0] > fused[$1]
@@ -96,7 +102,12 @@ actor CrossEncoder {
 
 extension Ollama {
     func ranked(_ query: String, engine: Research, ids: Set<UUID>, pages: Range<Int>? = nil) async throws -> [Evidence] {
-        let candidates = try await engine.expanded(query, within: ids, pages: pages)
+        var candidates = try await engine.expanded(query, within: ids, pages: pages)
+        if bundled && Self.strict28 {
+            // Include complementary passages even when a different section won the page.
+            let supplements = await engine.companions(query, for: candidates, pages: pages)
+            candidates += supplements
+        }
         if !bundled { return Array(candidates.prefix(10)) }
         return try await CrossEncoder.shared.rank(query, candidates)
     }

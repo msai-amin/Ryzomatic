@@ -48,10 +48,17 @@ asset nli model.onnx a1da6815c8da542d16381c7d84892d409b4b6604d655bb3054ecb15dd87
 asset nli tokenizer.json 5124ef2ead1a10a717703bc436de7f353da76d6340e4587719b42b1693707964
 cp verify.py precision927.py science927.py science927.json precision926.py science926.py precision925.py precision924.py arbitrate.py fit923.py evidence923.py "$dest/"
 cp "confidence927-$variant.json" "$dest/confidence927.json"
+cp evidence931.py "$dest/"
+cp "span931-$variant.json" "$dest/span931.json"
 cp answerability928.py premise928.py semantic928.py precision928.py "$dest/"
 if [[ "$variant" == pro ]]; then
     test -s "$1/Ranker/model.onnx"
     test -s "$1/Ranker/tokenizer.json"
+    mkdir -p "$dest/secondary"
+    reader=std
+    asset qa config.json 963a7cc92d3d661821cfbeb87a6e1be54ec9081ef9f9780306275fbe57605a0e secondary
+    asset qa model.onnx 204a84036a76ec7dafad3a4613f9425316b0308d77ad88326795fef6eb64b718 secondary
+    asset qa tokenizer.json fb35154b5c214e4235de078bfd0890777e06bce973689112c1d06a9157ed0288 secondary
     cp pro928.py "$dest/"
     cp verifier928-pro.json "$dest/answerability928.json"
 else
@@ -59,5 +66,6 @@ else
 fi
 cp .build/Apache-2.0.txt "$dest/nli/LICENSE"
 printf '%s\n' '{"query":"Where is the museum?","texts":["The museum is in London."]}' \
+    '{"strict28":true,"query":"Where is the museum?","texts":["The museum is in London."]}' \
     '{"strict27":true,"query":"Where is the museum?","texts":["The museum is in London."]}' |
-    "$1/Piper/runtime/bin/python" -I -B "$dest/verify.py" | jq -es 'length==2 and all(.answer=="London")'
+    "$1/Piper/runtime/bin/python" -I -B "$dest/verify.py" | jq -es 'length==3 and all(.answer=="London")'

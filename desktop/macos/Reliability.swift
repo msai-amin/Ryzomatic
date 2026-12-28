@@ -99,7 +99,10 @@ struct ReliabilityView: View {
                         if let confidence = check.confidence {
                             Text("Estimated span accuracy: \(confidence, format: .percent.precision(.fractionLength(0)))")
                         }
-                        if let category = check.category { Text(category).bold() }
+                        if let category = check.category {
+                            Text(category == "Supported" && (check.confidence ?? 1) < 0.65 ? "Uncertain" :
+                                 category == "Insufficient" ? "Insufficient evidence" : category).bold()
+                        }
                         if let s = check.signals, let a = s.answerability, let r = s.relevance,
                            let p = s.support, let o = s.opposition {
                             Text("Answerable \(a, format: .percent) · Relevant \(r, format: .percent) · Support \(p, format: .percent) · Opposition \(o, format: .percent)")

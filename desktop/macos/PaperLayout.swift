@@ -19,6 +19,7 @@ struct PaperSpan: Codable, Hashable, Sendable {
 
 struct PaperGrid: Codable, Hashable, Sendable {
     let rows: [[PaperSpan?]]
+    var merged: [Int:Int]? = nil // Source offset to column span
     var header: [String] { rows[0].map { $0?.text ?? "" } }
     var csv: String {
         rows.map { Extraction.csvFields($0.map { $0?.text ?? "" }) }.joined(separator: "\r\n")
@@ -32,6 +33,7 @@ struct PaperGrid: Codable, Hashable, Sendable {
         return lines.joined(separator: "\n")
     }
     func label(for cell: PaperSpan) -> String? {
+        guard merged?[cell.start] == nil else { return nil }
         for row in rows.dropFirst() {
             guard let i = row.firstIndex(of: cell), i > 0, let name = row.first ?? nil,
                   !header[i].isEmpty, header.filter({ $0 == header[i] }).count == 1 else { continue }
@@ -49,7 +51,8 @@ enum TableGeometry {
         if let ocr {
             return ocr.map { PaperSpan(text: source.substring(with: $0.0), start: $0.0.location, box: $0.1) }
         }
-        guard page.rotation == 0, source.length <= 120_000 else { return [] }
+        // PDFKit returns selections in unrotated page space, even with a /Rotate entry.
+        guard source.length <= 120_000 else { return [] }
         var words: [PaperSpan] = []
         for match in text.matches(of: #/\S+/#) {
             if Task.isCancelled { return [] }
@@ -98,6 +101,7 @@ enum TableGeometry {
                   zip(header,header.dropFirst()).allSatisfy({ $0.rect.maxX < $1.rect.minX }) else { continue }
             let cuts = zip(header, header.dropFirst()).map { ($0.rect.maxX + $1.rect.minX) / 2 }
             var aligned: [[PaperSpan?]] = [header.map(Optional.some)]
+            var merged: [Int:Int] = [:]
             var previous = header[0]
             var j = i+1
             while j < rows.count, let anchor = rows[j].first,
@@ -105,8 +109,22 @@ enum TableGeometry {
                   rows[j].count <= header.count {
                 var cells = [PaperSpan?](repeating:nil,count:header.count)
                 var uncertain = false
+                var spans: [Int:Int] = [:]
+                var used = Set<Int>()
                 for item in rows[j] {
                     let col = cuts.filter { $0 < item.rect.midX }.count
+                    let covered = header.indices.filter { header[$0].rect.midX >= item.rect.minX &&
+                        header[$0].rect.midX <= item.rect.maxX }
+                    if let first = covered.first, let last = covered.last, first > 0, last > first,
+                       abs(header[first].rect.minX-item.rect.minX) < 16,
+                       abs(header[last].rect.maxX-item.rect.maxX) < 16 {
+                        guard used.isDisjoint(with: covered) else { uncertain = true; break }
+                        used.formUnion(covered)
+                        spans[item.start] = covered.count
+                        cells[first] = item
+                        continue
+                    }
+                    guard used.insert(col).inserted else { uncertain = true; break }
                     let target = header[col].rect
                     let delta = min(abs(target.midX-item.rect.midX),abs(target.minX-item.rect.minX),
                                     abs(target.maxX-item.rect.maxX))
@@ -116,6 +134,7 @@ enum TableGeometry {
                     cells[col] = item
                 }
                 if uncertain || rows[j].count < 2 { break }
+                merged.merge(spans) { first, _ in first }
                 aligned.append(cells)
                 previous = anchor
                 j += 1
@@ -126,7 +145,7 @@ enum TableGeometry {
             guard aligned.count >= 3, numeric, aligned.dropFirst().contains(where: { !$0.contains(nil) }),
                   header.count > 2 || aligned.dropFirst().allSatisfy({ ($0[1]?.text.count ?? 0) <= 26 })
             else { continue }
-            result.append(PaperGrid(rows:aligned))
+            result.append(PaperGrid(rows:aligned,merged:merged.isEmpty ? nil : merged))
             i = j-1
         }
         return result
@@ -218,7 +237,11 @@ struct PaperPage: Codable, Sendable {
                 if isFigure, !rect.isEmpty, page.rotation == 0 {
                     let width = entry.column == nil ? frame.width : frame.width / 2
                     let x = entry.column == 2 ? frame.midX : frame.minX
-                    let top = min(frame.maxY,rect.maxY+frame.height*0.43)
+                    let ceiling = min(frame.maxY,rect.maxY+frame.height*0.43)
+                    let top = blocks.reversed().first { block in
+                        block.text.count > 72 && block.rect.minY > rect.maxY+frame.height*0.12 &&
+                        block.rect.minY < ceiling && block.rect.midX >= x && block.rect.midX <= x+width
+                    }?.rect.minY ?? ceiling
                     figures.append(.init(caption:span,region:.init(CGRect(x:x,y:rect.minY,width:width,height:top-rect.minY))))
                 }
                 if isHeading && !isFigure { current = line }

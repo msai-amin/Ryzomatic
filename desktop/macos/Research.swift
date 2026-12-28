@@ -124,7 +124,7 @@ actor Research {
     func index(_ book: Book, in library: Library, rescan: Int? = nil) throws -> [Int:String] {
         try Task.checkCancellation()
         let file = cache(library, book.id)
-        let revision = (embedding?.revision ?? -1) + (book.ext.lowercased()=="pdf" ? 30000 : 26000)
+        let revision = (embedding?.revision ?? -1) + (book.ext.lowercased()=="pdf" ? 31000 : 26000)
         let modified = try library.file(book).resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         let digest = try Maintenance.hash(library.file(book))
         let changed = digests[book.id] != digest
@@ -324,6 +324,26 @@ actor Research {
             if !cells.isEmpty { origin?.cells = cells }
             return Evidence(book: h.book, page: h.page, quote: samePage[range].map(\.text).joined(), scanned: h.scanned, offset:samePage[lower].start, origin:origin)
         }
+    }
+
+    func companions(_ query: String, for seeds: [Evidence], pages: Range<Int>?) -> [Evidence] {
+        let terms = Finding.keywords(query)
+        var seen = Set(seeds.map(\.quote))
+        var options: [(Int, Evidence)] = []
+        for seed in seeds.prefix(12) {
+            for row in data[seed.book] ?? [] where abs(row.page - seed.page) <= 1 {
+                guard pages?.contains(row.page) ?? true, let origin = row.origin,
+                      !row.text.isEmpty, !seen.contains(row.text), row.start != nil else { continue }
+                let labels = origin.cells?.map(\.label).joined(separator:" ") ?? ""
+                let overlap = terms.intersection(Finding.keywords(row.text + " " + labels)).count
+                guard overlap >= 2, !seed.quote.contains(row.text) else { continue }
+                seen.insert(row.text)
+                let score = overlap + (origin.section != seed.origin?.section ? 1 : 0)
+                options.append((score, Evidence(book:seed.book,page:row.page,quote:row.text,
+                    scanned:row.scanned,offset:row.start,origin:origin)))
+            }
+        }
+        return options.sorted { $0.0 > $1.0 }.prefix(12).map { $0.1 }
     }
 
     func retrieve(_ question: String, within allowed: Set<UUID>) throws -> [Evidence] {

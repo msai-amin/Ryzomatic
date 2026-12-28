@@ -114,7 +114,10 @@ if [[ "$edition" == Research-Pro ]]; then variant=pro; fi
 mkdir -p "$stage/Evaluation"
 cp TESTING-928.md "results928d-$variant.csv" intervals928d.csv claims927.csv "trials927-$variant.csv" "science927-$variant.csv" "controls927-$variant.csv" "confidence927-$variant.json" \
    "results927-$variant.csv" intervals927.csv reliability927.html "$stage/Evaluation/"
-cp Evaluation930.txt "$stage/Evaluation/Read Me.txt"
+cp Evaluation931.txt "$stage/Evaluation/Read Me.txt"
+cp "results931-$variant.csv" "science931-$variant.csv" "span931-$variant.json" "$stage/Evaluation/"
+cmp "$root/Verifier/span931.json" "$stage/Evaluation/span931-$variant.json"
+test -s "$root/Verifier/secondary/model.onnx"
 (cd "$stage/Evaluation" && shasum -a 256 -- *.csv *.json > SHA256SUMS)
 for asset in Paper/pypdf/__init__.py paper_tools.py Manim/bin/python visualize.py manim_scene.py Ollama/ollama Piper/runtime/bin/python kokoro-v1.0.onnx voices-v1.0.bin narrate.py MiniLM-License.txt models/manifests/registry.ollama.ai/library/all-minilm/22m; do
     test -s "$root/$asset"

@@ -215,6 +215,7 @@ import UniformTypeIdentifiers
                         GridRow {
                             ForEach(grid.header.indices,id:\.self) { c in
                                 if let span = grid.rows[r][c] {
+                                    let width = grid.merged?[span.start] ?? 1
                                     Button {
                                         dismiss()
                                         open(span.evidence(book:book.id,page:sheet,section:"Table",caption:grid.label(for:span)))
@@ -222,7 +223,7 @@ import UniformTypeIdentifiers
                                         Text(verbatim:span.text).fontWeight(r == 0 ? .semibold : .regular)
                                             .frame(minWidth:100,alignment:.leading)
                                             .foregroundStyle(r == 0 ? Color.primary : Color.accentColor)
-                                    }.buttonStyle(.plain).help(grid.label(for:span) ?? "Locate table source")
+                                    }.buttonStyle(.plain).help(width > 1 ? "Merged value across \(width) columns" : grid.label(for:span) ?? "Locate table source")
                                 } else { Text("–").frame(minWidth:100,alignment:.leading).foregroundStyle(.secondary).accessibilityLabel("Empty cell") }
                             }
                         }

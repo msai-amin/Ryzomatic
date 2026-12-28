@@ -186,6 +186,7 @@ struct Reader: View {
     @State private var setup = false
     @AppStorage("onboard091") private var onboard = false
     @AppStorage("strictAcademic") private var strict = false
+    @AppStorage("strictAcademic28") private var strict28 = false
     @AppStorage("strictAcademic27") private var strict27 = false
     @AppStorage("dailyCopies") private var daily = true
     @AppStorage("lowImpact") private var lowImpact = true
@@ -281,6 +282,57 @@ struct Reader: View {
     private var scope: String { selection.isEmpty ? "Page \(page + 1)" : "Selection" }
     private var tint: Color { Color(red: 0.12, green: 0.49, blue: 0.41) }
 
+    private func restoreLibrary() async {
+        do {
+            guard !ready else { return }
+            let begin = ProcessInfo.processInfo.systemUptime
+            let restored = try await Task.detached(priority: .userInitiated) { [library] in
+                let lease = LibraryLease()
+                try lease.claim(library.root)
+                try QuitJournal.recover(library)
+                return try (library.load(), Workspace.load(library), lease)
+            }.value
+            try Task.checkCancellation()
+            guard !stopping else { return }
+            lease = restored.2
+            NSLog("Library restored in %.3f seconds", ProcessInfo.processInfo.systemUptime - begin)
+            books = restored.0
+            desk = restored.1
+            if voice.hasPrefix("kokoro:") && !Speech.kokoro { voice = Speech.defaultVoice }
+            ready = true
+#if NATIVE_QUIT_TEST
+            NativeQuitProbe.ready = true
+#endif
+            NSLog("Reader ready %.3f seconds after launch", ProcessInfo.processInfo.systemUptime - ReaderDelegate.started)
+            // Restore selection after the list has committed the new rows.
+            try? await Task.sleep(for: .milliseconds(80))
+            guard !Task.isCancelled, !stopping else { return }
+            if selected == nil {
+                selected = books.first(where: { $0.id.uuidString == lastBook })?.id ?? books.first?.id
+            }
+#if !NATIVE_QUIT_TEST
+            setup = Offline.available && !onboard
+#endif
+            if let interrupted = try? ExportCheckpoint.load(library), let slot = books.firstIndex(where: { $0.id == interrupted.book }) {
+                selected = interrupted.book
+                books[slot].page = interrupted.page
+                exported = nil
+                problem = "Audiobook export interrupted on page \(interrupted.page+1). Open audiobook export to restart from this page. Check the destination before replacing it."
+                try? ExportCheckpoint.clear(library)
+            }
+            if daily {
+                Task {
+                    do {
+                        try await Task.detached(priority: .background) { [library, books, desk] in
+                            try Maintenance.daily(library, books: books, desk: desk)
+                        }.value
+                    } catch { problem = "Automatic backup: " + error.localizedDescription }
+                }
+            }
+        } catch { problem = "Library could not be opened: \(error.localizedDescription)"; return }
+        if bundled { status = "Local AI on demand" } else { await refresh() }
+    }
+
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
             LibraryPane(books: books, selected: $selected, desk: $desk, filter: $filter, query: $query,
@@ -332,51 +384,7 @@ struct Reader: View {
         .overlay { if appearance == "Sepia" { Color.orange.opacity(0.10).allowsHitTesting(false) } }
         .tint(contrast ? Color.accentColor : tint)
         .navigationTitle(index.map { books[$0].title } ?? "Ryzomatic")
-        .task {
-            do {
-                guard !ready else { return }
-                let begin = ProcessInfo.processInfo.systemUptime
-                let restored = try await Task.detached(priority: .userInitiated) { [library] in
-                    let lease = LibraryLease()
-                    try lease.claim(library.root)
-                    try QuitJournal.recover(library)
-                    return try (library.load(), Workspace.load(library), lease)
-                }.value
-                try Task.checkCancellation()
-                guard !stopping else { return }
-                lease = restored.2
-                NSLog("Library restored in %.3f seconds", ProcessInfo.processInfo.systemUptime - begin)
-                books = restored.0
-                desk = restored.1
-                if voice.hasPrefix("kokoro:") && !Speech.kokoro { voice = Speech.defaultVoice }
-                ready = true
-#if NATIVE_QUIT_TEST
-                NativeQuitProbe.ready = true
-#endif
-                NSLog("Reader ready %.3f seconds after launch", ProcessInfo.processInfo.systemUptime - ReaderDelegate.started)
-                selected = books.first(where: { $0.id.uuidString == lastBook })?.id ?? books.first?.id
-#if !NATIVE_QUIT_TEST
-                setup = Offline.available && !onboard
-#endif
-                if let interrupted = try? ExportCheckpoint.load(library), let slot = books.firstIndex(where: { $0.id == interrupted.book }) {
-                    selected = interrupted.book
-                    books[slot].page = interrupted.page
-                    exported = nil
-                    problem = "Audiobook export interrupted on page \(interrupted.page+1). Open audiobook export to restart from this page. Check the destination before replacing it."
-                    try? ExportCheckpoint.clear(library)
-                }
-                if daily {
-                    Task {
-                        do {
-                            try await Task.detached(priority: .background) { [library, books, desk] in
-                                try Maintenance.daily(library, books: books, desk: desk)
-                            }.value
-                        } catch { problem = "Automatic backup: " + error.localizedDescription }
-                    }
-                }
-            } catch { problem = "Library could not be opened: \(error.localizedDescription)"; return }
-            if bundled { status = "Local AI on demand" } else { await refresh() }
-        }
+        .task { await restoreLibrary() }
         .onChange(of: selected) { openBook() }
         .onChange(of: desk) {
             guard ready else { return }
@@ -438,7 +446,9 @@ struct Reader: View {
             }
         }
         .task(id: stopping ? [] : books.map(\.id)) {
-            if ready && !stopping { await indexLibrary() }
+            guard ready && !stopping else { return }
+            do { try await Task.sleep(for: .milliseconds(650)) } catch { return }
+            await indexLibrary()
         }
         .onChange(of: speech.failure) {
             if let error = speech.failure { problem = error; speech.failure = nil }
@@ -913,7 +923,7 @@ struct Reader: View {
                     Button("Start Ollama") { Task { await start() } }.disabled(starting)
                 }
                 HStack {
-                    Toggle(strict27 ? "Strict Academic Mode 2.7" : "Strict Academic Mode 2.6", isOn: $strict)
+                    Toggle(strict28 ? "Strict Academic Mode 2.8" : strict27 ? "Strict Academic Mode 2.7" : "Strict Academic Mode 2.6", isOn: $strict)
                         .disabled(task != nil)
                     Button { reliability = true } label: { Image(systemName: "chart.bar.xaxis") }
                         .help("Evidence reliability")

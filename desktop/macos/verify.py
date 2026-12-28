@@ -106,6 +106,7 @@ if __name__ == "__main__":
 
     def load(name):
         return json.loads(Path(__file__).with_name(name).read_text())
+    profiles = None
     science = load("science927.json")
     fit = load("confidence927.json")
     gate = load("answerability928.json")
@@ -115,17 +116,25 @@ if __name__ == "__main__":
     for line in sys.stdin.buffer:
         try:
             payload = json.loads(line)
-            strict27 = payload.get("strict27") is True
+            strict28 = payload.get("strict28") is True
+            strict27 = strict28 or payload.get("strict27") is True
+            if strict28 and profiles is None:
+                profiles = load("span931.json")
             if payload.get("screen"):
                 query = payload["query"]
                 result = [screen928(gate, query, text) if strict27 else preflight(query, text)
                           for text in payload["texts"]]
             elif "claim" in payload:
-                result = (classify(verifier,payload["claim"],payload["text"],science)
+                classifier = classify
+                if strict28:
+                    from evidence931 import classify as classifier
+                result = (classifier(verifier,payload["claim"],payload["text"],science)
                           if payload.get("scientific") else verifier.nli(payload["text"],payload["claim"]))
             else:
                 decide_policy = decide928 if strict27 else decide927
                 options = {"gate": gate} if strict27 else {}
+                if strict28:
+                    options["profiles"] = profiles
                 result = decide_policy(verifier, payload["query"], payload["texts"], payload.get("proposed", ""),
                                        fit, books=payload.get("books"), digests=payload.get("digests"),
                                        academic=payload.get("academic"), **options)

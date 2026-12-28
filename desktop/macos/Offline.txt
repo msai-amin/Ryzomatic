@@ -1,4 +1,12 @@
-Ryzomatic 0.9.3.0 PDF Studio | Test candidate | Apple Silicon | Built with Llama
+Ryzomatic 0.9.3.1 Research Accuracy | Test candidate | Apple Silicon | Built with Llama
+
+Strict Academic Mode 2.8 Preview is opt-in under Settings > Verification
+when Strict Academic Mode is enabled. Both readers run locally. Pro can
+consult the smaller reader on uncertain answers. The Spanish, English and
+other voices are unchanged; verification is experimental and English-first.
+Do not treat a confidence estimate or a located excerpt as proof.
+The Evaluation folder includes the replay for this edition, not a
+certification of the release. This build is ad-hoc signed, not notarized.
 
 Open Example.pdf and Revision.pdf in the reader. Open PDF Studio with
 Command-Option-Shift-P. Check individual cells against page 1 and animate the
@@ -26,7 +34,7 @@ Testing only. Strict Academic Mode 2.6 is optional. The reader can select a span
 
 Strict Academic Mode 2.7 Preview is opt-in. Its independent answerability score is experimental. Check both the selected answer and its evidence.
 Quantized DeBERTa-v3-large SQuAD2: Pro reader (Verifier/qa/LICENSE) and Standard 2.7 secondary verifier (Verifier/secondary/LICENSE).
-Standard reader: deepset/roberta-base-squad2, unchanged ONNX distribution https://huggingface.co/optimum/roberta-base-squad2 (CC BY 4.0 https://creativecommons.org/licenses/by/4.0/).
+Standard reader and Pro 2.8 secondary: deepset/roberta-base-squad2, unchanged ONNX distribution https://huggingface.co/optimum/roberta-base-squad2 (CC BY 4.0 https://creativecommons.org/licenses/by/4.0/).
 NLI: https://huggingface.co/cross-encoder/nli-deberta-v3-small (Apache 2.0, Verifier/nli/LICENSE).
 
 Reranking: cross-encoder/ms-marco-MiniLM-L6-v2 (Apache 2.0), ONNX conversion Xenova/ms-marco-MiniLM-L-6-v2 revision a09144355adeed5f58c8ed011d209bf8ee5a1fec, Hugging Face tokenizers 0.21.4. See Ranker/LICENSE.

@@ -523,7 +523,7 @@ import AVFoundation
             if CommandLine.arguments.contains("--narration") { return }
         }
         if let name = CommandLine.arguments.dropFirst().first {
-            let bundled = name == "--offline" || name == "--research" || name == "--models" || name == "--reviews"
+            let bundled = name == "--pdf931" || name == "--offline" || name == "--research" || name == "--models" || name == "--reviews"
             let client = Ollama(bundled: bundled)
             let server = bundled ? try await Offline.launch(home: root.appendingPathComponent("Test server")) : nil
             defer { if let server, server.isRunning, kill(server.processIdentifier, 0) == 0 { server.terminate() } }
@@ -534,6 +534,13 @@ import AVFoundation
                     if (try? await client.models())?.contains("llama3.2:1b") == true { break }
                 }
                 guard server?.isRunning == true else { throw LocalError("Bundled server failed") }
+                if name == "--pdf931" {
+                    precondition(Ollama.strict28)
+                    defer { OwnedWorkers.shared.shutdown() }
+                    try await Acceptance.papers(client, library: library)
+                    try await shutdown(server)
+                    return
+                }
                 if name == "--offline" {
                     if CommandLine.arguments.contains("--papers") {
                         try await Acceptance.papers(client, library: library)

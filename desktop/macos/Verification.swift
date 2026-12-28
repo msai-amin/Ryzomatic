@@ -73,18 +73,18 @@ extension CrossEncoder {
     }
 
     func classify(_ claim: String, evidence: String, scientific: Bool = false) throws -> InferenceScores {
-        let payload = try JSONSerialization.data(withJSONObject: ["scientific": scientific, "claim": String(claim.prefix(800)), "text": String(evidence.prefix(1800))])
+        let payload = try JSONSerialization.data(withJSONObject: ["strict28": Ollama.strict28, "scientific": scientific, "claim": String(claim.prefix(800)), "text": String(evidence.prefix(1800))])
         return try JSONDecoder().decode(InferenceScores.self, from: exchange(payload))
     }
 
     func preflight(_ query: String, _ candidates: [Evidence], strict27: Bool) throws -> [String] {
-        let payload: [String:Any] = ["screen":true, "strict27":strict27, "query":String(query.prefix(800)),
+        let payload: [String:Any] = ["screen":true, "strict28":Ollama.strict28, "strict27":strict27, "query":String(query.prefix(800)),
                                      "texts":candidates.prefix(10).map { String($0.quote.prefix(1800)) }]
         return try JSONDecoder().decode([String].self,from:exchange(JSONSerialization.data(withJSONObject:payload)))
     }
 
     func verify(_ question: String, candidates: [Evidence], proposal: String, strict27: Bool = false) throws -> (SpanDecision, InferenceScores) {
-        let payload: [String:Any] = ["query": String(question.prefix(800)), "proposed": proposal, "strict27":strict27,
+        let payload: [String:Any] = ["query": String(question.prefix(800)), "proposed": proposal, "strict28":Ollama.strict28, "strict27":strict27,
                                       "books": candidates.prefix(10).map { $0.book.uuidString },
                                       "academic": candidates.prefix(10).map { ["PDFKit","OCR"].contains($0.origin?.method ?? "") },
                                       "digests": candidates.prefix(10).map { $0.origin?.digest ?? "" },
@@ -103,7 +103,7 @@ extension Ollama {
                                    scores: nil, agreement: false, accepted: false, category: "Insufficient")]
             return result
         }
-        let strict27 = Self.strict && UserDefaults.standard.bool(forKey: "strictAcademic27")
+        let strict27 = Self.strict28 || Self.strict && UserDefaults.standard.bool(forKey: "strictAcademic27")
         let reasons = try await CrossEncoder.verifier.preflight(question, candidates, strict27: strict27)
         guard reasons.count == min(candidates.count, 10) else { throw LocalError("Incomplete premise check.") }
         let admissible = zip(candidates,reasons).compactMap { $1.isEmpty ? $0 : nil }
@@ -114,7 +114,8 @@ extension Ollama {
         guard candidates.prefix(10).indices.contains(decision.index) else { throw LocalError("Invalid verification source.") }
         var source = candidates[decision.index]
         if source.origin != nil && !decision.answer.isEmpty { source.mark(decision.answer, question:question) }
-        let accepted = !decision.answer.isEmpty && decision.answer == decision.span &&
+        let ambiguousAnchor = Self.strict28 && source.origin != nil && !decision.answer.isEmpty && source.literalRange == nil
+        let accepted = !ambiguousAnchor && !decision.answer.isEmpty && decision.answer == decision.span &&
             source.quote.prefix(1800).range(of: decision.answer, options: .literal) != nil
         if accepted {
             var sources = [source]
@@ -131,7 +132,7 @@ extension Ollama {
             let label = decision.category == "Corrected" ? "Correction: " : ""
             result = Finding(question: question, scope: scope, answer: label + decision.answer, sources: sources, direct: true)
         }
-        var reason = decision.reason
+        var reason = ambiguousAnchor ? "Answer repeated without a unique source location" : decision.reason
         for alternative in decision.alternatives ?? [] where candidates.prefix(10).indices.contains(alternative.index) {
             let e = candidates[alternative.index]
             if e.quote.contains(alternative.span) {
@@ -154,7 +155,7 @@ extension Ollama {
                                margin: decision.margin, scores: scores,
                                agreement: decision.generated == true && decision.extracted == true,
                                accepted: accepted, confidence: !accepted || decision.category == "Corrected" ? nil : decision.confidence, explanation: reason,
-                               audit: decision.audit, category: decision.category, signals: signals, origin: source.origin,
+                               audit: decision.audit, category: ambiguousAnchor ? "Ambiguous" : decision.category, signals: signals, origin: source.origin,
                                reviewSources: review)]
         return result
     }

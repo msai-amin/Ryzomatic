@@ -25,7 +25,7 @@ def admissible(q, text, span, *, extended=True):
     return polar_issue(q, span) or semantic_issue(q, text, span, sentence)
 
 
-def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader=None, academic=None, second=None):
+def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader=None, academic=None, second=None, profiles=None):
     if not texts or not q.strip():
         return refusal("No question or evidence")
     if any(items is not None and len(items) != len(texts) for items in (books, digests, academic)):
@@ -47,6 +47,14 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
         if reasons[i]:
             continue
         pred = reader if reader is not None and len(texts) == 1 else v.span(q, text)
+        key = domain(q, academic and academic[i])
+        if profiles:
+            from evidence931 import choose, challenge
+            alternative, scores = choose(q, text, proposal, pred, profiles[key])
+            if alternative is not pred and norm(alternative["span"]) == norm(proposal):
+                peer = second if second is not None else v.secondary(q, text)
+                if peer["margin"] > 0 and norm(peer["span"]) == norm(alternative["span"]):
+                    pred = alternative
         span, why = boundary(q, text, pred, proposal)
         issue = admissible(q, text, span) if span else why
         if issue:
@@ -56,7 +64,6 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
         x = features(q, text, proposal, pred)
         if x is None:
             continue
-        key = domain(q, academic and academic[i])
         profile = fit[key]
         protected = False
         if "fields" in gate:
@@ -67,6 +74,16 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
         else:
             probability, corroborated = score(v, q, text, proposal, pred, span, gate, second)
         audit.append(f"#{i+1} {key}: {why}; answerability {probability:.3f} vs {gate['cutoff']:.3f}")
+        if profiles:
+            quality = scores.get(span, 0.)
+            issue = challenge(v, q, text, pred, span, quality, gate["edition"] == "pro", second)
+            if issue:
+                reasons[i] = issue
+                audit.append(f"#{i+1} {issue}")
+                continue
+            if key == "science" and pred["margin"] >= profile["floor"]:
+                related = predict(profile["answerable"], x)
+                protected = protected or pred["margin"] >= 3 or related >= profile["minimum"]
         if probability < gate["cutoff"] and not protected:
             rejected.append((probability, i))
             continue
@@ -83,12 +100,18 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
             audit.append(f"#{i+1} explicit negation of the proposed answer")
             continue
         confidence = calibrated(predict(profile["rank"], x), profile["calibration"])
+        if profiles:
+            confidence = calibrated(quality, profiles[key]["curve"])
+            audit.append(f"#{i+1} 2.8 {key} reranked {len(scores)} candidates")
         pool.append(dict(index=i, span=span, margin=pred["margin"], reason=why,
                          extracted=span == pred["span"], generated=bool(proposal) and norm(proposal) == norm(span),
                          confidence=confidence, answerability=probability, relevance=x[8],
                          support=nli["entailment"], opposition=nli["contradiction"], **nli))
 
     conflict = next((i for i, reason in enumerate(reasons) if reason in CONTRADICTIONS), None)
+    if profiles and conflict is None:
+        conflict = next((i for i, reason in enumerate(reasons) if reason in
+                         {"Mismatched quantity qualifier", "Wrong study arm"}), None)
     if not pool:
         if conflict is not None:
             return refusal(reasons[conflict], conflict, "Contradicted", audit)

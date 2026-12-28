@@ -1,4 +1,4 @@
-# Ryzomatic for macOS 0.9.3.0 PDF Studio
+# Ryzomatic for macOS 0.9.3.1 Research Accuracy
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
@@ -12,10 +12,19 @@ From the repository root:
 The app is ad-hoc signed for the build machine, not notarized for distribution.
 Quit the app before replacing an installed copy.
 
+## Strict Academic Mode 2.8 preview
+
+Enable Strict Academic Mode in Settings and choose **2.8 Preview** in
+Verification. The 2.6 default and the 2.7 option remain available. This
+candidate adds span reranking, evidence checks for study arms and quantity
+qualifiers, a secondary reader on Pro, and domain-specific confidence
+estimates. Verification is experimental. Read the [0.9.3.1 acceptance
+report](ACCEPTANCE-0.9.3.1.md) before using it for research.
+
 ## PDF Studio
 
 **Test candidates, not a stable release.** Both offline arm64 editions
-include PDF Studio. See [acceptance results, known limits and checksums](ACCEPTANCE-0.9.3.0.md).
+include PDF Studio. See [earlier PDF Studio tests](ACCEPTANCE-0.9.3.0.md).
 Back up your library and quit the other edition before testing.
 
 Import `Example.pdf` and `Revision.pdf` from the disk image. With the first
@@ -260,7 +269,7 @@ On Apple Silicon, run `bash desktop/macos/offline-dmg.sh` from the repository ro
 The build host needs Homebrew Ollama, uv, jq, the standard llama3.2:1b model
 (ollama pull llama3.2:1b) and the environment from setup-piper.sh. The script
 fetches Ollama, Kokoro ONNX and the voice bank, verifies the runtime and
-model digests, and creates `.build/Ryzomatic-0.9.3.0-Standard-arm64-offline-rc.dmg`.
+model digests, and creates `.build/Ryzomatic-0.9.3.1-Standard-arm64-offline-rc.dmg`.
 The Manim build also needs `pkg-config` and a managed CPython 3.12. See
 [the build instructions](TESTING-VISUALIZATION.md) for runtime caching.
 For Research Pro, also run `ollama pull qwen3:8b`, then build with
