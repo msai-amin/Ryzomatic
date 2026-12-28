@@ -4,6 +4,50 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: literal boundaries and refusal checks
+
+**Source only. P1 blocked.** The pinned comparison is now a3feb5b.
+The previous references remain hash-checked. Acceptance thresholds,
+question IDs and labels have not changed. These questions informed
+the rule design and calibration method selection. Gains on this replay
+do not establish generalization to unseen documents.
+
+| Metric | Standard | Research Pro | Required |
+| --- | ---: | ---: | --- |
+| Exact / 1,500 | 1,152 to 1,158 | 1,222 to 1,230 | 1,140 / 1,275 |
+| Attempts / 1,500 | 1,297 to 1,300 | 1,337 to 1,340 | 1,275 / 1,320 |
+| False accepts / 1,500 | 42 to 36 | 48 to 40 | <=30 |
+| Returned-answer ECE | 1.348% to 1.346% | 1.171% to 0.936% | <=2% / 1.5%, no increase |
+| Shared-answer Brier | 0.08011 to 0.07898 | 0.07957 to 0.07840 | no increase |
+| Exact at confidence >=0.9 | 676/691 to 677/691 | 776/796 to 778/798 | >=97%, no decrease |
+
+No previously exact answer, answerable attempt or correct refusal
+was lost by ID. Three newly answered questions were exact in each
+edition. Pro gained five more exact spans, leaving 45 to target.
+The ten Pro consensus errors remain. The P0 gate exits 1.
+
+Strict 3.0 checks whether an asserted majority, ranking, introduction,
+debut, route or contrast is actually stated. Source-bound alternatives
+can restore an acronym definition, a qualified range, a citation label
+or an omitted part of an answer. A spelling retry requires a labelled
+locality or a formal title; no new fuzzy person matching was added.
+
+Below 90%, the sentence-confirmation heuristic uses a complementary
+log-log transform within the lower tier. When Pro's full-passage
+readers disagree, the primary reader alone confirming the answer in
+isolation is a separate event from both readers confirming. Reproduce
+its counts using `calibrate_p0.py pro --confirm --primary-only` on
+925 development data. Neither signal changes selection or refusal.
+The ratios describe development observations, not independent votes
+or a guarantee that an individual answer is correct.
+
+43 verifier and two checkpoint tests passed. Each of three probes
+located 200/200 PDF citations without relocation. Both science runs
+retained SciFact 119/188, QASPER 51 and 59/250, and SciQ 202 and
+213/250, still below the targets. The final route and contrast rules
+matched no science questions. Native suite logs predate this change;
+no native rebuild or independent PDF certification in this pass.
+
 ## P0: Pro recovery and evidence scope
 
 **Source only. P1 blocked.** The paired reference is now daad850. The

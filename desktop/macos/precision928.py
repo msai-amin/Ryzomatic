@@ -259,9 +259,12 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
                 p = specialist.tier_probability(p, reporting["tierOffsets"][int(p>=.9)])
             if p<.9 and originals[i]["margin"]>0 and best["span"]==originals[i]["span"]:
                 line,_ = evidence_unit(q,texts[i],best["span"])
-                if line != texts[i] and specialist.confirmed(v,q,line,best["span"]):
-                    p = specialist.confirmed_probability(p,gate["edition"],agrees)
-                    audit.append(f"#{i+1} both readers confirmed answer in isolation")
+                if line != texts[i]:
+                    primary,secondary = specialist.sentence_votes(v,q,line,best["span"])
+                    if primary and (secondary or (gate["edition"]=="pro" and not agrees)):
+                        p = specialist.confirmed_probability(p,gate["edition"],agrees,not secondary)
+                        voters = "both readers" if secondary else "primary reader alone"
+                        audit.append(f"#{i+1} {voters} confirmed answer in isolation")
             best["confidence"] = p
             audit.append(f"#{i+1} independent reader agreement: {agrees}")
     return dict(best, answer=best["span"], category=category,

@@ -16,9 +16,9 @@ from precision928 import decide928
 from verify import Verifier
 
 
-def confirmation_counts(ed):
+def confirmation_counts(ed,primary_only=False):
     """Reproduce the sentence-confirmation table using only 925 development."""
-    from evidence933 import confirmed
+    from evidence933 import sentence_votes
     from precision927 import evidence_unit
     roots = {"std":".build/921","pro":".build/922/proModels"}
     other = "std" if ed=="pro" else "pro"
@@ -38,7 +38,7 @@ def confirmation_counts(ed):
         agrees = peer["margin"]>0 and norm(peer["span"])==norm(span)
         offset = 0 if norm(span) in map(norm,r["gold"]) else 2
         row = counts[int(agrees)]
-        row[offset] += int(confirmed(v,r["q"],line,span))
+        row[offset] += int(sentence_votes(v,r["q"],line,span)==(True,not primary_only))
         row[offset+1] += 1
     return tuple(map(tuple,counts))
 
@@ -201,9 +201,12 @@ def fit(ed):
 
 if __name__ == "__main__":
     if "--confirm" in sys.argv:
-        from evidence933 import CONFIRMATION
-        counts = confirmation_counts(sys.argv[1])
+        from evidence933 import CONFIRMATION, PRO_PRIMARY_ONLY
+        single = "--primary-only" in sys.argv
+        counts = confirmation_counts(sys.argv[1],single)
         print(counts)
+        if single:
+            sys.exit(0 if sys.argv[1]=="pro" and counts[0]==PRO_PRIMARY_ONLY else 1)
         sys.exit(0 if counts == CONFIRMATION[sys.argv[1]] else 1)
     if "--fit" not in sys.argv:
         collect(sys.argv[1])

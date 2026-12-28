@@ -9,6 +9,56 @@ from evidence933 import premise, refine, classify, incomplete_number, insufficie
 
 
 class Strict30(unittest.TestCase):
+    def test_label_recovery(self):
+        from evidence933 import equivalent_question as retry
+        q = "When was Pinevill built?"
+        self.assertEqual(retry(q,"The town of Pineville was built in 1890."),
+                         "When was Pineville built?")
+        self.assertEqual(retry(q,"Pineville was built in 1890."),q)
+        self.assertEqual(retry(q,"The city of Pineville and town of Pinevilla."),q)
+        q = "Which ABC Class 2 standard applies?"
+        self.assertEqual(retry(q,"ABC Class II standard"),q.replace("2","II"))
+        self.assertEqual(retry(q,"ABC Class III standard"),q)
+        self.assertEqual(retry(q,"ABC Class II guideline"),q)
+
+    def test_evidence_strength(self):
+        from evidence933 import scope_mismatch
+        for q,weak,strong,span in [
+            ("Where do most people work?", "Many work in town.", "Most work in town.", "town"),
+            ("Which changes have the support of voters?", "Cuts must be supported by voters.",
+             "Cuts are supported by voters.", "Cuts"),
+            ("What did they introduce?", "They reinstated grants.", "They introduced grants.", "grants"),
+            ("What debuted in 2001?", "They built Atlas in 2001.", "Atlas debuted in 2001.", "Atlas"),
+            ("Which is the busiest rail station?", "West is the second busiest rail station.",
+             "West is the busiest rail station.", "West"),
+        ]:
+            with self.subTest(q=q):
+                self.assertTrue(scope_mismatch(q,weak,span,weak))
+                self.assertFalse(scope_mismatch(q,strong,span,strong))
+
+    def test_source_acronym(self):
+        phrase = "rapid eye movement (REM)"
+        pred = dict(span="REM", margin=9, alternatives=["REM",phrase],margins=[9,7])
+        def answer(text,draft):
+            return refine(Mock(),"What phase?",text,pred,{"REM":1,phrase:1},pred,draft)["span"]
+        self.assertEqual(answer(phrase,phrase),phrase)
+        self.assertEqual(answer("Only REM.",phrase),"REM")
+        self.assertEqual(answer(phrase,"REM"),"REM")
+
+    def test_corroborated_boundaries(self):
+        from evidence933 import corroborated_phrase
+        option = "identifies and repairs errors"
+        self.assertTrue(corroborated_phrase("What do reviewers do?", "repairs errors",option,option))
+        negative = "never identifies and repairs errors"
+        self.assertFalse(corroborated_phrase("What do reviewers do?", "repairs errors",negative,negative))
+        pred = dict(span="10-20",margin=8,alternatives=["10-20","about 10-20"],margins=[8,7])
+        def answer(margin):
+            return refine(Mock(),"How many?", "There were about 10-20 people.",pred,
+                          {"10-20":1,"about 10-20":1},dict(span="about 10-20",margin=margin),
+                          "10-20")["span"]
+        self.assertEqual(answer(6),"about 10-20")
+        self.assertEqual(answer(1),"10-20")
+
     def test_numeric_fragment(self):
         for value in ["3.14", "3,000", "13", "3rd"]:
             self.assertTrue(incomplete_number(value,"3"))
@@ -178,6 +228,39 @@ class Strict30(unittest.TestCase):
         self.assertTrue(scope_mismatch(q,line,"1998","The Beta protocol is open. "+line))
         self.assertFalse(scope_mismatch(q,line,"1998","The Alpha protocol is open. "+line))
 
+    def test_single_reader_reporting(self):
+        from evidence933 import sentence_votes,confirmed_probability
+        reader = Mock()
+        reader.span.return_value = dict(span="Rome",margin=5.)
+        reader.secondary.return_value = dict(span="Bari",margin=7.)
+        self.assertEqual(sentence_votes(reader,"Where?","Rome or Bari","Rome"),(True,False))
+        for ed,agrees in [("std",False),("std",True),("pro",True)]:
+            self.assertEqual(confirmed_probability(.6,ed,agrees,primary_only=True),.6)
+        self.assertLess(confirmed_probability(.89,"pro",False,primary_only=True),.9)
+        self.assertEqual(confirmed_probability(.91,"pro",False,primary_only=True),.91)
+
+    def test_route_and_contrast(self):
+        from evidence933 import scope_mismatch
+        route = "Via what route can data arrive?"
+        compare = "How are signals handled differently?"
+        weak = "When congested, signals may be delivered using an access scheme."
+        explicit = "When congested, signals may be delivered via path B instead of path A."
+        self.assertTrue(scope_mismatch(route,weak,"an access scheme",weak))
+        self.assertTrue(scope_mismatch(compare,weak,"using an access scheme",weak))
+        self.assertFalse(scope_mismatch(route,explicit,"path B",explicit))
+        self.assertFalse(scope_mismatch(compare,explicit,"via path B instead of path A",explicit))
+
+    def test_literal_source(self):
+        from evidence933 import literal_boundary
+        q = "From what does the mill get flour?"
+        self.assertTrue(literal_boundary(q,"It uses power to produce flour from wheat.",
+                                         "power","wheat","wheat",""))
+        self.assertFalse(literal_boundary(q,"It uses power. Others produce flour from wheat.",
+                                          "power","wheat","wheat",""))
+        q = "Which ABC article discusses voting?"
+        self.assertTrue(literal_boundary(q,"ABC article 7","7","ABC article 7","7","ABC article 7"))
+        self.assertFalse(literal_boundary(q,"XYZ article 7","7","XYZ article 7","7","XYZ article 7"))
+
     def test_sentence_confirmation(self):
         from evidence933 import confirmed,confirmed_probability
         reader = Mock()
@@ -194,6 +277,8 @@ class Strict30(unittest.TestCase):
                 self.assertEqual(confirmed_probability(.95,edition,agreed),.95)
                 self.assertEqual(confirmed_probability(.9,edition,agreed),.9)
                 self.assertLess(confirmed_probability(.89999,edition,agreed),.9)
+                self.assertLess(confirmed_probability(.87,edition,agreed),
+                                confirmed_probability(.89,edition,agreed))
                 self.assertGreater(confirmed_probability(.5,edition,agreed),.5)
 
     def test_corroboration(self):

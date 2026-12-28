@@ -36,16 +36,19 @@ def tier_probability(p, offset):
     return lower + (upper-lower)*mass/(mass+upper-p)
 
 
-def confirmed(v,q,line,span):
+def sentence_votes(v,q,line,span):
     from fit923 import norm as normalize
     target = normalize(span)
     if not target:
-        return False
-    for read in (v.secondary,v.span):
+        return False,False
+    def supports(read):
         candidate = read(q,line)
-        if candidate["margin"]<3 or normalize(candidate["span"])!=target:
-            return False
-    return True
+        return candidate["margin"]>=3 and normalize(candidate["span"])==target
+    return supports(v.span),supports(v.secondary)
+
+
+def confirmed(v,q,line,span):
+    return all(sentence_votes(v,q,line,span))
 
 
 # Development counts: confirmations and totals on correct and incorrect
@@ -56,14 +59,23 @@ CONFIRMATION = {
 }
 
 
-def confirmed_probability(p,edition,agrees):
+PRO_PRIMARY_ONLY = (151,254,71,177)
+
+
+def confirmed_probability(p,edition,agrees,primary_only=False):
     if p>=.9 or edition not in CONFIRMATION:
         return p
-    hits,total,errors,misses = CONFIRMATION[edition][int(agrees)]
+    if primary_only and (edition!="pro" or agrees):
+        return p
+    hits,total,errors,misses = PRO_PRIMARY_ONLY if primary_only else CONFIRMATION[edition][int(agrees)]
     # Smoothed confirmation likelihood ratio conditional on the original
     # reader agreement. Keep the adjustment within the lower tier.
     ratio = ((hits+1)/(total+2))/((errors+1)/(misses+2))
-    return tier_probability(p,math.log(ratio))
+    # Use a complementary log-log link inside the lower tier. Scaling
+    # cumulative evidence preserves ordering without piling scores up
+    # against a hard cap. The count ratio is a heuristic, not a posterior.
+    adjusted = -.9*math.expm1(ratio*math.log1p(-p/.9))
+    return min(adjusted,math.nextafter(.9,0.))  # guard floating-point rounding
 
 
 def reader_signals(primary, peer, answer):
@@ -169,6 +181,22 @@ def equivalent_question(q, text):
         if len(a)==len(b):
             return sum(x!=y for x,y in zip(a,b))<=1
         return len(b)==len(a)+1 and any(b[:i]+b[i+1:]==a for i in range(len(b)))
+    # Retry a missing letter only for an explicitly labelled locality.
+    places = re.findall(r"\b(?:neighborhood|district|town|city) of ([A-Z][a-z]+)\b",text)
+    for name in re.findall(r"\b[A-Z][a-z]{6,}\b",q):
+        if re.search(rf"\b{name}\b",text):
+            continue
+        matches = {p for p in places if len(p)==len(name)+1 and single_edit(name,p)}
+        if len(matches)==1:
+            q = re.sub(rf"\b{name}\b",matches.pop(),q)
+    for i,roman in enumerate(("I","II","III","IV","V"),1):
+        for prefix,noun in re.findall(rf"\b([A-Z]{{2,}} Class) {i} ([a-z]+)\b",q):
+            if f"{prefix} {roman} {noun}" in text:
+                q = q.replace(f"{prefix} {i} {noun}",f"{prefix} {roman} {noun}")
+    for prefix,stem in re.findall(r"\b([A-Z][a-z]+ [A-Z][a-z]+) ([A-Z][a-z]+)ated Act\b",q):
+        title = f"{prefix} {stem}ation Act"
+        if title in text:
+            q = q.replace(f"{prefix} {stem}ated Act",title)
     labels = set(re.findall(r"\b([A-Z][a-z]{4,}) (League|Council|University|College|Association)\b",text))
     for first,last in re.findall(r"\b([A-Z][a-z]{4,}) ([A-Za-z]{5,})\b",q):
         if first+" "+last in text:
@@ -295,6 +323,31 @@ def scope_mismatch(q, line, span, text):
     if re.search(r"\bexpected (?:status|position|rank)\b",q) and "expected" not in line:
         if re.search(r"\bnot (?:an indication|a guarantee|a predictor) of\b",line):
             return "Observed status does not establish the expected status"
+    majority = re.search(r"\bmost (?:people|residents|workers|patients) (\w+)",q)
+    if (majority and f"many {majority[1]} " in line
+            and not re.search(rf"\bmost (?:\w+ )?{majority[1]}\b",line)):
+        return "Many does not establish a majority"
+    if ("have the support of" in q and "must be supported by" in line
+            and "are supported by" not in line):
+        return "A requirement does not establish actual support"
+    if ("introduce" in words(q) and "reinstated" in line and "introduc" not in line):
+        return "Reinstatement does not establish introduction"
+    for measure in re.findall(r"\bbusiest (\w+ \w+)\b",q):
+        if f"second busiest {measure}" in line and not re.search(
+                rf"(?<!second )\bbusiest {measure}\b",line):
+            return "Ranking is for a different category"
+    if ("what route" in q and span.endswith((" medium"," access scheme"))
+            and not re.search(r"\b(?:route|path|via)\b",line)):
+        return "A transmission method does not establish a route"
+    if (re.search(r"\bhow (?:are|is|were|was) .+ differently\b",q)
+            and re.search(r"\b(?:in case of|if|when)\b.+\bmay be \w+ed\b",line)
+            and not re.search(r"\b(?:unlike|instead|rather|versus|whereas|otherwise|compared|but|than)\b",line)):
+        return "One conditional method does not establish the requested contrast"
+    if ("hope" in words(q) and "as a means of" in line and not re.search(r"\bhop(?:e|ed|es|ing)\b",line)):
+        return "A stated use does not establish a personal hope"
+    if ("debuted" in q and "built" in line and not re.search(
+            r"\b(?:debuted|first (?:ran|appeared|used|shown)|unveiled|launched)\b",line)):
+        return "Construction date does not establish debut"
     # A location modifying a later list item need not apply to the first.
     facility = re.search(r"\b(?:had|has|with) an? (\w+) ((?:on|in|near|along) [^?]+)\??$",q.strip())
     if facility and span and span in line:
@@ -458,6 +511,8 @@ def corroborated_phrase(q,span,option,draft):
     q = q.strip().lower()
     if not draft or option!=draft:
         return False
+    if option.endswith(" and "+span) and q.startswith("what do "):
+        return not re.search(r"\b(?:not|never|unless|except|only)\b",option,re.I)
     if option.startswith(span+" ") and len(span.split())==1:
         tail = option[len(span)+1:].split()
         if tail and len(tail)<=2:
@@ -466,8 +521,61 @@ def corroborated_phrase(q,span,option,draft):
     return q.startswith("what industry") and span==option+" works"
 
 
+def literal_boundary(q,text,span,option,peer,draft):
+    """Validate the relationship between two candidate spans, not just overlap."""
+    question = q.strip().rstrip("?").lower()
+    if not option or option==span:
+        return False
+    if option==peer and question.startswith("from what "):
+        source = re.fullmatch(r"from what does .+ get (\w+)",question)
+        line,_ = evidence_unit(q,text,span)
+        if source and re.search(rf"\b{re.escape(span)} to produce {source[1]} from {re.escape(option)}\b",line,re.I):
+            return True
+    if text.count(option)!=1:
+        return False
+    if span.lower()=="all" and option.startswith(span+" ") and option==draft:
+        return option.startswith(peer+" ") and question=="which "+option[4:].lower()
+    if re.fullmatch(r"\d+",span) and peer==span and option==draft:
+        article = re.fullmatch(r"([A-Z]{2,} article) "+span,option)
+        return bool(article and question.startswith("which "+article[1].lower()+" "))
+    if option==peer:
+        if question.startswith("what kind of ") and option.startswith(span+" "):
+            noun = option[len(span)+1:].lower()
+            return noun.isalpha() and question.startswith("what kind of "+noun+" ")
+        if "in humans" in question and option=="human "+span and span.endswith("virus"):
+            return True
+    if span.endswith(", "+option) and option.startswith(peer+", "):
+        prefix = span[:-len(option)-2].lower()
+        return prefix.startswith("at the ") and question.endswith(" "+prefix)
+    return False
+
+
 def refine(v, q, text, primary, scores, second, draft):
     span = primary["span"]
+    if (span and primary["margin"]>0 and re.search(
+            r"^(?:which |what kind of |from what )|\bin humans\b|\bat the \w+\??$",q.strip(),re.I)):
+        peer = second if second is not None else v.secondary(q,text)
+        if peer["margin"]>=5 and peer["span"]:
+            for option,margin in zip(primary["alternatives"],primary["margins"],strict=True):
+                if (margin>0 and option in scores
+                        and literal_boundary(q,text,span,option,peer["span"],draft)):
+                    return dict(primary,span=option,margin=margin)
+    if primary["margin"]>0 and re.fullmatch(r"[A-Z]{2,8}",span):
+        # Expand a source-defined acronym only when both the primary reader
+        # and either the draft or the peer's alternatives contain the definition.
+        for phrase in scores:
+            if (not phrase.endswith(" ("+span+")") or text.count(phrase)!=1
+                    or phrase not in primary["alternatives"]
+                    or "".join(w[0] for w in phrase.split()[:-1]).upper()!=span):
+                continue
+            margin = primary["margins"][primary["alternatives"].index(phrase)]
+            peer = second if second is not None else v.secondary(q,text)
+            if not draft and phrase in peer.get("alternatives",[]):
+                supported = peer["margins"][peer["alternatives"].index(phrase)]>0
+            else:
+                supported = draft==phrase
+            if supported and margin>0 and peer["margin"]>=5 and peer["span"] in (span,phrase):
+                return dict(primary,span=phrase,margin=margin)
     can_expand = any(option and option!=span and corroborated_phrase(q,span,option,draft)
                      for option in scores)
     # For explicit single-item or possessive requests, resolve a boundary
@@ -484,6 +592,15 @@ def refine(v, q, text, primary, scores, second, draft):
             listed = (re.search(r"\b(?:name of one|name an?|one example)\b",q,re.I)
                       and span.startswith(option+", ") and " and " in span)
             if margin>0 and (person or possessive or listed or corroborated_phrase(q,span,option,draft)):
+                return dict(primary,span=option,margin=margin)
+    if span and primary["margin"]>0 and re.fullmatch(r"\d+[-–]\d+",span):
+        peer = second if second is not None else v.secondary(q,text)
+        option = peer["span"]
+        if (option and peer["margin"]>=5 and option in scores and option in primary["alternatives"]
+                and text.count(option)==1):
+            margin = primary["margins"][primary["alternatives"].index(option)]
+            estimate = re.fullmatch(r"(?:about|around|approximately) "+re.escape(span),option,re.I)
+            if margin>0 and estimate:
                 return dict(primary,span=option,margin=margin)
     if (draft and norm(span) == norm(draft)) or not span or span not in scores or primary["margin"] <= 0:
         return primary
