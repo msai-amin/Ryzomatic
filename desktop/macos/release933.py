@@ -1,5 +1,6 @@
 """Fail closed: report replay gains, misses and required independent evidence."""
 import csv
+import hashlib
 import json
 import re
 import sys
@@ -8,6 +9,23 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import benchmark933
+
+
+# Frozen 3b64da1 trial outcomes. Calibration may change only probabilities,
+# never the six recovered exact answers, eleven refusals or high-tier members.
+TRIAL_DECISIONS = {
+    "std":"6b9f7e9ccac17df438177ad33a2c8c0ec6aea349a478ee7af0cfde8b9f8b096a",
+    "pro":"3ea2ff4ecf60f685dbf81189882b85a3e1de21ab102714b29e0cc41360e0d990",
+}
+
+
+def decision_digest(records):
+    digest = hashlib.sha256()
+    for row in records:
+        fields = [row[k] for k in ("id","exact","refused","category","trace")]
+        fields.append(str(int(float(row["confidence"])>=.9)))
+        digest.update((",".join(fields)+"\n").encode())
+    return digest.hexdigest()
 
 
 def rows(name):
@@ -19,7 +37,9 @@ def evaluate(ed):
     return all([compare(ed, ref, science) for ref, science in [("932","932"), ("931","931"), ("928d","927")]])
 
 
-def compare(ed, ref, science_ref, *, p0=False, review=False):
+def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False):
+    if calibrated and not review:
+        raise ValueError("Calibration experiments require review mode")
     if review:
         if not p0:
             raise ValueError("Review requires a paired P0 reference")
@@ -35,7 +55,7 @@ def compare(ed, ref, science_ref, *, p0=False, review=False):
 
     prior = rows(f"results{ref}-{ed}.csv")
     root = Path(".build/933")
-    prefix = "review" if review else "p0"
+    prefix = "reliability" if calibrated else "review" if review else "p0"
     new = rows(root/f"{prefix}-{ed}.csv" if p0 else f"results933-{ed}.csv")
     if p0:
         import checkpoint933
@@ -107,6 +127,7 @@ def compare(ed, ref, science_ref, *, p0=False, review=False):
             gate("consensus retention", f"resolved {len(old-remaining)}, introduced {len(remaining-old)}",
                  len(old)==10 and not remaining-old)
     if review:
+        gate("trial outcomes and high-tier membership",len(new),decision_digest(new)==TRIAL_DECISIONS[ed])
         return passed
     science = rows(root/f"p0-science-{ed}.csv" if p0 else f"science933-{ed}.csv")
     reference = rows(f"science{science_ref}-{ed}.csv")

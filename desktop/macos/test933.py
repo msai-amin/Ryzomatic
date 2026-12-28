@@ -228,6 +228,23 @@ class Strict30(unittest.TestCase):
         self.assertTrue(scope_mismatch(q,line,"1998","The Beta protocol is open. "+line))
         self.assertFalse(scope_mismatch(q,line,"1998","The Alpha protocol is open. "+line))
 
+    def test_reliability_tiers(self):
+        from reliability933 import adjust,metrics,offsets
+        for delta in (-4.,4.):
+            scores = [0.,.2,.8,.8999999999999999,.9,.92,1.]
+            adjusted = [adjust(p,[delta,delta]) for p in scores]
+            self.assertEqual(sorted(adjusted),adjusted)
+            self.assertEqual([p>=.9 for p in scores],[p>=.9 for p in adjusted])
+        with self.assertRaises(ValueError):
+            adjust(float("nan"),[0.,0.])
+        with self.assertRaises(ValueError):
+            offsets([("a",.6,1)])
+        rows = [("a",.6,0),("b",.95,1)]*5
+        fit = offsets(rows)
+        self.assertLess(fit[0],0)
+        self.assertGreater(fit[1],0)
+        self.assertLess(metrics(rows,fit)[1],metrics(rows)[1])
+
     def test_measurement_and_subject(self):
         from review933 import relation_issue as scope_mismatch
         cases = [

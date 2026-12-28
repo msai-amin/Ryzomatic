@@ -11,6 +11,14 @@ import checkpoint933 as gate
 
 
 class Checkpoint(unittest.TestCase):
+    def test_decision_pin(self):
+        from release933 import decision_digest
+        row = dict(id="a",exact="1",refused="0",category="Supported",trace="1",confidence=".85")
+        reference = decision_digest([row])
+        self.assertEqual(reference,decision_digest([dict(row,confidence=".89")]))
+        for change in ({"confidence":".90"},{"exact":"0"},{"refused":"1"},{"id":"b"}):
+            self.assertNotEqual(reference,decision_digest([{**row,**change}]))
+
     def test_review_coverage(self):
         review = (gate.BASE/"REVIEW-1808f41.md").read_text().splitlines()
         rows = [[field.strip() for field in line.strip("|").split("|")]

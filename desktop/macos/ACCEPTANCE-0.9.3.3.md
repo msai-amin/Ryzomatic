@@ -4,6 +4,36 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: calibration retention after 3b64da1
+
+**Not promoted.** The trial retains the six Pro exact recoveries, 11
+corrected refusals and all high-tier memberships. The paired check
+now pins ordered IDs, exact/refusal outcomes, categories, traces and
+the 90% tier flag. The trial remains separate from desktop behavior.
+
+| Returned-answer ECE | Standard | Pro |
+| --- | ---: | ---: |
+| Required: no worse than 1808f41 | 1.346% | 0.936% |
+| Unmodified offline trial | 1.577% | 1.479% |
+| Historical tier adjustment (rejected) | 4.350% | 5.058% |
+
+Run `reliability933.py EDITION` for std and pro with the local model
+runtime, then `reliability933.py EDITION --report` after generating
+the review CSVs. The first step collects 2,000 frozen questions from
+924 and 1,000 from 923 per edition. Question IDs are disjoint from
+925 and 926, but the source articles overlap. The second fits two
+regularized within-tier offsets on 924, validates on 923 and tests
+the pinned trial without modifying its CSV. Exit 1 blocks promotion.
+
+On 923 the adjustment decreased ECE from 3.558% to 3.347% Standard
+and from 3.254% to 2.502% Pro, but Pro Brier worsened from 0.09280
+to 0.09319. Below 90%, forecasts on the pooled historical questions
+exceeded actual accuracy by 6.01 and 6.47 percentage points. The
+review replay was mostly underconfident. A diagnostic applying
+shrunken per-decile corrections only where both older sets agreed on
+the residual sign also regressed (4.19% and 4.03% replay ECE).
+Neither method ships. Do not derive offsets from 926 outcomes.
+
 ## P0: review of 1808f41
 
 **P1 blocked.** The default verifier stays on the pinned 1808f41
