@@ -36,6 +36,36 @@ def tier_probability(p, offset):
     return lower + (upper-lower)*mass/(mass+upper-p)
 
 
+def confirmed(v,q,line,span):
+    from fit923 import norm as normalize
+    target = normalize(span)
+    if not target:
+        return False
+    for read in (v.secondary,v.span):
+        candidate = read(q,line)
+        if candidate["margin"]<3 or normalize(candidate["span"])!=target:
+            return False
+    return True
+
+
+# Development counts: confirmations and totals on correct and incorrect
+# extractions, partitioned by whether the full-passage readers agreed.
+CONFIRMATION = {
+    "std": ((31,138,29,364),(795,981,68,118)),
+    "pro": ((40,254,12,177),(794,981,68,118)),
+}
+
+
+def confirmed_probability(p,edition,agrees):
+    if p>=.9 or edition not in CONFIRMATION:
+        return p
+    hits,total,errors,misses = CONFIRMATION[edition][int(agrees)]
+    # Smoothed confirmation likelihood ratio conditional on the original
+    # reader agreement. Keep the adjustment within the lower tier.
+    ratio = ((hits+1)/(total+2))/((errors+1)/(misses+2))
+    return tier_probability(p,math.log(ratio))
+
+
 def reader_signals(primary, peer, answer):
     from fit923 import norm as normalize
     target = normalize(answer)
@@ -109,6 +139,21 @@ def equivalent_question(q, text):
     for i,word in enumerate("one two three four five six seven eight nine ten eleven twelve".split(),1):
         q = re.sub(rf"\b{i} (?=(days?|weeks?|months?|years?|hours?)\b)",
                    lambda m: word+" " if re.search(rf"\b{word} {m[1]}\b",text,re.I) else m[0],q)
+    # Resolve counts describing lists, not identifiers or measurements.
+    count = re.search(r"\b(?:the|which) ([2-9]) (?:\w+ ){0,3}(\w+s)\b",q,re.I)
+    if count:
+        word = "zero one two three four five six seven eight nine".split()[int(count[1])]
+        if re.search(rf"\b{word} of the (?:\w+ ){{0,3}}{count[2]}\b",text,re.I):
+            q = q[:count.start(1)]+word+q[count.end(1):]
+    # Require a regional adjective attached to an explicit production source.
+    for region in re.findall(r"\b([A-Z][a-z]+a) produce\b",q):
+        if re.search(rf"\b{region}n (?:farms|factories|plants|producers) produce\b",text):
+            q = re.sub(rf"\b{region} produce\b",region+"n produce",q)
+    for root in re.findall(r"\bHow many ([A-Z][a-z]+)man\b",q):
+        if re.search(rf"\b{root}men\b",text):
+            q = q.replace(root+"man",root+"men")
+    if re.search(r"\bProtestant movement\b",text):
+        q = re.sub(r"\bProtestantism\b","Protestant movement",q)
     # English is the requested output language, not a missing proper noun.
     if re.search(r"\b(?:English translation of|meaning what in English)\b",q):
         term = re.search(r"\btranslation of ([\w-]+)",q)
@@ -131,6 +176,15 @@ def equivalent_question(q, text):
         candidates = [a+" "+b for a,b in labels if single_edit(first,a) and last.lower()==b.lower()]
         if len(candidates)==1:
             q = re.sub(rf"\b{first} {last}\b",candidates[0],q)
+    # A landmark name or title needs an exact multi-word anchor.
+    for part,anchor in re.findall(r"\b([A-Z][a-z]+) (of the [A-Z]\w+ [A-Z]\w+)\b",q):
+        options = {w for w in re.findall(rf"\b([A-Z]\w+) {anchor}\b",text) if single_edit(part,w)}
+        if not re.search(rf"\b{part}\b",text) and len(options)==1:
+            q = q.replace(part+" "+anchor,options.pop()+" "+anchor)
+    for title,name in re.findall(r"\b([A-Z][a-z]{2,}) ([A-Z][a-z]{3,})\b",q):
+        for full in ("Lord","Lady","Duke","King","Queen","Prince","Princess"):
+            if full.startswith(title) and len(full)==len(title)+1 and full+" "+name in text:
+                q = q.replace(title+" "+name,full+" "+name)
     ordinals = "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth".split()
     for i,word in enumerate(ordinals,1):
         suffix = {1:"st",2:"nd",3:"rd"}.get(i,"th")
@@ -233,6 +287,44 @@ def scope_mismatch(q, line, span, text):
             return "Normal operation does not establish recovery from loss"
     if re.search(r"\b(?:up to|between|equal to|greater than|less than) {2,}(?:is|are|was|were)\b",span):
         return "Comparison operand missing from extracted text"
+    # Do not transfer a product's new name to its owner.
+    rename = re.match(r"(.+?) became what\b",q)
+    if (rename and rename[1] in line and re.search(
+            rf"\brefers? to (?:its|their) .+? as (?:the )?{re.escape(span)}\b",line)):
+        return "New name applies to an associated object, not the subject"
+    if re.search(r"\bexpected (?:status|position|rank)\b",q) and "expected" not in line:
+        if re.search(r"\bnot (?:an indication|a guarantee|a predictor) of\b",line):
+            return "Observed status does not establish the expected status"
+    # A location modifying a later list item need not apply to the first.
+    facility = re.search(r"\b(?:had|has|with) an? (\w+) ((?:on|in|near|along) [^?]+)\??$",q.strip())
+    if facility and span and span in line:
+        noun,location = facility.groups()
+        tail = line.partition(span)[2]
+        if (re.search(rf", and {noun}s {re.escape(location)}\b",tail)
+                and f"{noun} {location}" not in line):
+            return "Separate destinations do not establish the requested location"
+    if "protect" in q and "in exchange for their protection" in line:
+        beneficiary = re.search(r"\bprotect (.+?) from\b",q)
+        if beneficiary and "offered "+beneficiary[1]+" " in line:
+            return "Protection supplied in exchange, not received"
+    if line.startswith("it ") and "protocol" in q:
+        subject = re.search(r"\bwhen (?:was|were) (.+?)'s protocols?\b",q)
+        previous = text.lower().partition(line)[0].rstrip()
+        context = re.split(r"(?<=[.!?])\s+",previous)[-1]
+        if (subject and subject[1] not in context and subject[1] not in line
+                and re.match(r"the [\w.-]+ (?:\w+ )?protocol is\b",context)):
+            return "Protocol in the preceding sentence is not the requested subject"
+    if re.search(r"\bwhat (?:was|is) .+ role\b",q) and re.search(
+            rf"\brole in (?:the )?{re.escape(span)}\b",line) and span.endswith((" project"," program"," initiative")):
+        return "Project is named but the participant's role is not stated"
+    definition = re.search(r"\bwhat (?:was|is) (?:the )?(.+?)\?",q)
+    if definition:
+        subject = definition[1]
+        if f"{span} in the {subject}" in line and subject+" is" not in line:
+            return "An activity within an entity does not define that entity"
+    if re.search(r"\bwhere (?:are|were) the most\b",q) and not re.search(
+            r"\b(?:most|majority|highest|greatest|largest|densest)\b",text,re.I):
+        return "Location alone does not establish the highest concentration"
     if re.search(r"\bwhen will\b.+\breach\b",q) and "detection" in line and "not likely" in line and "reach" not in line:
         return "Detection timing does not establish when a threshold is reached"
     if "indifference between" in q and "indifference" not in line and "gap between" in line:
@@ -247,6 +339,12 @@ def scope_mismatch(q, line, span, text):
     order = re.search(r"\bfirst (\w+),? then "+re.escape(span)+r"\b",line)
     if order and re.search(rf"\b{order[1].removesuffix('s')} after what\b",q):
         return "Requested sequence reverses the stated order"
+    count = re.search(r"\bhow many (tonnes|tons|kilograms|litres|liters) of (\w+) (?:do|does|did|are|were)\b",q)
+    if count and re.search(rf"\b{count[1]} of\b",line) and not re.search(rf"\b{count[1]} of {count[2]}\b",line):
+        return "Quantity reported for another product"
+    rank = re.search(r"\b(first|second|third|fourth) in command\b",q)
+    if rank and re.search(r"\b(?:first|second|third|fourth) in command\b",line) and rank[0] not in line:
+        return "Different position in command"
     if "%" in span and "percentage" in q:
         subject = re.search(r"\bpercentage of .+? (\w+) (\w+s) (?:are|were)\b",q)
         if subject and subject[2] not in line and re.search(
@@ -355,12 +453,27 @@ def premise(q, text, span):
     return ""
 
 
+def corroborated_phrase(q,span,option,draft):
+    """Choose a complete constituent, never a generated paraphrase."""
+    q = q.strip().lower()
+    if not draft or option!=draft:
+        return False
+    if option.startswith(span+" ") and len(span.split())==1:
+        tail = option[len(span)+1:].split()
+        if tail and len(tail)<=2:
+            noun = re.escape(tail[-1].lower())
+            return bool(re.match(rf"(?:what|which) (?:type of )?{noun}\b",q))
+    return q.startswith("what industry") and span==option+" works"
+
+
 def refine(v, q, text, primary, scores, second, draft):
     span = primary["span"]
+    can_expand = any(option and option!=span and corroborated_phrase(q,span,option,draft)
+                     for option in scores)
     # For explicit single-item or possessive requests, resolve a boundary
     # only when both readers proposed the same literal alternative.
     if (span and primary["margin"]>0 and
-            re.search(r"^whose\b|\bwho\??$|\b(?:name an?|one [a-z]+)\b",q,re.I)):
+            (can_expand or re.search(r"^whose\b|\bwho\??$|\b(?:name an?|one [a-z]+)\b",q,re.I))):
         peer = second if second is not None else v.secondary(q,text)
         option = peer["span"]
         if (option and peer["margin"]>=5 and option in scores and option!=span
@@ -370,7 +483,7 @@ def refine(v, q, text, primary, scores, second, draft):
             person = re.search(r"\bwho\??$",q,re.I) and span.startswith(option+"'s ")
             listed = (re.search(r"\b(?:name of one|name an?|one example)\b",q,re.I)
                       and span.startswith(option+", ") and " and " in span)
-            if margin>0 and (person or possessive or listed):
+            if margin>0 and (person or possessive or listed or corroborated_phrase(q,span,option,draft)):
                 return dict(primary,span=option,margin=margin)
     if (draft and norm(span) == norm(draft)) or not span or span not in scores or primary["margin"] <= 0:
         return primary

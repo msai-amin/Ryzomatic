@@ -16,6 +16,33 @@ from precision928 import decide928
 from verify import Verifier
 
 
+def confirmation_counts(ed):
+    """Reproduce the sentence-confirmation table using only 925 development."""
+    from evidence933 import confirmed
+    from precision927 import evidence_unit
+    roots = {"std":".build/921","pro":".build/922/proModels"}
+    other = "std" if ed=="pro" else "pro"
+    peers = {r["key"]:r["reader"] for r in history(other)}
+    excluded = set(load("questions926.json"))
+    if not peers or excluded.intersection(peers):
+        raise ValueError("Invalid development split")
+    v = Verifier(roots[ed])
+    v.models["secondary"] = Verifier(roots[other]).models["qa"]
+    counts = [[0]*4 for _ in range(2)]
+    for r in history(ed):
+        primary,peer = r["reader"],peers[r["key"]]
+        span = primary["span"]
+        line,_ = evidence_unit(r["q"],r["context"],span)
+        if not span or line==r["context"] or primary["margin"]<=0:
+            continue
+        agrees = peer["margin"]>0 and norm(peer["span"])==norm(span)
+        offset = 0 if norm(span) in map(norm,r["gold"]) else 2
+        row = counts[int(agrees)]
+        row[offset] += int(confirmed(v,r["q"],line,span))
+        row[offset+1] += 1
+    return tuple(map(tuple,counts))
+
+
 def collect(ed):
     excluded = set(load("questions926.json"))
     rows = list(history(ed))
@@ -173,6 +200,11 @@ def fit(ed):
 
 
 if __name__ == "__main__":
+    if "--confirm" in sys.argv:
+        from evidence933 import CONFIRMATION
+        counts = confirmation_counts(sys.argv[1])
+        print(counts)
+        sys.exit(0 if counts == CONFIRMATION[sys.argv[1]] else 1)
     if "--fit" not in sys.argv:
         collect(sys.argv[1])
     fit(sys.argv[1])

@@ -133,6 +133,76 @@ class Strict30(unittest.TestCase):
             result = refine(Mock(),q,max(span,alt,key=len),pred,{span:.8,alt:.7},dict(span=alt,margin=8.),"")
             self.assertEqual(result["span"],alt)
 
+    def test_list_and_title_variants(self):
+        from evidence933 import equivalent_question
+        q = "Which 3 major libraries are open?"
+        self.assertIn("three",equivalent_question(q,"These are three of the major libraries."))
+        self.assertEqual(equivalent_question(q,"Three of the museums are open."),q)
+        self.assertIn("Lord Hale",equivalent_question("Who assisted Lor Hale?","Lord Hale arrived."))
+        self.assertEqual(equivalent_question("Who assisted Lor Hale?","Lord Hall arrived."),"Who assisted Lor Hale?")
+
+    def test_quantity_binding(self):
+        from evidence933 import scope_mismatch
+        q = "How many tonnes of pears did they ship?"
+        self.assertTrue(scope_mismatch(q,"They shipped ten tonnes of apples.","ten",""))
+        self.assertFalse(scope_mismatch(q,"They shipped ten tonnes of pears.","ten",""))
+        self.assertFalse(scope_mismatch("How many tonnes of fine sand were delivered?",
+                                       "They delivered ten tonnes of sand.","ten",""))
+        self.assertTrue(scope_mismatch("Who was second in command?",
+                                       "Kim was third in command.","Kim",""))
+
+    def test_destination_binding(self):
+        from evidence933 import scope_mismatch
+        q = "Which town had a station on the coast?"
+        weak = "The route reached Linden, and stations on the coast."
+        strong = "Linden had a station on the coast, and stations on the coast closed early."
+        self.assertTrue(scope_mismatch(q,weak,"Linden",weak))
+        self.assertFalse(scope_mismatch(q,strong,"Linden",strong))
+
+    def test_role_binding(self):
+        from evidence933 import scope_mismatch
+        self.assertTrue(scope_mismatch("What was Jo's role?",
+                        "Jo's role in the lake project began in May.","lake project",""))
+        self.assertFalse(scope_mismatch("What was Jo's role?",
+                         "Jo directed the lake project.","directed",""))
+        self.assertTrue(scope_mismatch("Where are the most houses?",
+                        "Houses are near the port.","near the port","Houses are near the port."))
+
+    def test_owner_and_pronoun(self):
+        from evidence933 import scope_mismatch
+        q = "Acme became what in 2011?"
+        self.assertTrue(scope_mismatch(q,"Acme refers to its service as Stream.","Stream",""))
+        self.assertFalse(scope_mismatch(q,"Acme became Stream in 2011.","Stream",""))
+        q = "When was Alpha's protocol used?"
+        line = "It was used in 1998."
+        self.assertTrue(scope_mismatch(q,line,"1998","The Beta protocol is open. "+line))
+        self.assertFalse(scope_mismatch(q,line,"1998","The Alpha protocol is open. "+line))
+
+    def test_sentence_confirmation(self):
+        from evidence933 import confirmed,confirmed_probability
+        reader = Mock()
+        reader.secondary.return_value = dict(span="Berlin",margin=4.)
+        reader.span.return_value = dict(span="Paris",margin=6.)
+        self.assertFalse(confirmed(reader,"Where?","Berlin or Paris","Paris"))
+        reader.secondary.return_value = dict(span="Paris",margin=.5)
+        self.assertFalse(confirmed(reader,"Where?","Paris","Paris"))
+        reader.secondary.return_value = dict(span="Paris",margin=7.)
+        self.assertTrue(confirmed(reader,"Where?","Paris","Paris"))
+        self.assertFalse(confirmed(reader,"Where?","The","The"))
+        for edition in ("std","pro"):
+            for agreed in (True,False):
+                self.assertEqual(confirmed_probability(.95,edition,agreed),.95)
+                self.assertEqual(confirmed_probability(.9,edition,agreed),.9)
+                self.assertLess(confirmed_probability(.89999,edition,agreed),.9)
+                self.assertGreater(confirmed_probability(.5,edition,agreed),.5)
+
+    def test_corroboration(self):
+        from evidence933 import corroborated_phrase
+        q = "Which branch made the ruling?"
+        self.assertTrue(corroborated_phrase(q,"civil","civil branch","civil branch"))
+        self.assertFalse(corroborated_phrase(q,"civil","civil branch","civil case"))
+        self.assertFalse(corroborated_phrase(q,"civil","civil court","civil court"))
+
     def test_written_types(self):
         from evidence933 import written_quantity
         for q,span in [("How many visits?","eleven"),("How much more?","fifty percent"),

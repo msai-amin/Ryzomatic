@@ -54,6 +54,9 @@ def replay(ed, preview=False, strict29=False, strict30=False, output=None):
     drafts = load(BASE / f"frozen/{model}.json")
     pages = [p for a in load(BASE / "dev-v2.0.json")["data"] for p in a["paragraphs"]]
     v = Verifier(".build/921" if ed == "std" else ".build/922/proModels", ".build/ranker92")
+    if strict30:
+        peer_root = ".build/921" if ed=="pro" else ".build/922/proModels"
+        v.models["secondary"] = Verifier(peer_root).models["qa"]
     target = Path(f"results928d-{ed}.csv")
     profiles = None
     if preview:

@@ -4,6 +4,47 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: Pro recovery and evidence scope
+
+**Source only. P1 blocked.** The paired reference is now daad850. The
+thresholds are unchanged. Error analysis used the replay questions, so
+these are regression results, not independent estimates of accuracy.
+
+Strict 3.0 checks which entity, quantity or list item a statement
+describes. It can recover a literal phrase boundary when both readers
+support the alternative and the draft matches it. No generated text
+is substituted for source evidence.
+
+For unchanged primary spans below 90% confidence, both readers can
+confirm the extraction on the isolated evidence sentence. Confirmation
+adjusts reported confidence within that tier only. It does not change
+the selected answer or refusal. Reproduce the smoothed likelihood
+ratio inputs from the separate 925 development split with
+`calibrate_p0.py std --confirm` and `calibrate_p0.py pro --confirm`.
+This is a heuristic; the readers are not independent.
+
+| Metric | Standard | Research Pro | Required |
+| --- | ---: | ---: | --- |
+| Exact / 1,500 | 1,146 to 1,152 | 1,211 to 1,222 | 1,140 / 1,275 |
+| Attempts / 1,500 | 1,290 to 1,297 | 1,330 to 1,337 | 1,275 / 1,320 |
+| False accepts | 49 to 42 | 56 to 48 | <=30 |
+| Returned-answer ECE | 1.430% to 1.348% | 1.190% to 1.171% | <=2% / 1.5%, no increase |
+| Shared-answer Brier | 0.08245 to 0.08221 | 0.08462 to 0.08223 | no increase |
+| Exact at confidence >=0.9 | 672/687 to 676/691 | 769/789 to 776/796 | >=97%, no decrease |
+
+No prior exact answers, answerable attempts or correct refusals lost
+by ID. Pro recovered seven exact attempts and four span boundaries;
+53 more exact answers are needed. Ten Pro consensus errors remain.
+SciFact (119/188 both), QASPER (51 and 59/250), and SciQ (202 and
+213/250) were unchanged and below target. Independent PDF review is
+incomplete. The P0 gate correctly exits 1.
+
+36 verifier and two checkpoint tests passed. Three PDF probes each
+located 200/200 citations without relocation. Both native overlays
+passed strict, small and corpus checks before the final destination
+scope change; unit tests, probes, science and paired replays were
+repeated after it. No installers rebuilt.
+
 ## P0: exact accuracy and retention
 
 **P1 blocked. Source only.** Against the pinned 3753a89 CSVs, the two

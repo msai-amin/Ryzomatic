@@ -18,6 +18,10 @@ CALIBRATION_REFERENCES = {
     "std":"7736939ad404e6c312194e5eb8e94dabca42ab62d3407ca6aa78e5983db9eaeb",
     "pro":"a9c1604cdd21a497dcbf8882b52065fdd37de4e012b59b3457105a2cb6e60f11",
 }
+PRO_REFERENCES = {
+    "std":"80b2caf9466f47eba8afd4f97f3f7842ba2c9085516df4dae6613faee74c7b0a",
+    "pro":"15464cbe28731739b3c3a0f667b4e1accc840645b6519148df86be4d58f2dcbd",
+}
 ACCURACY_REFERENCES = {
     "std":"c5fc938ddbe4868289d7a4dfc7015c98309c7d016af014f02166fb0b9b26b1d0",
     "pro":"d5a0c1d4febbae434d66b67bc4ebcaefc71b7b59747bcfa62bcc9d7cbf4e69a3",
@@ -117,7 +121,10 @@ def baseline(ed):
     accuracy = Path(f"checkpoint-3753a89-{ed}.csv")
     if digest(accuracy) != ACCURACY_REFERENCES[ed]:
         raise ValueError("Changed accuracy reference: "+ed)
-    return read(accuracy)
+    reference = Path(f"checkpoint-daad850-{ed}.csv")
+    if digest(reference) != PRO_REFERENCES[ed]:
+        raise ValueError("Changed Pro recovery reference: "+ed)
+    return read(reference)
 
 
 def checkpoint():
