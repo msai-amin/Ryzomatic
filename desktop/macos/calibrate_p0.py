@@ -80,6 +80,18 @@ def robust_intercept(weights, pairs):
     return [weights[0]+median(offsets),*weights[1:]], "median-fold"
 
 
+def typical_precision(articles):
+    import numpy as np
+    # A single miss moves precision by more than the entire high tier
+    # for articles with fewer than ten questions. Use those for the main
+    # fit, but not as independent estimates of high-tier reliability.
+    rates = [sum(y for _,y in rows)/len(rows) for rows in articles.values() if len(rows)>=10]
+    if len(rates)<5:
+        return median(sum(y for _,y in rows)/len(rows) for rows in articles.values())
+    samples = np.random.default_rng(933).choice(rates,(10000,len(rates)))
+    return float(np.median(samples,axis=1).mean())
+
+
 def article_offsets(data,pairs,weights):
     # Target a typical article, not a typical question from a long article.
     # Estimate each tier independently so the high-confidence set is fixed.
@@ -95,7 +107,7 @@ def article_offsets(data,pairs,weights):
             # Near the ceiling many short articles have no observed errors.
             # Estimate typical precision before mapping it to bounded odds,
             # rather than aggregating saturated per-article logit shifts.
-            target = median(sum(y for _,y in rows)/len(rows) for rows in articles.values())
+            target = typical_precision(articles)
             forecasts = [p for rows in articles.values() for p,_ in rows]
             lo,hi = -4.,4.
             for _ in range(24):

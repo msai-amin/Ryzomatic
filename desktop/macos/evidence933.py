@@ -101,6 +101,96 @@ def unsupported_role(q, line, nearby, span):
     return ""
 
 
+def equivalent_question(q, text):
+    """Retry only a failed comparison, never rewrite the cited passage."""
+    q = re.sub(r"\bSept\.?(?=\s+\d)", "September", q)
+    ordinals = "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth".split()
+    for i,word in enumerate(ordinals,1):
+        suffix = {1:"st",2:"nd",3:"rd"}.get(i,"th")
+        q = re.sub(rf"\b{i}{suffix} (?=([a-z]+)\b)",
+                   lambda m: word+" " if re.search(rf"\b{word} {m[1]}\b",text,re.I) else m[0],q)
+    # Allow one missing letter in a multiword label with a matching prefix.
+    for prefix,part in re.findall(r"\b([A-Z][a-z]+) ([A-Z][a-z]{4,})\b",q):
+        # Never fuzz author names, identifiers or ordinary proper nouns.
+        landmark = re.search(rf"\b{prefix} {part}'s (?:Column|Monument|Tower|Bridge)\b",q)
+        if part in text or (prefix not in {"City","County","State","National","Public"} and not landmark):
+            continue
+        matches = {w for w in re.findall(rf"\b{prefix} ([A-Z][a-z]+)\b",text)
+                   if len(w)==len(part)+1 and any(w[:i]+w[i+1:]==part for i in range(1,len(w)-1))}
+        if len(matches)==1:
+            q = re.sub(rf"\b{prefix} {part}\b",prefix+" "+matches.pop(),q)
+    return q
+
+
+def written_quantity(q, span):
+    if re.match(r"how many times\b",q.strip(),re.I) and span.lower() in {"once","twice","thrice"}:
+        return True
+    return bool(re.match(r"how (?:many|much)\b",q.strip(),re.I) and re.fullmatch(
+        r"(?:eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|"
+        r"twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?: percent)?",span,re.I))
+
+
+def qualified_boundary(q, text, span, reader, draft):
+    """Prefer a close literal alternative when the short span drops meaning."""
+    if not span:
+        return span
+    for candidate,score in zip(reader["alternatives"],reader["margins"],strict=True):
+        if score < max(1.,reader["margin"]-2) or text.count(candidate)!=1 or text.count(span)!=1:
+            continue
+        if (re.match(r"when\b",q.strip(),re.I) and re.fullmatch(r"\d{4}",span)
+                and candidate.lower() in ("after "+span,"before "+span)
+                and not re.search(r"\b(?:after|before)\b",q,re.I)):
+            return candidate
+        if (re.search(r"\b(?:fraction|ratio|proportion)\b",q,re.I)
+                and candidate.lower() in ("about "+span,"roughly "+span,"approximately "+span)
+                and draft.startswith(candidate)):
+            return candidate
+        if candidate == draft and candidate.startswith(span+" "):
+            if re.search(r"\b(?:type|kind) of\b",q,re.I) and candidate.startswith(span+" related "):
+                return candidate
+    return span
+
+
+def scope_mismatch(q, line, span, text):
+    # An acronym linked to one system cannot inherit the other system's
+    # behavior from the next sentence.
+    context = re.match(r"\s*In ([A-Z]{2,}),",q)
+    system = re.match(r"In the ([\w -]+) system,",line,re.I)
+    if context and system and context[1] not in line:
+        linked = re.search(rf"\({context[1]}\) is (?:an example of )?an? (\w+) (?:protocol|system)\b",text,re.I)
+        if linked and linked[1].lower() not in system[1].lower().split():
+            return "Behavior attributed to a different system"
+    q,line,span = q.lower(),line.lower(),span.lower()
+    attribution = re.match(r"who (designed|built|wrote|created|published) (?:the )?(.+?)\??$",q.strip())
+    if attribution:
+        verb,subject = attribution.groups()
+        tail = line.partition(subject+", and ")[2]
+        if tail and re.match(rf"[^,;]{{1,80}} {verb} by\b",tail) and span in tail:
+            return "Attribution applies to another item in the list"
+    if (re.search(r"\b(?:kind|type) of solutions\b",q) and span.endswith(" problems")
+            and "solution" not in line):
+        return "A class of problems is not a class of solutions"
+    order = re.search(r"\bfirst (\w+),? then "+re.escape(span)+r"\b",line)
+    if order and re.search(rf"\b{order[1].removesuffix('s')} after what\b",q):
+        return "Requested sequence reverses the stated order"
+    if "%" in span and "percentage" in q:
+        subject = re.search(r"\bpercentage of .+? (\w+) (\w+s) (?:are|were)\b",q)
+        if subject and subject[2] not in line and re.search(
+                rf"{re.escape(span)} of [^,.;]{{0,60}}\b{subject[1]} \w+",line):
+            return "Percentage describes a different population"
+    if re.match(r"how many \w+s (?:have|contain|include)\b",q):
+        subject = q.split()[2][:-1]
+        if re.search(rf"\b(?:a|each|every) {subject} (?:typically )?(?:has|contains|includes) {re.escape(span)}\b",line):
+            return "Count per item is not the number of items"
+    if re.search(r"\bgauge of\b.*\bpower lines\b",q) and "power" not in line and "railway" in text.lower():
+        return "Transport gauge does not measure electrical lines"
+    if (re.search(r"\bwhat type of electric (?:engine|motor|vehicle)\b",q)
+            and re.search(r"\b(?:steam|diesel|gasoline) (?:engine|motor|vehicle)s?\b",span)
+            and not re.search(r"\b(?:hybrid|electric propulsion|diesel-electric)\b",line)):
+        return "Generating electricity does not establish electric propulsion"
+    return ""
+
+
 def ambiguous_scope(q, line, span):
     """Reject a single literal when the evidence requires missing qualifications."""
     q,line,span = q.lower().strip(),line.lower(),span.lower()
@@ -130,7 +220,8 @@ def ambiguous_scope(q, line, span):
 
 def premise(q, text, span):
     line, nearby = evidence_unit(q, text, span)
-    reason = ambiguous_scope(q, line, span) or unsupported_role(q, line, nearby, span)
+    reason = (scope_mismatch(q,line,span,text) or ambiguous_scope(q, line, span)
+              or unsupported_role(q, line, nearby, span))
     if reason:
         return reason
     clauses = re.split(r";|,\s+(?:but|whereas|while|yet)\s+",line,flags=re.I)

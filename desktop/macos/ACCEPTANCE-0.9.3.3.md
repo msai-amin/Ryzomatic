@@ -4,6 +4,47 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: answer recovery
+
+**P1 blocked. Source only.** Against pinned ec93a59 CSVs, both editions
+recovered eight answerable attempts. All eight were exact. No previously
+exact answer, attempt on an answerable question or correct refusal was
+lost by ID. No new consensus failures. Benchmark labels unchanged.
+
+| Metric | Standard | Research Pro | Required |
+| --- | ---: | ---: | --- |
+| Exact / 1,500 | 1,131 (+9) | 1,201 (+11) | 1,140 / 1,275 |
+| Attempts / 1,500 | 1,278 | 1,320 | 1,275 / 1,320 |
+| False accepts | 62 to 55 | 69 to 61 | <=30 |
+| Prior consensus errors | n/a | 10 unchanged | <=10 Pro |
+| Returned-answer ECE | 1.941% to 1.455% | 1.372% to 1.245% | <=2% / 1.5% |
+| Paired Brier | 0.08925 to 0.08870 | 0.09081 to 0.08913 | no increase |
+| Exact at confidence >=0.9 | 664/680 | 762/782 | >=97% |
+
+Strict 3.0 retries failed name and number checks with constrained spelling,
+month and ordinal equivalents. A numeric type mismatch can be recovered
+for written quantities with positive margins and agreement from both
+readers. Close literal alternatives restore omitted qualifiers. Additional
+checks cover reversed sequences, mismatched populations and counts,
+list attribution and incompatible systems. These are English heuristics,
+not a general entity resolver. The first candidate lost a correct answer
+by unnecessarily appending a unit noun; that change was removed.
+
+For reproducibility use the pre-change 925 development signal caches
+with `calibrate_p0.py EDITION --fit` (collect on ec93a59 before applying
+the recovery rules). The high tier uses the mean of 10,000 bootstrap
+medians with seed 933. Only articles with at least ten high-tier answers
+enter this estimate (32 Standard, 33 Pro). Shorter articles still enter
+the base fit. This may not generalize to short documents. Replay feedback
+informed rule and method selection, so these results are not independent
+accuracy evidence.
+
+Run the P0 commands below against the new checkpoint. Science scores
+remain below target with no prior successes lost. The three final scope
+checks added after science launch did not match any of the 500 science
+QA questions. Independent reviewed inputs remain incomplete. The
+combined release933.py --p0 gate still fails.
+
 ## P0: ambiguity and confidence
 
 **P1 blocked. Source only.** Paired against 1a3b46b (the Pro CSV was

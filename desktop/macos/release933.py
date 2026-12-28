@@ -20,7 +20,7 @@ def evaluate(ed):
 
 
 def compare(ed, ref, science_ref, *, p0=False):
-    print("Against", "P0 checkpoint 1a3b46b (science: 933)" if p0 else ref)
+    print("Against", "P0 checkpoint ec93a59 (science: 933)" if p0 else ref)
     passed = True
 
     def gate(label, value, ok):
@@ -94,7 +94,7 @@ def compare(ed, ref, science_ref, *, p0=False):
             old = {r["id"] for r in prior[1500:] if r["prior_agreement"]=="1" and r["refused"]=="0"}
             remaining = {r["id"] for r in false_accepts if r["prior_agreement"]=="1"}
             gate("consensus retention", f"resolved {len(old-remaining)}, introduced {len(remaining-old)}",
-                 len(old)==15 and not remaining-old)
+                 len(old)==10 and not remaining-old)
     science = rows(root/f"p0-science-{ed}.csv" if p0 else f"science933-{ed}.csv")
     reference = rows(f"science{science_ref}-{ed}.csv")
     if [[x["dataset"],x["id"],x["target"]] for x in science] != [[x["dataset"],x["id"],x["target"]] for x in reference]:

@@ -80,6 +80,52 @@ class Strict30(unittest.TestCase):
         self.assertTrue(unsupported_role(q,"The weight may vary.","","weight"))
         self.assertFalse(unsupported_role(q,"The weight may vary due to temperature.","","weight"))
 
+    def test_screen_equivalents(self):
+        from evidence933 import equivalent_question
+        q = "Who was the 5th director?"
+        self.assertEqual(equivalent_question(q,"The fifth director was Jo."),"Who was the fifth director?")
+        self.assertEqual(equivalent_question(q,"The fifth paper cited a director."),q)
+        self.assertEqual(equivalent_question("When in Sept. 1980?",""),"When in September 1980?")
+        self.assertEqual(equivalent_question("Who led City Counil?","City Council"),"Who led City Council?")
+        self.assertEqual(equivalent_question("Did John Smit publish it?","John Smith"),"Did John Smit publish it?")
+
+    def test_written_types(self):
+        from evidence933 import written_quantity
+        for q,span in [("How many visits?","eleven"),("How much more?","fifty percent"),
+                       ("How many times?","twice")]:
+            self.assertTrue(written_quantity(q,span))
+        self.assertFalse(written_quantity("How many days?","twice"))
+        self.assertFalse(written_quantity("What year?","fifty"))
+
+    def test_qualified_boundary(self):
+        from evidence933 import qualified_boundary
+        reader = dict(margin=8.,alternatives=["1900","after 1900"],margins=[8.,7.])
+        def expand(q,text):
+            return qualified_boundary(q,text,"1900",reader,"")
+        self.assertEqual(expand("When did it open?","It opened after 1900."),"after 1900")
+        self.assertEqual(expand("When did it open?","In 1900 or after 1900."),"1900")
+        self.assertEqual(expand("After which date?","It opened after 1900."),"1900")
+
+    def test_attribution_scope(self):
+        from evidence933 import scope_mismatch
+        q = "Who designed the station?"
+        self.assertTrue(scope_mismatch(q,"A station, and several houses designed by Jo.","Jo",""))
+        self.assertFalse(scope_mismatch(q,"The station was designed by Jo.","Jo",""))
+        q = "In ABC, what is transferred?"
+        text = "Alpha (ABC) is a message protocol."
+        self.assertTrue(scope_mismatch(q,"In the stream system, data is transferred.","data",text))
+        self.assertFalse(scope_mismatch(q,"In the message system, data is transferred.","data",text))
+
+    def test_mismatched_counts_and_order(self):
+        from evidence933 import scope_mismatch
+        for q,span,weak,strong in [
+            ("How many books have sections?","two","Each book has two sections.","Two books have sections."),
+            ("What percentage of local dairy farms are large?","40%",
+             "40% of local dairy cattle are large.","40% of local dairy farms are large."),
+            ("Costs rise after what?","fall","Costs first rise, then fall.","Costs rise after a fall.")]:
+            self.assertTrue(scope_mismatch(q,weak,span,weak))
+            self.assertFalse(scope_mismatch(q,strong,span,strong))
+
     def test_scope_and_qualified_controls(self):
         from evidence933 import ambiguous_scope
         cases = [
@@ -99,6 +145,14 @@ class Strict30(unittest.TestCase):
             with self.subTest(q=q):
                 self.assertTrue(ambiguous_scope(q,weak,span))
                 self.assertFalse(ambiguous_scope(q,strong,span.replace(")t",")^t")))
+
+    def test_bootstrapped_article_precision(self):
+        from calibrate_p0 import typical_precision
+        articles = {i:[(.95,int(j<i)) for j in range(20)] for i in range(16,21)}
+        estimate = typical_precision(articles)
+        self.assertTrue(.89 < estimate < .91)
+        articles[21] = [(.95,0)]
+        self.assertEqual(estimate,typical_precision(articles))
 
     def test_article_precision_target(self):
         from calibrate_p0 import article_offsets

@@ -42,6 +42,13 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
         raise ValueError("Misaligned evidence")
     reasons = [screen928(gate, q, t) for t in texts]
     audit = [f"#{i+1} premise: {r}" for i, r in enumerate(reasons) if r]
+    if strict30:
+        for i,reason in enumerate(reasons):
+            if reason in ("Named entity not confirmed","Date, quantity or unit not confirmed"):
+                variant = specialist.equivalent_question(q,texts[i])
+                if variant != q and not screen928(gate,variant,texts[i]):
+                    reasons[i] = ""
+                    audit.append(f"#{i+1} matched normalized question: {variant}")
     if all(reasons) and "Denied relationship" not in reasons:
         fixed = correction(q, texts, books, digests)
         if fixed:
@@ -78,6 +85,15 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
                     audit.append(f"#{i+1} typed span confirmed by isolated and peer readers")
                     pred = alternative
         span, why = boundary(q, text, pred, proposal)
+        if (strict30 and why=="Answer type mismatch" and pred["margin"]>0
+                and specialist.written_quantity(q,pred["span"])):
+            peer = second if second is not None and len(texts)==1 else v.secondary(q,text)
+            if peer["margin"]>0 and norm(peer["span"])==norm(pred["span"]):
+                span,why = pred["span"],"Written quantity confirmed by both readers"
+        if strict30 and span:
+            expanded = specialist.qualified_boundary(q,text,span,pred,proposal)
+            if expanded != span:
+                span,why = expanded,"Restored literal qualifier"
         issue = admissible(q, text, span, strict29=strict29) if span else why
         if strict30 and not issue and span:
             issue = specialist.premise(q, text, span)
