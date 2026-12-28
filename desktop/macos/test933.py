@@ -80,6 +80,40 @@ class Strict30(unittest.TestCase):
         self.assertTrue(unsupported_role(q,"The weight may vary.","","weight"))
         self.assertFalse(unsupported_role(q,"The weight may vary due to temperature.","","weight"))
 
+    def test_scope_and_qualified_controls(self):
+        from evidence933 import ambiguous_scope
+        cases = [
+            ("What does the alloy have the most of by weight?",
+             "Of the samples, this alloy contains the largest percentage of iron.",
+             "Iron accounts for most of the alloy by weight.", "iron"),
+            ("What is the decay formula?", "It falls exponentially as A/(b+c)t.",
+             "It falls exponentially as A/(b+c)^t.", "A/(b+c)t"),
+            ("Where are plates attached?", "A (upper plates) attached to rods, B (lower plates) fixed to rails.",
+             "A (upper plates) attached to rods.", "rods"),
+            ("Which plane do the waves overlap with?",
+             "Waves overlap along one plane and perpendicular to another.",
+             "Both waves overlap with the reference plane.", "reference plane"),
+            ("Is the material typically rigid or flexible?",
+             "It is more rigid than rubber.", "It is typically rigid.", "rigid")]
+        for q,weak,strong,span in cases:
+            with self.subTest(q=q):
+                self.assertTrue(ambiguous_scope(q,weak,span))
+                self.assertFalse(ambiguous_scope(q,strong,span.replace(")t",")^t")))
+
+    def test_article_precision_target(self):
+        from calibrate_p0 import article_offsets
+        from evidence933 import tier_probability
+        from precision926 import predict
+        data,pairs = [],[]
+        for group,n,hits in [(0,100,92),(1,25,24),(2,10,10)]:
+            data.append(dict(group=group))
+            pairs.append((group,[0.],0))
+            for i in range(n):
+                data.append(dict(group=group))
+                pairs.append((group,[3.],int(i<hits)))
+        _,offset = article_offsets(data,pairs,[1.])
+        self.assertAlmostEqual(tier_probability(predict([1.],[3.]),offset),.96,places=6)
+
     def test_tier_calibration(self):
         from evidence933 import tier_probability
         for offset in (-4.,0.,4.):

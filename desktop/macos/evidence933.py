@@ -101,9 +101,36 @@ def unsupported_role(q, line, nearby, span):
     return ""
 
 
+def ambiguous_scope(q, line, span):
+    """Reject a single literal when the evidence requires missing qualifications."""
+    q,line,span = q.lower().strip(),line.lower(),span.lower()
+    if (re.search(r"\b(?:most|least) of by (?:mass|weight|volume)\b",q)
+            and re.search(r"\b(?:of|among) (?:the |all ).+?, .+? (?:largest|smallest|highest|lowest) (?:fraction|proportion|percentage)\b",line)):
+        return "Comparison across samples does not rank components within one sample"
+    if (re.search(r"\b(?:mathematically|expression|formula|equation)\b",q)
+            and re.search(r"/\s*\([^()]+\)[a-z]\b",span)
+            and re.search(r"\bexponential(?:ly)?\b",line)):
+        return "Ambiguous exponent in extracted formula; check original notation"
+    # Parallel descriptions of subtypes with different attachment points.
+    for noun in re.findall(r"\b(?:are|were) (\w+s) (?:mounted|fixed|attached|connected)\b",q):
+        kinds = re.findall(rf"\((\w+) {noun}\) (?:mounted|fixed|attached|connected) (?:on|to)\b",line)
+        if len(set(kinds))>1:
+            return "Specify which subtype; attachment depends on the subtype"
+    if (re.search(r"\b(?:axis|plane|direction)\b.*\boverlap with\b",q)
+            and re.search(r"\b(?:along|parallel to)\b",line)
+            and "perpendicular to" in line and "overlap with" not in line):
+        return "Orientation is not an overlap partner"
+    if (re.search(r"\b(?:typically|usually|generally)\b",q)
+            and re.search(rf"\b(?:{re.escape(span)} or \w+|\w+ or {re.escape(span)})\b",q)
+            and re.search(rf"\b(?:more|less) {re.escape(span)} than\b",line)
+            and not re.search(r"\b(?:typically|usually|generally)\b",line)):
+        return "Relative comparison does not establish a typical absolute category"
+    return ""
+
+
 def premise(q, text, span):
     line, nearby = evidence_unit(q, text, span)
-    reason = unsupported_role(q, line, nearby, span)
+    reason = ambiguous_scope(q, line, span) or unsupported_role(q, line, nearby, span)
     if reason:
         return reason
     clauses = re.split(r";|,\s+(?:but|whereas|while|yet)\s+",line,flags=re.I)

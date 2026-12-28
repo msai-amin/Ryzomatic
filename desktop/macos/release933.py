@@ -20,7 +20,7 @@ def evaluate(ed):
 
 
 def compare(ed, ref, science_ref, *, p0=False):
-    print("Against", "P0 checkpoint a639d4e (science: 933)" if p0 else ref)
+    print("Against", "P0 checkpoint 1a3b46b (science: 933)" if p0 else ref)
     passed = True
 
     def gate(label, value, ok):

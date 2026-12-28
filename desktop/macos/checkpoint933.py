@@ -99,6 +99,10 @@ def baseline(ed):
     calibrated = Path(f"checkpoint-a639d4e-{ed}.csv")
     if digest(calibrated) != CALIBRATION_REFERENCES[ed]:
         raise ValueError("Changed calibration reference: "+ed)
+    if ed == "std":
+        calibrated = Path("checkpoint-1a3b46b-std.csv")
+        if digest(calibrated) != "00da92ddfaee3020092b80c915371b99c98adb91cbe24f1bd7c197e1f2341b32":
+            raise ValueError("Changed Standard calibration reference")
     return read(calibrated)
 
 

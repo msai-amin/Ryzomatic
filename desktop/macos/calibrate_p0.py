@@ -88,7 +88,24 @@ def article_offsets(data,pairs,weights):
         p = predict(weights,x)
         tiers[int(p>=.9)].setdefault(row["group"],[]).append((p,y))
     result = []
-    for articles in tiers:
+    for high,articles in enumerate(tiers):
+        if not articles:
+            raise ValueError("No samples for confidence tier")
+        if high:
+            # Near the ceiling many short articles have no observed errors.
+            # Estimate typical precision before mapping it to bounded odds,
+            # rather than aggregating saturated per-article logit shifts.
+            target = median(sum(y for _,y in rows)/len(rows) for rows in articles.values())
+            forecasts = [p for rows in articles.values() for p,_ in rows]
+            lo,hi = -4.,4.
+            for _ in range(24):
+                mid = (lo+hi)/2
+                if sum(tier_probability(p,mid) for p in forecasts)<target*len(forecasts):
+                    lo = mid
+                else:
+                    hi = mid
+            result.append((lo+hi)/2)
+            continue
         estimates = []
         for rows in articles.values():
             lo,hi = -4.,4.
@@ -114,29 +131,31 @@ def fit(ed):
     # Evaluate reliability on out-of-article predictions, alongside Brier
     # loss. Require both readers' candidate margins in the new profile.
     trials = []
-    for width in ((14,) if ed == 'std' else (5,10)):
-        for penalty in (.5,2,8,32):
-            residuals = []
-            bins = [0.] * 10
-            for fold in range(5):
-                weights = logistic([(x[:width],y) for k,x,y in pairs if k!=fold], penalty)
-                for k,x,y in pairs:
-                    if k == fold:
-                        p = predict(weights,x[:width])
-                        bins[min(9,int(10*p))] += p-y
-                        residuals.append((p-y)**2)
-            brier = sum(residuals)/len(pairs)
-            ece = sum(map(abs,bins))/len(pairs)
-            trials.append((brier+ece,width,penalty,brier,ece))
-    _,width,best,brier,ece = min(trials)
-    weights = logistic([(x[:width],y) for _,x,y in pairs],best)
+    for penalty in (.5,2,8,32):
+        residuals = []
+        bins = [0.] * 10
+        for fold in range(5):
+            weights = logistic([(x,y) for k,x,y in pairs if k!=fold], penalty)
+            for k,x,y in pairs:
+                if k == fold:
+                    p = predict(weights,x)
+                    bins[min(9,int(10*p))] += p-y
+                    residuals.append((p-y)**2)
+        brier = sum(residuals)/len(pairs)
+        ece = sum(map(abs,bins))/len(pairs)
+        trials.append((brier+ece,penalty,brier,ece))
+    _,best,brier,ece = min(trials)
+    weights = logistic([(x,y) for _,x,y in pairs],best)
     weights,offset = robust_intercept(weights,pairs)
     path = Path(f"span933-{ed}.json")
     profiles = load(path)
+    offsets = article_offsets(data,pairs,weights)
+    if ed == "pro":
+        # Keep Pro's lower tier on its existing pooled reporting scale.
+        offsets[0] = 0.
     for name in ("general","numeric"):
         profiles[name]["report"] = dict(weights=weights,examples=len(pairs),penalty=best,selectionBrier=brier,selectionECE=ece,offset=offset)
-        if ed=="std":
-            profiles[name]["report"]["tierOffsets"] = article_offsets(data,pairs,weights)
+        profiles[name]["report"]["tierOffsets"] = offsets
     print(ed,offset,min(trials))
     path.write_text(json.dumps(profiles,indent=2)+"\n")
 

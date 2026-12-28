@@ -4,6 +4,45 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: ambiguity and confidence
+
+**P1 blocked. Source only.** Paired against 1a3b46b (the Pro CSV was
+unchanged from a639d4e). No previously exact answer, answerable attempt
+or correct refusal was lost across 3,000 questions per edition.
+
+| Metric | Standard | Research Pro | Required |
+| --- | ---: | ---: | --- |
+| Exact / 1,500 | 1,122 | 1,190 | 1,140 / 1,275 |
+| Attempts / 1,500 | 1,270 | 1,312 | 1,275 / 1,320 |
+| False accepts | 66 to 62 | 74 to 69 | <=30 |
+| Prior consensus errors | n/a | 15 to 10 | <=10 Pro |
+| Returned-answer ECE | 2.203% to 1.941% | 1.413% to 1.372% | <=2% / 1.5% |
+| Paired Brier | 0.09236 to 0.09231 | 0.09358 to 0.09353 | no increase |
+| Exact at confidence >=0.9 | 656/674 | 754/779 | >=97% |
+
+All five items in the [ambiguity review](P0-CONSENSUS-REVIEW.md)
+now abstain on Pro; Standard already declined one. The checks distinguish
+within-group from between-group rankings, ambiguous extracted notation,
+subtype-specific attachments, orientation from interaction, and relative
+from typical absolute properties. These are English heuristics, not a
+general mathematical parser. The other ten cases still count as errors.
+
+Both editions now use competing span scores in reporting. To regenerate,
+run `python -IB calibrate_p0.py EDITION` for std and pro with fresh
+development data. In the high tier, fit a bounded odds adjustment to the
+median article precision instead of taking a median of potentially
+saturated logit adjustments. This preserves the 90% threshold membership
+of the new fit. Standard retains its lower-tier article adjustment; Pro
+does not apply one. The first Pro fit without this high-tier correction
+missed ECE. Reporting follows answer selection. Replay feedback informed
+the methods; these gains require independent validation.
+
+The science reruns retained all previous successes but missed their
+targets: SciFact 119/188 both, QASPER 51/250 and 59/250, SciQ 202/250
+and 213/250. PDF probes were 200/200 three times without relocation.
+Independent reviewed inputs are still missing. Run release933.py --p0
+for the combined gate; a nonzero exit blocks promotion.
+
 ## P0: Standard confidence and source review
 
 **P1 blocked.** Relative to a639d4e (pinned checkpoint-a639d4e CSVs),
