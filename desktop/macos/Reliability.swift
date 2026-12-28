@@ -53,7 +53,7 @@ private struct CitationDetail: View {
             Text("File page \(source.page+1) · \(source.origin?.section ?? "Excerpt")").font(.headline)
             if let caption=source.origin?.caption { Text(caption).font(.caption) }
             if let column=source.origin?.column { Text("Column \(column)").font(.caption) }
-            if let value=source.answerSpan, let label=PageLayout.cell(value,in:source.quote) { Text(label) }
+            if let value=source.answerSpan, let label=source.tableCell?.label ?? PageLayout.cell(value,in:source.quote) { Text(label) }
             excerpt.textSelection(.enabled)
             if let origin=source.origin {
                 if let box=origin.boxes.first {

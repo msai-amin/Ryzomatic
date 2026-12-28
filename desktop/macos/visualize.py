@@ -187,6 +187,12 @@ def main():
     request = json.load(sys.stdin)
     if request["action"] == "scan":
         return dict(formulas=candidates(request["text"]))
+    if request["action"] == "figure":
+        with contextlib.redirect_stdout(sys.stderr):
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            from manim_scene import render_figure
+            render_figure(request["text"])
+        return dict(ready=True)
     data = sample(request["formula"], request["low"], request["high"])
     if request["action"] == "movie":
         with contextlib.redirect_stdout(sys.stderr):
@@ -202,3 +208,9 @@ if __name__ == "__main__":
         print(json.dumps(main(), allow_nan=False))
     except ValueError as exc:
         print(json.dumps(dict(error=str(exc))))
+    except Exception:
+        # A failed scene can leave Manim's frame writer waiting indefinitely.
+        # This one-shot worker has no persistent state; the parent owns cleanup.
+        import os
+        print(json.dumps(dict(error="Unable to render this visualization.")), flush=True)
+        os._exit(1)

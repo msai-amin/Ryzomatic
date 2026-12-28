@@ -241,6 +241,7 @@ struct Reader: View {
     @State private var passage = ""
     @State private var selection = ""
     @State private var visualSource: VisualSource?
+    @State private var paperDesk = false
     @State private var page = 0
     @State private var count = 0
     @State private var problem: String?
@@ -419,6 +420,7 @@ struct Reader: View {
         .sheet(item: $visualSource) { item in
             VisualizeView(source: item)
         }
+        .sheet(isPresented: $paperDesk) { studio }
         .sheet(item: $editingMark) { mark in
             HighlightEditor(item: mark, save: storeMark)
         }
@@ -579,6 +581,7 @@ struct Reader: View {
     }
     private func runCommand(_ command: DeskCommand) {
         switch command {
+        case .paper: paperDesk = true
         case .visualize: visualize()
         case .lab: if ready && task == nil { withAI { showingLab = true } }
         case .projects: if ready && task == nil { withAI { showingProjects = true } }
@@ -592,6 +595,20 @@ struct Reader: View {
             panel = command == .ask ? 0 : command == .notes ? 1 : command == .marks ? 3 : 2
         case .reading: accessible.toggle()
         }
+    }
+    private var studio: some View {
+        let current = index.map { books[$0] }
+        let pdfSelected = current?.ext == "pdf"
+        return PaperDesk(library:library,books:books,book:current ?? Book(name:"Library",ext:"pdf"),
+                         count:pdfSelected ? count : 0,research:research,client:ollama,
+                         getModel:{
+                             if bundled && process?.isRunning != true { await start() }
+                             return connected ? model : ""
+                         },open:reveal,jump:jump,speak:{ pages in
+                             speech.stop()
+                             pdf.clearSelection()
+                             narrate(chapter:pages)
+                         },save:{ desk.findings.append($0) },page:pdfSelected ? page : 0)
     }
     private func visualize() {
         guard let i = index, count > 0 else { return }
@@ -620,6 +637,9 @@ struct Reader: View {
                 Button { speech.stop(); pdf.goToNextPage(nil) } label: { Image(systemName: "chevron.right") }
                     .disabled(page + 1 >= count).accessibilityLabel("Next page").keyboardShortcut(.rightArrow, modifiers: [.command, .option])
                 Spacer()
+                Button { paperDesk = true } label: { Image(systemName:"doc.text.magnifyingglass") }
+                    .keyboardShortcut("p", modifiers: [.command, .option, .shift])
+                    .help("PDF Studio").accessibilityLabel("PDF Studio")
                 Button(action: visualize) { Image(systemName: "function") }
                     .keyboardShortcut("v", modifiers: [.command, .option]).disabled(count == 0)
                     .help("Visualize selection or page").accessibilityLabel("Visualize selection or page")
@@ -780,16 +800,16 @@ struct Reader: View {
         }
         panel = 2
     }
-    private func narrate(from mark: ListeningMark? = nil) {
+    private func narrate(from mark: ListeningMark? = nil, chapter: Range<Int>? = nil) {
         guard let document = pdf.document, let i = index else { return }
         let book = books[i]
         if let mark, let target = document.page(at: mark.page) {
             pdf.clearSelection()
             pdf.go(to: target)
         }
-        let reader = makeReader(document, book: book, start: mark?.page ?? page,
-            selection: mark != nil || selection.isEmpty ? nil : pdf.currentSelection,
-            continuous: continuous, offset: mark?.offset ?? 0)
+        let reader = makeReader(document, book: book, start: chapter?.lowerBound ?? mark?.page ?? page,
+            selection: chapter != nil || mark != nil || selection.isEmpty ? nil : pdf.currentSelection,
+            continuous: chapter != nil || continuous, offset: mark?.offset ?? 0, end:chapter?.upperBound)
         speech.stream(voice: voice, rate: rate, dictionary: Pronunciations(words), next: { try await reader.next() },
                       highlight: { line in
                           listeningLine = line
@@ -1059,6 +1079,22 @@ struct Reader: View {
         if let origin = source.origin, let book = books.first(where: { $0.id == source.book }),
            (try? Maintenance.hash(library.file(book))) != origin.digest {
             problem = "Source changed since indexing. Reindex before following this citation."
+            return
+        }
+        // Studio can open a scanned page before background indexing reaches it.
+        if source.scanned, scans[source.book] == nil,
+           let book = books.first(where: { $0.id == source.book }) {
+            let previous = selected
+            ocrTask?.cancel()
+            ocrTask = Task {
+                do {
+                    let result = try await research.index(book, in: library)
+                    guard !Task.isCancelled, selected == previous, books.contains(where: { $0.id == book.id }) else { return }
+                    scans[book.id] = result
+                    revision += 1
+                    reveal(source)
+                } catch { if !Task.isCancelled { problem = error.localizedDescription } }
+            }
             return
         }
         pendingQuote = source

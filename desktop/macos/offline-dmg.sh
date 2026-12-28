@@ -25,7 +25,7 @@ bash embedding.sh
 if [[ "${2:-}" != "--reuse-app" ]]; then bash build.sh; fi
 codesign --verify --strict .build/Ryzomatic.app
 cmp Info.plist .build/Ryzomatic.app/Contents/Info.plist
-for script in visualize.py manim_scene.py; do
+for script in visualize.py manim_scene.py paper_tools.py; do
     cmp "$script" ".build/Ryzomatic.app/Contents/Resources/Offline/$script"
 done
 stage=$(mktemp -d "$PWD/.build/offline.XXXXXX")
@@ -99,6 +99,11 @@ else
     bash bundle-manim.sh "$root"
 fi
 "$root/Manim/bin/python" -IB check_manim_links.py "$root/Manim"
+uv pip install --python "$root/Manim/bin/python" --target "$root/Paper" --only-binary :all: \
+    --no-deps --link-mode=copy pypdf==7.4.2
+"$root/Manim/bin/python" -IB -c 'import sys; sys.path.insert(0,sys.argv[1]); import pypdf; assert pypdf.__version__=="7.4.2"' "$root/Paper"
+bash build-paper-checks.sh --samples
+cp .build/930/Example.pdf .build/930/Revision.pdf "$stage/"
 env -i HOME="$stage" PATH=/usr/bin:/bin "$root/Manim/bin/python" -IB test_visualize.py
 cp "Visualization Examples.txt" "$stage/"
 cp Offline.txt "$root/Notice.txt"
@@ -109,9 +114,9 @@ if [[ "$edition" == Research-Pro ]]; then variant=pro; fi
 mkdir -p "$stage/Evaluation"
 cp TESTING-928.md "results928d-$variant.csv" intervals928d.csv claims927.csv "trials927-$variant.csv" "science927-$variant.csv" "controls927-$variant.csv" "confidence927-$variant.json" \
    "results927-$variant.csv" intervals927.csv reliability927.html "$stage/Evaluation/"
-cp Evaluation927.txt "$stage/Evaluation/Read Me.txt"
+cp Evaluation930.txt "$stage/Evaluation/Read Me.txt"
 (cd "$stage/Evaluation" && shasum -a 256 -- *.csv *.json > SHA256SUMS)
-for asset in Manim/bin/python visualize.py manim_scene.py Ollama/ollama Piper/runtime/bin/python kokoro-v1.0.onnx voices-v1.0.bin narrate.py MiniLM-License.txt models/manifests/registry.ollama.ai/library/all-minilm/22m; do
+for asset in Paper/pypdf/__init__.py paper_tools.py Manim/bin/python visualize.py manim_scene.py Ollama/ollama Piper/runtime/bin/python kokoro-v1.0.onnx voices-v1.0.bin narrate.py MiniLM-License.txt models/manifests/registry.ollama.ai/library/all-minilm/22m; do
     test -s "$root/$asset"
 done
 "$runtime/bin/python" -I -B checksums.py "$root"
@@ -119,4 +124,4 @@ codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 printf 'Staged %s\n' "$stage"
 version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Info.plist)
-hdiutil create -volname "$label" -srcfolder "$stage" -fs HFS+ -format ULFO ".build/Ryzomatic-$version-$edition-arm64-offline-preview.dmg"
+hdiutil create -volname "$label" -srcfolder "$stage" -fs HFS+ -format ULFO ".build/Ryzomatic-$version-$edition-arm64-offline-rc.dmg"

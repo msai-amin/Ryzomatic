@@ -1,4 +1,4 @@
-# Ryzomatic for macOS 0.9.2.8 Visualization Preview
+# Ryzomatic for macOS 0.9.3.0 PDF Studio
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
@@ -12,14 +12,43 @@ From the repository root:
 The app is ad-hoc signed for the build machine, not notarized for distribution.
 Quit the app before replacing an installed copy.
 
+## PDF Studio
+
+**Test candidates, not a stable release.** Both offline arm64 editions
+include PDF Studio. See [acceptance results, known limits and checksums](ACCEPTANCE-0.9.3.0.md).
+Back up your library and quit the other edition before testing.
+
+Import `Example.pdf` and `Revision.pdf` from the disk image. With the first
+PDF selected, use the document magnifier, Command-Option-Shift-P, or
+**PDF Studio** in the command palette. Command-Option-P still controls speech.
+
+- **Page evidence:** click the second 14 on page 1 to check the West row
+  against the original. Switch to Markdown, export CSV, or on page 2 save
+  the figure crop as PNG or animate it with Manim.
+- **Chapters:** open, search, ask about or narrate a page range detected
+  from the PDF outline or chapter headings. Ask uses the selected local model.
+- **Compare versions:** select the revision to inspect the changed number
+  and negation on page 2. Comparison is by file page, not semantic alignment.
+- **Prepare papers:** choose PDFs and an output directory for structured
+  text, source coordinates, figures, a text-only EPUB, searchable restored
+  scans, chapter PDFs or document metadata removal.
+- **PDF organizer:** choose page order, rotate, append or attempt recovery
+  of a damaged file. Choose a new destination. Check copies before relying
+  on them; rewrites can lose signatures, forms, annotations and outlines.
+
+The plain development build omits the Python runtimes, model weights and
+pypdf. Use the offline editions for PDF rewriting, EPUB and bundled Manim.
+Check extracted tables, captions, OCR and AI answers against the originals.
+Removing document metadata does not redact the content.
+
 ## Visualize a book
 
-Both **Standard** and **Research Pro** offline preview DMGs include Manim
+Both **Standard** and **Research Pro** offline DMGs include Manim
 0.19.0, a private Python 3.12 runtime and the native libraries for all
 three animation modes. No setup, network connection, separate Python, TeX
 or FFmpeg installation is needed. Try `Visualization Examples.txt` on the
 disk image. Quit the other edition first; both share your library.
-See [offline test results and checksums](TESTING-VISUALIZATION.md).
+See the [earlier 0.9.2.8 visualization tests](TESTING-VISUALIZATION.md).
 
 Select a formula and choose the function icon in
 the reader, **Visualize** in the command palette, or Command-Option-V.
@@ -231,7 +260,9 @@ On Apple Silicon, run `bash desktop/macos/offline-dmg.sh` from the repository ro
 The build host needs Homebrew Ollama, uv, jq, the standard llama3.2:1b model
 (ollama pull llama3.2:1b) and the environment from setup-piper.sh. The script
 fetches Ollama, Kokoro ONNX and the voice bank, verifies the runtime and
-model digests, and creates .build/Ryzomatic-0.9.2.7-Standard-arm64-offline.dmg.
+model digests, and creates `.build/Ryzomatic-0.9.3.0-Standard-arm64-offline-rc.dmg`.
+The Manim build also needs `pkg-config` and a managed CPython 3.12. See
+[the build instructions](TESTING-VISUALIZATION.md) for runtime caching.
 For Research Pro, also run `ollama pull qwen3:8b`, then build with
 `bash desktop/macos/offline-dmg.sh Research-Pro`. The Pro image includes both
 models and their license files. Standard and Research Pro have distinct application names and
@@ -252,7 +283,8 @@ To exercise a mounted image from this directory, use a fresh test directory:
 
     testdir=$(mktemp -d)
     ln -s "/Volumes/Ryzomatic Standard/Ryzomatic Standard.app/Contents/Resources/Offline" "$testdir/Offline"
-    swiftc PageLayout.swift BM25.swift Verification.swift Academic.swift Integrity.swift Ranking.swift Maintenance.swift Acceptance.swift Models.swift Knowledge.swift Citations.swift Workspace.swift Lab.swift GraphTools.swift Extraction.swift Discussion.swift Project.swift Intelligence.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o "$testdir/smoke"
+    bash build-paper-checks.sh
+    cp .build/930/suite "$testdir/smoke"
     env PATH=/usr/bin:/bin "$testdir/smoke" --offline
 
 This runs muted multi-page Kokoro playback, checks selection boundaries,
@@ -590,7 +622,8 @@ upgrading; avoid running different app versions against it simultaneously.
 
 After building, from this directory:
 
-    swiftc PageLayout.swift BM25.swift Verification.swift Academic.swift Integrity.swift Ranking.swift Maintenance.swift Acceptance.swift Models.swift Knowledge.swift Citations.swift Workspace.swift Lab.swift GraphTools.swift Extraction.swift Discussion.swift Project.swift Intelligence.swift Review.swift Local.swift Narration.swift Audiobook.swift Research.swift Smoke.swift -o .build/smoke
+    bash build-paper-checks.sh
+    cp .build/930/suite .build/smoke
     .build/smoke
     .build/smoke llama3.2:1b
 

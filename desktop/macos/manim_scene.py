@@ -116,10 +116,47 @@ def render(data, mode):
             self.play(position.animate.set_value(n), rate_func=m.linear, run_time=6)
             self.wait(.75)
 
+    write_movie(Formula)
+
+
+def render_figure(page_label):
+    from PIL import Image
+
+    class FigureCamera(m.Camera):
+        # Only axis-aligned figures are used. Manim 0.19's default image path
+        # asks Pillow to reinterpret a 2D float array as RGBA, rejected in 13.
+        def display_image_mobject(self, image_mobject, pixel_array):
+            pixels = self.points_to_pixel_coords(image_mobject, image_mobject.points)
+            x, y = pixels.min(axis=0)[:2]
+            width, height = pixels.max(axis=0)[:2] - (x, y)
+            image = Image.fromarray(image_mobject.get_pixel_array())
+            frame = Image.new("RGBA", (self.pixel_width, self.pixel_height))
+            frame.paste(image.resize((max(1, int(width)), max(1, int(height)))), (int(x), int(y)))
+            self.overlay_PIL_image(pixel_array, frame)
+
+    class Figure(m.Scene):
+        def construct(self):
+            image = m.ImageMobject("figure.png")
+            image.scale(min(11.7/image.width, 5.65/image.height)).shift(m.DOWN * .22)
+            source = label(page_label, 22, MINT).move_to([-6.2, 3.41, 0], aligned_edge=m.LEFT)
+            title = label("Figure detail", 25).move_to([6.2, 3.41, 0], aligned_edge=m.RIGHT)
+            self.add(source, title)
+            self.play(m.FadeIn(image), run_time=.65)
+            guide = m.Line(image.get_corner(m.UL), image.get_corner(m.DL), color=AMBER, stroke_width=3)
+            self.add(guide)
+            self.play(guide.animate.shift(m.RIGHT * image.width), run_time=2.5)
+            self.play(m.FadeOut(guide), image.animate.scale(1.09), run_time=1.6)
+            self.play(image.animate.scale(1/1.09), run_time=1.5)
+            self.wait(.75)
+
+    write_movie(Figure, camera_class=FigureCamera)
+
+
+def write_movie(scene_type, **options):
     with m.tempconfig(dict(media_dir=str(Path.cwd()/"media"), output_file="plot",
                            pixel_width=1280, pixel_height=720, frame_rate=24,
                            background_color=INK, renderer="cairo", disable_caching=True,
                            write_to_movie=True, format="mp4", progress_bar="none", verbosity="ERROR")):
-        scene = Formula()
+        scene = scene_type(**options)
         scene.render()
         shutil.move(scene.renderer.file_writer.movie_file_path, "visualization.mp4")

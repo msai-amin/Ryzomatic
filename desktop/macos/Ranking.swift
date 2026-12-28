@@ -95,8 +95,8 @@ actor CrossEncoder {
 }
 
 extension Ollama {
-    func ranked(_ query: String, engine: Research, ids: Set<UUID>) async throws -> [Evidence] {
-        let candidates = try await engine.expanded(query, within: ids)
+    func ranked(_ query: String, engine: Research, ids: Set<UUID>, pages: Range<Int>? = nil) async throws -> [Evidence] {
+        let candidates = try await engine.expanded(query, within: ids, pages: pages)
         if !bundled { return Array(candidates.prefix(10)) }
         return try await CrossEncoder.shared.rank(query, candidates)
     }

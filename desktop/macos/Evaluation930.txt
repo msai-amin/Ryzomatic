@@ -1,0 +1,32 @@
+Ryzomatic 0.9.3.0 (22) | PDF Studio | Test candidate, not release approval
+
+The 100-paper PDF benchmark used 2,751 pages. The first and middle indexed
+passages in each paper located at their original PDFKit offsets with visible
+boxes in 200/200 checks (target 99%). This tests location, not answer validity.
+Of 702 candidate grids, 21,983/21,983 nonempty cells traced to the source.
+All 1,666 candidate figure captions also traced. These are literal offsets and
+intersecting PDFKit boxes, not measures of detection precision or recall.
+Tables without a retained inline anchor are flagged at the end of their page.
+The synthetic Example and Revision files exercise a sparse table, two chapters,
+a figure and a changed claim. They are examples, not scientific publications.
+
+Unchanged default verifier (Strict 2.6) supplied-evidence benchmarks:
+                        Standard       Research Pro     Goal
+SciFact                 118/188        118/188          80%
+QASPER                   48/250         58/250          50%
+SciQ                    196/250        213/250          88%
+
+Optional Strict 2.7 paired replay (frozen proposals and reader spans,
+live verification, supplied source passages):
+Exact answers          1115/1500      1186/1500        75% / 85%
+Attempted              1270/1500      1312/1500        no regression
+Correct refusals       1419/1500      1405/1500        98%
+All returned spans were in the supplied evidence. Literal presence does not
+establish truth. Thirty of the 38 prior Pro three-way false accepts remain.
+
+Both science927 and results928d were rerun for this build. They matched
+the historical files byte for byte; older CSVs, intervals, confidence
+profiles, TESTING-928 and HTML reports are reference material. No new training
+or independent human labels. The exact-answer, refusal and science thresholds
+are not met. No independent 10,000-case certification or OS-cold timing claim.
+Only synthetic examples and scores are included, not the source paper library.

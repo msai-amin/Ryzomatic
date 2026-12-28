@@ -98,8 +98,15 @@ struct VisualEngine: Sendable {
         return output
     }
 
-    private func run(_ request: Request) async throws -> (Data, VisualOutput) {
-        let movie = request.action == "movie"
+    func renderFigure(_ png: Data, page: Int) async throws -> VisualOutput {
+        let (data, output) = try await run(Request(action:"figure",text:"Source page \(page+1)"),figure:png)
+        guard try JSONDecoder().decode(Response.self,from:data).ready == true,
+              FileManager.default.fileExists(atPath:output.movie.path) else { throw LocalError("No figure movie.") }
+        return output
+    }
+
+    private func run(_ request: Request, figure: Data? = nil) async throws -> (Data, VisualOutput) {
+        let movie = request.action == "movie" || request.action == "figure"
         let bundled = resources.appendingPathComponent("Piper/runtime/bin/python")
         let python = manim ?? (FileManager.default.isExecutableFile(atPath: bundled.path)
                               ? bundled : URL(fileURLWithPath: "/usr/bin/python3"))
@@ -109,6 +116,7 @@ struct VisualEngine: Sendable {
         let child = Process()
         let worker = Task.detached(priority: .userInitiated) {
             let output = try VisualOutput()
+            if let figure { try figure.write(to:output.directory.appendingPathComponent("figure.png")) }
             let file = output.directory.appendingPathComponent("input.json")
             try input.write(to: file)
             let source = try FileHandle(forReadingFrom: file)

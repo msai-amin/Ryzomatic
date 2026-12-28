@@ -11,6 +11,12 @@ struct Evidence: Codable, Hashable {
     var answerSpan: String? = nil
     var supportSentence: String? = nil
 
+    var tableCell: CitationOrigin.Cell? {
+        guard let offset, let local = literalRange, let cells = origin?.cells else { return nil }
+        let matches = cells.filter { $0.span.start == offset + local.location && $0.span.text == answerSpan }
+        return matches.count == 1 ? matches[0] : nil
+    }
+
     mutating func mark(_ answer:String, question:String) {
         answerSpan = answer
         supportSentence = nil
@@ -137,17 +143,17 @@ struct Finding: Codable, Identifiable, Equatable {
 
 extension Ollama {
     func researchAnswer(model: String, question: String, scope: String, engine: Research,
-                        within ids: Set<UUID>) async throws -> Finding {
+                        within ids: Set<UUID>, pages: Range<Int>? = nil) async throws -> Finding {
         var results: [Finding] = []
         for part in Finding.parts(question) {
             try Task.checkCancellation()
-            let candidates = try await ranked(part, engine: engine, ids: ids)
+            let candidates = try await ranked(part, engine: engine, ids: ids, pages: pages)
             var finding = try await grounded(model: model, question: part, scope: scope, candidates: candidates)
             if bundled && Self.strict && finding.checks?.first?.category == "Insufficient" {
                 // Search a second pool only for missing evidence, never to bypass
                 // a contradiction or to turn ambiguous answers into a single hit.
                 let first = Set(candidates.map(\.quote))
-                let other = try await engine.expanded(part, within: ids, broaden: true)
+                let other = try await engine.expanded(part, within: ids, broaden: true, pages: pages)
                     .filter { !first.contains($0.quote) }
                 if !other.isEmpty {
                     let next = try await CrossEncoder.shared.rank(part, other)

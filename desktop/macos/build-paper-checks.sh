@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+mkdir -p .build/930
+core=(PageLayout.swift PaperLayout.swift BM25.swift Verification.swift Citations.swift Workspace.swift Models.swift Knowledge.swift
+      Integrity.swift Academic.swift Ranking.swift Maintenance.swift GraphTools.swift Extraction.swift Discussion.swift Lab.swift
+      Project.swift Intelligence.swift Review.swift Local.swift Audiobook.swift
+      Narration.swift Research.swift Visualization.swift PaperTools.swift)
+compile() {
+    local name="$1"
+    shift
+    swiftc -j 8 -target arm64-apple-macosx14.0 "${core[@]}" "$@" -o ".build/930/$name"
+}
+compile paper PaperDesk.swift PaperCheck.swift
+.build/930/paper --fixtures
+if [[ "${1:-}" != "--samples" ]]; then
+    compile visual VisualizeView.swift VisualizationCheck.swift
+    compile suite -O Acceptance.swift Smoke.swift
+    swiftc LaunchCheck.swift -o .build/930/launch
+fi

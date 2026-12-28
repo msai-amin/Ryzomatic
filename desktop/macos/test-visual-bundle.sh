@@ -12,6 +12,11 @@ work=$(mktemp -d "$PWD/.build/verify-visual.XXXXXX")
 echo "Offline test artifacts: $work"
 mkdir "$work/home" "$work/.build"
 cp "$2" "$work/check"
+if [[ -n "${3:-}" ]]; then
+    cmp paper_tools.py "$root/paper_tools.py"
+    cp "$3" "$work/paper"
+    cp test_paper_tools.py "$work/"
+fi
 ln -s "$root" "$work/Offline"
 cp test_visualize.py "$work/"
 ln -s "$root/visualize.py" "$work/visualize.py"
@@ -47,3 +52,7 @@ else:
 cd "$work"
 isolated "$root/Manim/bin/python" -IB test_visualize.py
 isolated ./check --offline --ui --movie
+if [[ -x ./paper ]]; then
+    isolated "$root/Manim/bin/python" -IB test_paper_tools.py "$root"
+    isolated ./paper --ui
+fi

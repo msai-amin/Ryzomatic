@@ -34,7 +34,7 @@ actor Research {
     private var digests: [UUID:String] = [:]
     private var vectors: [String:[Float]] = [:]
     private var data: [UUID: [Passage]] = [:]
-    private struct Query: Hashable { let text: String; let books: Set<UUID>? }
+    private struct Query: Hashable { let text: String; let books: Set<UUID>?; let pages: Range<Int>? }
     private var passageTerms: [UUID:[Set<String>]] = [:]
     private var recent: [Query:[Hit]] = [:]
     private var summaries: [UUID: (vector: [Float], terms: Set<String>)] = [:]
@@ -124,7 +124,7 @@ actor Research {
     func index(_ book: Book, in library: Library, rescan: Int? = nil) throws -> [Int:String] {
         try Task.checkCancellation()
         let file = cache(library, book.id)
-        let revision = (embedding?.revision ?? -1) + (book.ext.lowercased()=="pdf" ? 27000 : 26000)
+        let revision = (embedding?.revision ?? -1) + (book.ext.lowercased()=="pdf" ? 30000 : 26000)
         let modified = try library.file(book).resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         let digest = try Maintenance.hash(library.file(book))
         let changed = digests[book.id] != digest
@@ -148,6 +148,16 @@ actor Research {
                     let text = ocr?.0 ?? raw
                     if n == rescan && text.isEmpty { throw LocalError("No text recognized on page \(n+1).") }
                     let pdf = book.ext.lowercased()=="pdf"
+                    let grids = pdf && text.contains(where:\.isNumber) ?
+                        TableGeometry.grids(TableGeometry.tokens(page,text:text,ocr:ocr?.2),source:text) : []
+                    let cells = grids.flatMap { grid in
+                        grid.rows.dropFirst().flatMap { row in
+                            row.compactMap { item -> CitationOrigin.Cell? in
+                                guard let item, let label = grid.label(for:item) else { return nil }
+                                return CitationOrigin.Cell(span:item,label:label)
+                            }
+                        }
+                    }
                     let blocks = pdf && !scan ? PageLayout.blocks(page,text:text,section:&section)
                         : [PageLayout.Block(range:NSRange(location:0,length:text.utf16.count),section:section)]
                     for block in blocks {
@@ -167,8 +177,10 @@ actor Research {
                             let lines = ocr?.2.filter { NSIntersectionRange($0.0,range).length > 0 } ?? []
                             let boxes = lines.isEmpty ? selections.map { CitationOrigin.Box($0.bounds(for:page)) } : lines.map { $0.1 }
                             let quality = lines.map { $0.2 }.min() ?? ocr?.1
-                            let origin = CitationOrigin(digest:digest,label:page.label ?? String(n+1),section:block.section,
+                            var origin = CitationOrigin(digest:digest,label:page.label ?? String(n+1),section:block.section,
                                 method:scan ? "OCR" : (pdf ? "PDFKit" : "Text"),confidence:quality,boxes:boxes,caption:caption,column:block.column)
+                            let matches = cells.filter { NSLocationInRange($0.span.start,range) }
+                            if !matches.isEmpty { origin.cells = matches }
                             let clean = PageLayout.searchText(chunk)
                             let vector = vectors[clean] ?? encode(clean)
                             if vectors.count > 2048 { vectors.removeAll(keepingCapacity:true) }
@@ -199,10 +211,10 @@ actor Research {
         let file = cache(library, id)
         if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
     }
-    func search(_ query: String, within allowed: Set<UUID>? = nil) -> [Hit] {
+    func search(_ query: String, within allowed: Set<UUID>? = nil, pages: Range<Int>? = nil) -> [Hit] {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return [] }
-        let key = Query(text: text, books: allowed)
+        let key = Query(text: text, books: allowed, pages: pages)
         if let cached = recent[key] { return cached }
         let vector = encode(text)
         let tokens = words(text)
@@ -210,6 +222,7 @@ actor Research {
         for (id, rows) in data where allowed?.contains(id) != false {
             for (slot,row) in rows.enumerated() {
                 if Task.isCancelled { return [] }
+                if let pages, !pages.contains(row.page) { continue }
                 let exact = row.text.localizedCaseInsensitiveContains(text)
                 let overlap = Float(tokens.intersection(passageTerms[id]?[slot] ?? words(row.text)).count) / Float(max(tokens.count, 1))
                 let score = similarity(vector, row.vector) + 0.3 * overlap + (exact ? 0.5 : 0)
@@ -223,7 +236,7 @@ actor Research {
         recent[key] = result
         return result
     }
-    func expanded(_ query: String, within ids: Set<UUID>, broaden: Bool = false) throws -> [Evidence] {
+    func expanded(_ query: String, within ids: Set<UUID>, broaden: Bool = false, pages: Range<Int>? = nil) throws -> [Evidence] {
         guard ids.isSubset(of: Set(data.keys)) else { throw LocalError("Finish indexing before searching the library.") }
         let focus = Finding.keywords(query).sorted().joined(separator: " ")
         let lower = query.lowercased()
@@ -258,13 +271,14 @@ actor Research {
         var seen = Set<String>()
         for variant in variations where !variant.isEmpty && seen.insert(variant).inserted {
             try Task.checkCancellation()
-            for (rank, hit) in search(variant, within: ids).prefix(80).enumerated() {
+            for (rank, hit) in search(variant, within: ids, pages:pages).prefix(80).enumerated() {
                 scores[hit.id, default: 0] += 1 / Double(60 + rank)
                 if best[hit.id] == nil { best[hit.id] = hit }
             }
         }
         let terms = Finding.keywords(query)
-        for (rank, pair) in try lexical.rank(query, within: ids).prefix(100).enumerated() {
+        let lexicalHits = try lexical.rank(query, within: ids)
+        for (rank, pair) in lexicalHits.filter({ pages?.contains($0.0.number) ?? true }).prefix(100).enumerated() {
             let key = "\(pair.0.book):\(pair.0.number)"
             scores[key, default: 0] += 2.5 / Double(60 + rank)
             if best[key] == nil, let rows = data[pair.0.book] {
@@ -306,6 +320,8 @@ actor Research {
             var origin = samePage[lower].origin
             origin?.confidence = samePage[range].compactMap { $0.origin?.confidence }.min()
             origin?.boxes = samePage[range].flatMap { $0.origin?.boxes ?? [] }
+            let cells = samePage[range].flatMap { $0.origin?.cells ?? [] }
+            if !cells.isEmpty { origin?.cells = cells }
             return Evidence(book: h.book, page: h.page, quote: samePage[range].map(\.text).joined(), scanned: h.scanned, offset:samePage[lower].start, origin:origin)
         }
     }

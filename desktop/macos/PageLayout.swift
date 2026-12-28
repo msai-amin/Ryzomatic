@@ -14,6 +14,11 @@ struct CitationOrigin: Codable, Hashable {
     var boxes: [Box]
     var caption: String? = nil
     var column: Int? = nil
+    var cells: [Cell]? = nil
+    struct Cell: Codable, Hashable {
+        let span: PaperSpan
+        let label: String
+    }
 }
 
 enum PageLayout {
@@ -55,6 +60,7 @@ enum PageLayout {
 
     static func heading(_ line: String) -> String? {
         let value = line.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        if PaperChapters.heading(line) { return line }
         if value.wholeMatch(of: #/[\d.\s]*(references|bibliography|works cited)/#) != nil { return "References" }
         if value.hasPrefix("fig.") || value.hasPrefix("figure ") { return "Figure" }
         if value.hasPrefix("table ") || line.contains("\t") ||
