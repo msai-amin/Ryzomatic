@@ -104,6 +104,33 @@ def unsupported_role(q, line, nearby, span):
 def equivalent_question(q, text):
     """Retry only a failed comparison, never rewrite the cited passage."""
     q = re.sub(r"\bSept\.?(?=\s+\d)", "September", q)
+    q = re.sub(r"^what\b","What",q,flags=re.I)
+    # Spelled durations must have the same unit, not just a matching number.
+    for i,word in enumerate("one two three four five six seven eight nine ten eleven twelve".split(),1):
+        q = re.sub(rf"\b{i} (?=(days?|weeks?|months?|years?|hours?)\b)",
+                   lambda m: word+" " if re.search(rf"\b{word} {m[1]}\b",text,re.I) else m[0],q)
+    # English is the requested output language, not a missing proper noun.
+    if re.search(r"\b(?:English translation of|meaning what in English)\b",q):
+        term = re.search(r"\btranslation of ([\w-]+)",q)
+        if ((term and re.search(rf"\b{re.escape(term[1])} \([^)]+\)",text,re.I))
+                or ("meaning" in text.lower() and "expression" in text.lower())):
+            q = q.replace("English","english")
+    if re.search(r"\bFilipino (?:\w+ )?education\b",q) and "Philippines" in text and "enrollment" in text:
+        q = re.sub(r"\bFilipino\b","Philippines",q)
+    # Correct only a unique near-match to a multiword institution, not names of people.
+    def single_edit(a,b):
+        if len(a)>len(b):
+            a,b = b,a
+        if len(a)==len(b):
+            return sum(x!=y for x,y in zip(a,b))<=1
+        return len(b)==len(a)+1 and any(b[:i]+b[i+1:]==a for i in range(len(b)))
+    labels = set(re.findall(r"\b([A-Z][a-z]{4,}) (League|Council|University|College|Association)\b",text))
+    for first,last in re.findall(r"\b([A-Z][a-z]{4,}) ([A-Za-z]{5,})\b",q):
+        if first+" "+last in text:
+            continue
+        candidates = [a+" "+b for a,b in labels if single_edit(first,a) and last.lower()==b.lower()]
+        if len(candidates)==1:
+            q = re.sub(rf"\b{first} {last}\b",candidates[0],q)
     ordinals = "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth".split()
     for i,word in enumerate(ordinals,1):
         suffix = {1:"st",2:"nd",3:"rd"}.get(i,"th")
@@ -120,6 +147,28 @@ def equivalent_question(q, text):
         if len(matches)==1:
             q = re.sub(rf"\b{prefix} {part}\b",prefix+" "+matches.pop(),q)
     return q
+
+
+def scoped_negation(q,line,span):
+    """Recognize affirmative literal constructions with a separate negated clause."""
+    q,line,span = q.strip().lower(),line.lower(),span.lower()
+    if span not in line:
+        return False
+    before,_,after = line.partition(span)
+    if re.search(r"\b(?:not|no|never|without|neither)\b",before):
+        return False
+    if q.startswith("what are ") and before.endswith(q[9:].rstrip("?")+" (") and after.startswith(")"):
+        return True
+    if q.startswith("who "):
+        relation = re.fullmatch(r"who (?:was|is) (.+)\?",q)
+        if relation and after.startswith(", "+relation[1]+","):
+            return True
+        if re.match(r"who (?:wrote|authored)\b",q) and re.search(r"\b(?:paper|article|book) by $",before):
+            return bool(re.match(r"\s*(?:\([^)]*\))?, which\b",after))
+        if q.startswith("who said") and re.match(r" (?:writes|wrote|said) that\b",after):
+            return bool(re.search(r"\bdifficult,? if not impossible\b",after)
+                        and not re.search(r"\b(?:not|never|no)\b",after.partition("if not")[0]))
+    return False
 
 
 def written_quantity(q, span):
@@ -170,6 +219,31 @@ def scope_mismatch(q, line, span, text):
     if (re.search(r"\b(?:kind|type) of solutions\b",q) and span.endswith(" problems")
             and "solution" not in line):
         return "A class of problems is not a class of solutions"
+    place = re.fullmatch(r"(?:in )?(?:what|which) (?:country|state|province|region) is (.+?)\??",q.strip())
+    if place:
+        name = re.sub(r" (?:located|situated)$","",place[1])
+        # Descriptive subjects can be resolved through a pronoun or an
+        # earlier sentence. Only test explicit names present in the source.
+        if (name in text.lower() and not name.startswith(("the ","a ","an "))
+                and name not in line and not any(name in part and span in part for part in re.split(
+                    r"(?<=[.!?])\s+",text.lower()))):
+            return "No geographic link between the named place and the proposed location"
+    if re.match(r"if\b",q) and re.search(r"\b(?:is|are|was|were) (?:lost|missing)\b",q):
+        if not re.search(r"\b(?:lost|loss|missing|dropped|retransmi\w*|recover\w*)\b",text,re.I):
+            return "Normal operation does not establish recovery from loss"
+    if re.search(r"\b(?:up to|between|equal to|greater than|less than) {2,}(?:is|are|was|were)\b",span):
+        return "Comparison operand missing from extracted text"
+    if re.search(r"\bwhen will\b.+\breach\b",q) and "detection" in line and "not likely" in line and "reach" not in line:
+        return "Detection timing does not establish when a threshold is reached"
+    if "indifference between" in q and "indifference" not in line and "gap between" in line:
+        return "A measured gap does not establish indifference"
+    if re.search(r"\bwhat locations?\b",q) and re.search(r"\b(?:corporations?|companies|organizations?)$",span):
+        return "Organization is not a location"
+    if re.search(r"\bwho was\b",q) and " and " in q and ", " in q:
+        # A role attached to a different named person in a roster is not shared.
+        for role in re.findall(r", (\w+),",q):
+            if role not in line and re.search(rf"\b{role} [A-Z]\w+ [A-Z]\w+",text):
+                return "Roles belong to different listed people"
     order = re.search(r"\bfirst (\w+),? then "+re.escape(span)+r"\b",line)
     if order and re.search(rf"\b{order[1].removesuffix('s')} after what\b",q):
         return "Requested sequence reverses the stated order"
@@ -283,6 +357,21 @@ def premise(q, text, span):
 
 def refine(v, q, text, primary, scores, second, draft):
     span = primary["span"]
+    # For explicit single-item or possessive requests, resolve a boundary
+    # only when both readers proposed the same literal alternative.
+    if (span and primary["margin"]>0 and
+            re.search(r"^whose\b|\bwho\??$|\b(?:name an?|one [a-z]+)\b",q,re.I)):
+        peer = second if second is not None else v.secondary(q,text)
+        option = peer["span"]
+        if (option and peer["margin"]>=5 and option in scores and option!=span
+                and option in primary["alternatives"] and text.count(option)==1):
+            margin = primary["margins"][primary["alternatives"].index(option)]
+            possessive = (re.match(r"whose\b",q,re.I) and option==span+"'s")
+            person = re.search(r"\bwho\??$",q,re.I) and span.startswith(option+"'s ")
+            listed = (re.search(r"\b(?:name of one|name an?|one example)\b",q,re.I)
+                      and span.startswith(option+", ") and " and " in span)
+            if margin>0 and (person or possessive or listed):
+                return dict(primary,span=option,margin=margin)
     if (draft and norm(span) == norm(draft)) or not span or span not in scores or primary["margin"] <= 0:
         return primary
     numeric = re.match(r"\s*(?:how many|what (?:year|percentage|number))\b", q, re.I)

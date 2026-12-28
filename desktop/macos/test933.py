@@ -89,6 +89,50 @@ class Strict30(unittest.TestCase):
         self.assertEqual(equivalent_question("Who led City Counil?","City Council"),"Who led City Council?")
         self.assertEqual(equivalent_question("Did John Smit publish it?","John Smith"),"Did John Smit publish it?")
 
+    def test_duration_and_organization(self):
+        from evidence933 import equivalent_question
+        q = "Did it last 8 days?"
+        self.assertEqual(equivalent_question(q,"It lasted eight days."),"Did it last eight days?")
+        self.assertEqual(equivalent_question(q,"It lasted eight months."),q)
+        q = "When did the Rivar League form?"
+        self.assertIn("River League",equivalent_question(q,"River League"))
+        self.assertEqual(equivalent_question(q,"River League and Rival League"),q)
+        self.assertEqual(equivalent_question(q,"River College"),q)
+
+    def test_separate_negation(self):
+        from evidence933 import scoped_negation
+        self.assertTrue(scoped_negation("Who was Jo's son?","Ben, Jo's son, did not attend.","Ben"))
+        self.assertFalse(scoped_negation("Who was Jo's son?","Ben was not Jo's son.","Ben"))
+        self.assertTrue(scoped_negation("What are sensors?",
+                        "Sensors (devices without batteries) were installed.","devices without batteries"))
+        self.assertFalse(scoped_negation("Who wrote the book?",
+                         "This was not a book by Kim, which is relevant.","Kim"))
+
+    def test_circa_and_wrong_year(self):
+        from precision928 import admissible
+        text = "In 1910, c. 500 people lived here, but in 1920 only 400."
+        self.assertFalse(admissible("How many lived here in 1910?",text,"500",strict30=True))
+        self.assertTrue(admissible("How many lived here in 1900?",text,"500",strict30=True))
+
+    def test_place_and_loss(self):
+        from evidence933 import scope_mismatch
+        q = "In which country is Porto?"
+        self.assertTrue(scope_mismatch(q,"Spain has cities.","Spain","Porto is busy. Spain has cities."))
+        self.assertFalse(scope_mismatch(q,"Porto is in Portugal.","Portugal","Porto is in Portugal."))
+        self.assertFalse(scope_mismatch("In which state is the largest chapter located?",
+                         "The one in Ohio is largest.","Ohio","The one in Ohio is largest."))
+        self.assertFalse(scope_mismatch("If a stone is dropped into water, what happens?",
+                         "It sinks.","sinks","It sinks."))
+        q = "If a block is lost, what happens?"
+        self.assertTrue(scope_mismatch(q,"Blocks are assembled.","assembled","Blocks are assembled."))
+        self.assertFalse(scope_mismatch(q,"A lost block is restored.","restored","A lost block is restored."))
+
+    def test_single_item_and_possessive(self):
+        for q,span,alt in [("Whose plan?","Kim","Kim's"),("Name one example.","salt, flour and oil","salt")]:
+            pred = dict(span=span,margin=9.,alternatives=[span,alt],margins=[9.,7.])
+            result = refine(Mock(),q,max(span,alt,key=len),pred,{span:.8,alt:.7},dict(span=alt,margin=8.),"")
+            self.assertEqual(result["span"],alt)
+
     def test_written_types(self):
         from evidence933 import written_quantity
         for q,span in [("How many visits?","eleven"),("How much more?","fifty percent"),

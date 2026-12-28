@@ -1,4 +1,5 @@
 """Strict Academic Mode 2.7. Protected extraction, independent answerability, then corroboration."""
+import re
 from answerability928 import hypothesis, score
 from arbitrate import words
 from precision924 import calibrated
@@ -12,10 +13,15 @@ def screen928(gate, q, text):
     return pro_screen(q, text) if "fields" in gate else preflight(q, text)
 
 
-def admissible(q, text, span, *, extended=True, strict29=False):
+def admissible(q, text, span, *, extended=True, strict29=False, strict30=False):
     if not span:
         return "No literal candidate"
     sentence, _ = evidence_unit(q, text, span)
+    if strict30 and text.count(sentence)==1:
+        # The sentence splitter may have treated a circa abbreviation as a full stop.
+        prefix = re.search(r"\b[Ii]n \d{4}, (?:c|ca)\.\s+$",text.partition(sentence)[0])
+        if prefix and re.match(r"^\d",sentence):
+            sentence = prefix[0]+sentence
     if words(q) & NEG and not words(sentence) & NEG and not (
             extended and words(q) & {"not", "no", "without"} and words(negation_forms(sentence)) & NEG):
         return "Negated premise not supported by answer sentence"
@@ -94,7 +100,7 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
             expanded = specialist.qualified_boundary(q,text,span,pred,proposal)
             if expanded != span:
                 span,why = expanded,"Restored literal qualifier"
-        issue = admissible(q, text, span, strict29=strict29) if span else why
+        issue = admissible(q, text, span, strict29=strict29, strict30=strict30) if span else why
         if strict30 and not issue and span:
             issue = specialist.premise(q, text, span)
             if not issue and specialist.incomplete_number(text, span):
@@ -146,9 +152,15 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
             rejected.append((probability, i))
             continue
         if nli["contradiction"] > .90 and words(sentence) & NEG and not words(q) & NEG:
-            reasons[i] = "Denied relationship"
-            audit.append(f"#{i+1} explicit negation of the proposed answer")
-            continue
+            scoped = strict30 and specialist.scoped_negation(q,sentence,span)
+            if scoped:
+                peer = second if second is not None and len(texts)==1 else v.secondary(q,text)
+                scoped = peer["margin"]>0 and norm(peer["span"])==norm(span)
+            if not scoped:
+                reasons[i] = "Denied relationship"
+                audit.append(f"#{i+1} explicit negation of the proposed answer")
+                continue
+            audit.append(f"#{i+1} affirmative clause confirmed by second reader")
         confidence = calibrated(predict(profile["rank"], x), profile["calibration"])
         if profiles:
             curve = profiles[key]["curve"]

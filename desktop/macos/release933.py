@@ -20,7 +20,7 @@ def evaluate(ed):
 
 
 def compare(ed, ref, science_ref, *, p0=False):
-    print("Against", "P0 checkpoint ec93a59 (science: 933)" if p0 else ref)
+    print("Against", "P0 checkpoint 3753a89 (science: 933)" if p0 else ref)
     passed = True
 
     def gate(label, value, ok):
@@ -85,6 +85,11 @@ def compare(ed, ref, science_ref, *, p0=False):
     high = [r for r in answered if float(r["confidence"]) >= .90]
     hits = sum(r["exact"] == "1" for r in high)
     gate("high-confidence precision", f"{hits}/{len(high)}", bool(high) and hits >= .97*len(high))
+    if p0:
+        prior_high = [r for r in prior if r["refused"]=="0" and float(r["confidence"])>=.90]
+        prior_hits = sum(r["exact"]=="1" for r in prior_high)
+        gate("high-confidence precision retention",f"{prior_hits}/{len(prior_high)} -> {hits}/{len(high)}",
+             bool(prior_high and high) and hits*len(prior_high)>=prior_hits*len(high))
     false_accepts = [r for r in answered if r["missing"] == "1"]
     gate("false accepts", len(false_accepts), len(false_accepts) <= 30)
     if ed == "pro":

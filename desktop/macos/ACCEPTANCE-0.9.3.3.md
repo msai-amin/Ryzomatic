@@ -4,6 +4,46 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: exact accuracy and retention
+
+**P1 blocked. Source only.** Against the pinned 3753a89 CSVs, the two
+3,000-question replays retained every prior exact answer, answerable
+attempt and correct refusal by ID. Standard gained 15 exact answers
+(12 recovered attempts and three better boundaries); Pro gained ten
+(all recovered attempts). No confidence profile or threshold was changed.
+
+| Metric | Standard | Research Pro | Required |
+| --- | ---: | ---: | --- |
+| Exact / 1,500 | 1,131 to 1,146 | 1,201 to 1,211 | 1,140 / 1,275 |
+| Attempts / 1,500 | 1,278 to 1,290 | 1,320 to 1,330 | 1,275 / 1,320 |
+| False accepts | 55 to 49 | 61 to 56 | <=30 |
+| Prior consensus errors | n/a | 10 unchanged | <=10 Pro |
+| Returned-answer ECE | 1.455% to 1.430% | 1.245% to 1.190% | <=2% / 1.5% |
+| Shared-answer Brier | 0.08661 to 0.08553 | 0.08750 unchanged | no increase |
+| Exact at confidence >=0.9 | 664/680 to 672/687 | 762/782 to 769/789 | >=97%, no decrease |
+
+The P0 release check now requires high-confidence precision retention
+against the pinned reference, in addition to the absolute threshold.
+It compares integer counts without rounding. Use the replay and native
+commands below, then release933.py --p0; failures still block promotion.
+
+Strict 3.0 recognizes written durations with matching units, glossary
+requests and constrained organization spelling variants. A negated
+clause no longer automatically defeats explicit literal definitions or
+attributions confirmed by a second reader. Date checks handle a circa
+abbreviation before a count. Selected single-item and possessive answers
+require literal candidates from both readers. New refusal checks cover
+unsupported location links, missing conditions, role attribution and
+incomplete comparison text. A first pass rejected a descriptive location
+question and misread physical dropping as data loss; both patterns now
+have regression controls.
+
+These are targeted English heuristics informed by the reused replay,
+not independent validation. Benchmark labels and the ten remaining
+consensus cases have not been reclassified. Independent reviewed inputs
+are outstanding. Pro exact accuracy, both refusal rates and scientific
+scores remain below target. No new model or DMG.
+
 ## P0: answer recovery
 
 **P1 blocked. Source only.** Against pinned ec93a59 CSVs, both editions
