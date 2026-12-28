@@ -4,6 +4,49 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: reference consistency
+
+**Not approved.** Run consistency933.py after anchor933.py. The new
+reference trial remains isolated from the desktop and narrative profile.
+It checks literal span alternatives from both readers against the draft,
+and retries weak answers only with agreement in the passage and isolated
+sentence and entailment of the statement formed from the question.
+Lower-tier support counts come from 925. The proposed confidence lift
+combines correlated signals; the validation results below reject it.
+The 926 replay informed development and is not independent validation.
+
+The full Pro replay gained seven exact answers (1249 to 1256/1500) and
+two attempts (1348 to 1350), with zero lost exact, attempted, refusal
+or high-correct IDs. False accepts stayed at 30 and high precision
+at 785/803. ECE went from 1.110% to 0.966%, shared Brier from .07143
+to .06924. Still short by 19 exact answers and 0.030 percentage points
+of ECE. The gate is not relaxed by the relative gains.
+
+Run reference933.py collect, then reference933.py, and repeat both
+with --validation. This uses local Qwen3 8B and the extraction prompt
+in Academic.swift. The pinned draft snapshots are in the ignored local
+cache. These are unused questions from batch 3 on shared articles, not
+independent documents. The second batch was reserved for validation.
+
+| Pro vs anchor | ECE | Brier | Exact | High correct |
+| --- | ---: | ---: | ---: | ---: |
+| 64 questions | 17.644% to 18.242% | .16877 to .17606 | 21/32 | 18/19 |
+| 128 questions | 5.026% to 7.273% | .08552 to .08817 | 47/64 | 31/32 |
+
+No answer changes in these two samples. Five and fourteen forecasts
+changed respectively. Neither sample independently confirms the new
+answer recoveries. Both calibration comparisons fail.
+
+The live Toulouse regression test in test_consistency933.py requires
+identical abstentions, a literal quote and a population distinction for
+both paraphrases, with and without a draft. The source supplies the
+Protestant count, not a separate count for Huguenots. The behavior is
+consistent, but the two official labels cannot both be satisfied by
+the same answerability decision. No label or denominator was changed.
+The earlier 400-question check still loses that one exact answer
+(156 to 155) and attempt (169 to 168); 188 correct refusals unchanged.
+Keep the adjudication request and P1 block open.
+
 ## P0: cross-domain confidence
 
 Offline experiment only. The caller must explicitly declare a narrative

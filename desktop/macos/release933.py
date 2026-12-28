@@ -81,7 +81,10 @@ def trial_retention(ed,trial,candidate,gate,*,recovered=False):
          bool(after) and len(new_hits)*len(before)>=len(old_hits)*len(after))
 
 
-def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, conditioned=False, recovery=False, scope=False, document=False, anchor=False):
+def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, conditioned=False,
+            recovery=False, scope=False, document=False, anchor=False, consistency=False):
+    if consistency and not anchor:
+        raise ValueError("Consistency requires anchor comparison")
     if anchor and not document:
         raise ValueError("Anchor requires document comparison")
     if document and not scope:
@@ -116,6 +119,8 @@ def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, c
         prefix = "document"
     if anchor:
         prefix = "anchor"
+    if consistency:
+        prefix = "consistency"
     new = rows(root/f"{prefix}-{ed}.csv" if p0 else f"results933-{ed}.csv")
     if p0:
         import checkpoint933
@@ -179,21 +184,20 @@ def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, c
     if review:
         if recovery:
             trial_retention(ed,rows(root/f"review-{ed}.csv"),new,gate)
-            if scope:
-                frozen = root/"recovery-pro.csv"
-                if hashlib.sha256(frozen.read_bytes()).hexdigest()!="6685779896b427e0f7a08ea284ea827c51f5c3c7cbe81f77fb1fb220ed15b6d7":
-                    raise ValueError("Changed recovery baseline")
-                trial_retention(ed,rows(frozen),new,lambda k,v,ok: gate("recovery "+k,v,ok),recovered=True)
-                if document:
-                    frozen = root/"scope-pro.csv"
-                    if hashlib.sha256(frozen.read_bytes()).hexdigest()!="a3376e5302494ead6fde7693b35bef5dc3114067eb60d177ba3a7bb74b4eb979":
-                        raise ValueError("Changed scope baseline")
-                    trial_retention(ed,rows(frozen),new,lambda k,v,ok: gate("scope "+k,v,ok),recovered=True)
-                    if anchor:
-                        frozen = root/"document-pro.csv"
-                        if hashlib.sha256(frozen.read_bytes()).hexdigest()!="8bf7ce6a55de8b319c92ce6cce8effc0660033af1bb2cab3c32846a41f16751a":
-                            raise ValueError("Changed document baseline")
-                        trial_retention(ed,rows(frozen),new,lambda k,v,ok: gate("document "+k,v,ok),recovered=True)
+            baselines = [
+                (scope,"recovery","6685779896b427e0f7a08ea284ea827c51f5c3c7cbe81f77fb1fb220ed15b6d7"),
+                (document,"scope","a3376e5302494ead6fde7693b35bef5dc3114067eb60d177ba3a7bb74b4eb979"),
+                (anchor,"document","8bf7ce6a55de8b319c92ce6cce8effc0660033af1bb2cab3c32846a41f16751a"),
+                (consistency,"anchor","12a8d2aff2658a320a5787fcdb626c5a3843ded69907f0c7fc019dff6eedd749"),
+            ]
+            for required,label,digest in baselines:
+                if not required:
+                    continue
+                frozen = root/f"{label}-pro.csv"
+                if hashlib.sha256(frozen.read_bytes()).hexdigest()!=digest:
+                    raise ValueError(f"Changed {label} baseline")
+                trial_retention(ed,rows(frozen),new,
+                                lambda k,v,ok,name=label: gate(name+" "+k,v,ok),recovered=True)
         else:
             gate("trial outcomes and high-tier membership",len(new),decision_digest(new)==TRIAL_DECISIONS[ed])
         return passed

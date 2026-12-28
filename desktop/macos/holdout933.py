@@ -33,7 +33,7 @@ def sample(batch=2):
         raise ValueError("Incomplete holdout")
 
 
-def evaluate(cases=None,trials=(candidate933,scope933)):
+def evaluate(cases=None,trials=(candidate933,scope933),*,drafts=None):
     v = Verifier(".build/922/proModels",".build/ranker92")
     v.models["secondary"] = Verifier(".build/921").models["qa"]
     fit,gate,profiles = map(load,["confidence927-pro.json","verifier928-pro.json","span933-pro.json"])
@@ -43,7 +43,8 @@ def evaluate(cases=None,trials=(candidate933,scope933)):
         a,b = v.span(question,text),v.secondary(question,text)
         gold = {norm(r["text"]) for r in q["answers"]}
         for rows,trial in zip(results,trials,strict=True):
-            d = decide928(v,question,[text],"",fit,gate,reader=a,second=b,
+            draft = drafts[q["id"]] if drafts is not None else ""
+            d = decide928(v,question,[text],draft,fit,gate,reader=a,second=b,
                           profiles=profiles,strict29=True,strict30=True,trial=trial,source_title=title)
             answer = d["answer"]
             if answer and answer not in text:

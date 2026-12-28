@@ -156,6 +156,11 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
             if key == "science" and pred["margin"] >= profile["floor"]:
                 related = predict(profile["answerable"], x)
                 protected = protected or pred["margin"] >= 3 or related >= profile["minimum"]
+        if (strict30 and key!="science" and len(texts)==1 and hasattr(trial,"isolated")
+                and probability < gate["cutoff"] and not protected
+                and trial.isolated(v,q,text,evidence_unit(q,text,span)[0],pred,second,proposal,span)):
+            protected = True
+            audit.append("Draft and both readers agree in passage and isolated sentence")
         if probability < gate["cutoff"] and not protected:
             rejected.append((probability, i))
             continue
@@ -301,6 +306,8 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
                     p = trial.compact(p,agrees,originals[i])
                 if hasattr(trial,"pool") and best["span"]==originals[i]["span"]:
                     p = trial.pool(p,agrees,originals[i],peer)
+                if hasattr(trial,"corroborate") and best["span"]==originals[i]["span"]:
+                    p = trial.corroborate(p,agrees,originals[i],peer,proposal)
             best["confidence"] = p
             audit.append(f"#{i+1} independent reader agreement: {agrees}")
     if best["index"] in anchors:

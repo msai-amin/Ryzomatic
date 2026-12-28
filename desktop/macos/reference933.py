@@ -1,0 +1,67 @@
+"""Frozen draft-assisted holdout, unused questions on shared articles."""
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from blind933 import local_model,ROOT
+import holdout933
+import anchor933
+import consistency933
+
+FROZEN = ("43e1d80f92a97e4eb6936c13b6b27114a0f031d8dd4745fc2b99c1bd21009530",
+          "26386a61f1c6fa0d61495ae8ed6076cf89bb7a88b1a06442299418cf0be6ae22")
+
+
+def cache(batch):
+    return ROOT/("reference-drafts.json" if batch==0 else "reference-validation.json")
+
+
+def sample(batch=0):
+    counts = [0,0]
+    start,end = (0,32) if batch==0 else (32,96)
+    for item in holdout933.sample(3):
+        label = int(item[0]["is_impossible"])
+        if start<=counts[label]<end:
+            yield item
+        counts[label]+=1
+    if min(counts)<end:
+        raise ValueError("Incomplete validation set")
+
+
+def collect(batch):
+    system = Path("Academic.swift").read_text().split('let system = """',1)[1].split('"""',1)[0]
+    system = "\n".join(s.strip() for s in system.strip().splitlines())
+    cases = list(sample(batch))
+    drafts = {}
+    with local_model("qwen3:8b") as (client,base,model):
+        for q,t,_ in cases:
+            user = f"Passages:\n{t}\nQuestion: {q['question'][:800]}\nExact span or NONE:"
+            payload = dict(model=model["name"],stream=False,think=False,
+                           messages=[dict(role="system",content=system),dict(role="user",content=user)],
+                           options=dict(num_ctx=8192,num_predict=96,temperature=0,seed=42))
+            with client.open(base+"chat",json.dumps(payload).encode(),timeout=120) as result:
+                answer = json.load(result)["message"]["content"].strip()
+            literal = answer.upper()!="NONE" and answer in t and any(c.isalnum() for c in answer)
+            drafts[q["id"]] = answer if literal else ""
+            if len(drafts)%16==0:
+                print(len(drafts),flush=True)
+    with cache(batch).open("x") as out:
+        json.dump(dict(model=model["digest"],drafts=drafts),out)
+
+
+if __name__=="__main__":
+    batch = int("--validation" in sys.argv)
+    if "collect" in sys.argv:
+        collect(batch)
+    else:
+        cases = list(sample(batch))
+        raw = cache(batch).read_bytes()
+        if hashlib.sha256(raw).hexdigest()!=FROZEN[batch]:
+            raise ValueError("Changed local draft snapshot")
+        drafts = json.loads(raw)["drafts"]
+        if [q["id"] for q,_,_ in cases]!=list(drafts) or any(drafts[q["id"]] not in t for q,t,_ in cases):
+            raise ValueError("Mismatched drafts")
+        passed = holdout933.evaluate(cases,(anchor933,consistency933),drafts=drafts)
+        sys.exit(0 if passed else 1)
