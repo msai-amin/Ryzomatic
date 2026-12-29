@@ -76,7 +76,7 @@ def adjacent(a, direction, b):
             and a["box"][3] == b["box"][1] and a["box"][::2] == b["box"][::2])
 
 
-def main():
+def audit():
     checkpoint = evaluate()
     witnesses = checkpoint["witnesses"]
     review = json.loads(Path(__file__).with_name("placement-review.json").read_bytes())
@@ -107,9 +107,14 @@ def main():
     totals = dict(cells=len(cells), complete=sum(not c["reasons"] for c in cells),
                   pairs=len(physical), references=len(results), unique=sum(not r for r in results.values()))
     report = dict(totals=totals, cells=decisions, holds=results, review_only=True)
+    return report, witnesses
+
+
+def main():
+    report, _ = audit()
     (ROOT/"placement-checkpoint.json").write_text(json.dumps(report,indent=2)+"\n")
-    print(totals, Counter(reason for errors in results.values() for reason in errors))
-    if "--check" in sys.argv and any(results.values()):
+    print(report["totals"], Counter(reason for errors in report["holds"].values() for reason in errors))
+    if "--check" in sys.argv and any(report["holds"].values()):
         raise SystemExit("Unverified or ambiguous cell pairs")
 
 

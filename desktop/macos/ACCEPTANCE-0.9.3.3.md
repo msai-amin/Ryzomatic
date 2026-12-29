@@ -11,6 +11,77 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Scientific grids and reference context
+
+**Hold integration.** The automatic numeric-block candidate recovered
+every reviewed development position, but the frozen low-resolution
+validation returned **no verified numbers**. This is a raster-only
+experiment, not a replacement for the general table extractor. No
+production indexing, UI, model, P0, reference-label or packaging change.
+[Reproduction](experiments/p1-ocr/README.md#scientific-grids-and-reference-context).
+
+**Automatic numeric blocks.** The recognizer gets full page images, not
+cell rectangles, row counts, known values or text from the PDF.
+It measures repeated rules, aligns local baselines, preserves holes
+and checks the decimal mark before asking Tesseract for independent
+digit readings. No implied leading zeros. The scorer requires each
+reviewed rectangle of values to occupy consecutive rows and columns
+in a single predicted grid. A matching string elsewhere cannot count.
+
+| Page | Previous or first result | Current exact | Status |
+| --- | ---: | ---: | --- |
+| Thermal expansion, p. 4 | 0/54 | 54/54 | Development |
+| Heat of vaporization, p. 60 | 6/42 | 42/42 | Development |
+| [Iron and steel, p. 7](https://nvlpubs.nist.gov/nistpubs/jres/12/jresv12n4p441_A2b.pdf#page=7) | 0/109 | 109/109 | Development retest |
+| [Aluminum, p. 2](https://nvlpubs.nist.gov/nistpubs/jres/048/3/V48.N03.A08.pdf#page=2) | 0/16 | 0/16 | Blind failure |
+
+On the original 96 positions this preserves all six prior hits, fixes
+the wrong value and fills all 89 missing slots. On the third paper,
+aligned digit strokes initially looked like rules: zero blocks. Testing
+the unclosed raster, then addressing joined rows, isolated specks and
+leading punctuation, recovered 109/109 and left the dash empty. The
+**205/205** aggregate is therefore development evidence only, not an
+estimate of general accuracy. Other predicted cells are unscored.
+Row labels and header semantics are outside this numeric check.
+
+The fourth paper was scored separately after freezing recognition.
+The visual reference covers all 60 slots in group A: 34 printed numbers
+(16 transcribed, 18 too coarse to label confidently) and 26 dashes.
+All 34 printed regions were located with one consistent grid offset.
+One dash also produced a region, but no accepted number. All 16
+scorable numbers were withheld. This fails the automatic coverage
+requirement; the absence of accepted errors is not a precision gain.
+The new labels are visual transcriptions, not second-human annotation.
+
+**Four held references.** The original 22/26 single-location decisions
+are unchanged. A separate [context review](experiments/p1-ocr/reference-context.json)
+adds one fully headed pair, one component-level interpretation and two
+explicit disambiguation requirements:
+
+- The missing period headings for the nine-month reported EPS pair
+  are FY11 and FY10, respectively. [Wiley's filing, Exhibit 99.1](https://www.sec.gov/Archives/edgar/data/107140/000010714011000006/fy11q38k.htm)
+  corroborates the ordering; the reviewed snapshot requires the adjacent
+  quarter, both amounts and both rates of change to match. The headings
+  are not on the supplied PDF page. Cite the filing for those headings.
+- The two stacked cells have two fields each: entry 4 has 72 and 9:1;
+  entry 5 has 93 and 8:1. Each part retained its individual OCR source
+  span and was reread on both renders. The pair 9:1 / 93 is not two
+  complete adjacent cell literals.
+- The 6.3 over 6.1 pair occurs in columns 2 and 3. Both are supported.
+  Require a column; no first-match selection.
+- The $150 over $200 pair occurs at NEWC/NEWD and BLDB/BLDC. Require
+  a fee code or distinguishing column context. No default location.
+
+**Regression checks.** 106 evaluator and 145 desktop tests passed.
+Both ordinary PDFView preflight binaries matched all 173 raw keys in
+all three fresh traversal orders, without adjustments. Retained
+161/293 neighbor IDs, 48/52 original full-cell endpoints, 25/27
+physical pairs, 107/111 frozen borderless cells (111/111 reviewed),
+84/527 and 10/57 exact LaTeX, and standalone markers 11/11 and 5/5.
+The 10 book scans had 24/1,483 word edits (1.62%). The strict
+structure, original placement and new numeric checks still exit 1.
+The full 100-paper corpus was not rerun for this experimental change.
+
 ### Ordinary viewer, full cells and fresh scans
 
 **Hold integration.** Native PDFView preflight passed on the affected

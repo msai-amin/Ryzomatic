@@ -1,0 +1,25 @@
+{
+  "review": "c5d82e890bf64a1295f6261497e8e6dfb0741a0987616cbb0158d83047ccf880",
+  "records": {
+    "a769f9a3716e8fa8215b953319db4af98ad8_pg2_table_14": {
+      "kind": "external_header",
+      "source": "https://www.sec.gov/Archives/edgar/data/107140/000010714011000006/fy11q38k.htm",
+      "location": "John Wiley & Sons, March 10, 2011, Exhibit 99.1, opening financial summary",
+      "columns": ["FY11","FY10"],
+      "row": "Reported EPS: 9 Months",
+      "previous": ["0.74","0.71","13%","4%"],
+      "current": ["2.34","1.95","25%","20%"]
+    },
+    "144a1fd7a9b78d65270092a5b84792c59ceb_pg2_table_03": {
+      "kind": "multiline",
+      "fields": ["Yield (%)","cis:trans"]
+    },
+    "9e6a5b213e4fd5906842ebe6b0c5538e9e7b_pg12_table_03": {
+      "kind": "column",
+      "headers": [[894,606,931,646],[936,606,974,646]]
+    },
+    "9e3b179dbced6899e1b218300fed24a1b00d_pg2_table_07": {
+      "kind": "row"
+    }
+  }
+}

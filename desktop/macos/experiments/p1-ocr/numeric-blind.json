@@ -1,0 +1,22 @@
+{
+  "source": "https://nvlpubs.nist.gov/nistpubs/jres/048/3/V48.N03.A08.pdf",
+  "sha256": "368450a9ca0bfc17686b00b2f83c90db391bd0b2fdf8c9c3d6d5eb99523c366f",
+  "page": 2,
+  "table": "Table 1, group A (Aluminum), all six expansion columns. ? is a printed number with an uncertain visual transcription; - is a dash.",
+  "scale": 5750,
+  "columns": [4050,4261,4474,4682,4898,5111,5322],
+  "rows": [1037,1089,1141,1189,1241,1290,1339,1390,1439,1489,1546],
+  "slope": 0,
+  "reference": [
+    "- ? ? ? ? ?",
+    "- 23.7 24.7 ? ? ?",
+    "- 23.5 ? - 25.5 -",
+    "- 23.4 ? - 25.0 -",
+    "- 23.5 ? - ? -",
+    "- 23.7 ? - 25.5 -",
+    "- ? 24.4 - ? -",
+    "- ? 24.4 - 25.4 -",
+    "- ? 24.4 - 25.4 -",
+    "- 23.4 24.4 - ? -"
+  ]
+}

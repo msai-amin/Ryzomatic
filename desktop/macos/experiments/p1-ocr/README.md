@@ -748,3 +748,53 @@ curl -fsSL --create-dirs "$B/groundtruth/$IDS.txt" -o "$E/unseen-books/#1.txt"
 Require every restored PDF to reopen with selectable text, unchanged
 source bytes and aggregate normalized word error below 10%. Do not
 infer numerical accuracy from this book-text score.
+
+## Scientific grids and reference context
+
+Keep the two earlier physical page exports, `physical-checkpoint.json`,
+the neighbor artifacts and the four hash-pinned NIST PDFs. The following
+commands use the same paths, tools and offline sandbox as above. The
+first two source PDFs and the image-only exporter are required even if
+the new trials are the only ones being rerun.
+
+```sh
+curl -fsSL "$NIST/12/jresv12n4p441_A2b.pdf" -o "$E/jresv12n4p441_A2b.pdf"
+curl -fsSL "$NIST/048/3/V48.N03.A08.pdf" -o "$E/V48.N03.A08.pdf"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/numeric_gate.py" --stage-validation
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/decimal_ocr.py"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/numeric_gate.py" --check
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/reference_gate.py"
+"$PY" -B -m unittest discover -s "$S" -p 'test_*.py'
+```
+
+Run the checks separately. The numeric check **exits 1** on the
+low-resolution fourth page. Staging and scoring read the manifests.
+Recognition does not: it takes only whole PNGs under
+`$E/physical/.build/930/p1-eval/input/natural`. See `$E/numeric` for
+the blind proposals, Vision readings, dot positions and Tesseract
+digit groups. A crop showing a comma or bullet cannot be turned into a
+number by substitution. A new crop must actually read a period with
+unchanged digits, the ink must support it and the digit groups must pass
+the normal independent confidence threshold. Negative numbers, exponents,
+uncertain marks and unsupported glyphs are not automatically normalized.
+
+The scorer replays geometry and numeric support, checks image hashes
+and reports original-grid losses, cell crossings, collisions and changes
+of grid or relative row/column offsets in `$E/numeric-checkpoint.json`.
+A dash is an empty slot, not zero. A question mark indicates an
+unscorable printed number and blocks promotion. The initial
+[iron/steel challenge](numeric-holdout.json) became development data
+after its failed first run. Do not cite the repaired score as a blind
+result. [Aluminum](numeric-blind.json) is the separate first-pass check.
+The new method covers regular numeric blocks, not full table semantics.
+
+The [four contextual reviews](reference-context.json) run after the
+unaltered optical and placement checks. `reference_gate.py` verifies
+the exact pending set, rechecks the relevant ink, reads field components
+and disambiguators and validates the manually reviewed financial context.
+It does not fetch anything online. The period source is the cited SEC
+exhibit, not the local page. `$E/reference-checkpoint.json` preserves all
+possible locations and the need for context. A successful review means
+the conditions were enforced, not that the four raw references became
+four automatically indexable whole-cell pairs. The original placement
+check must still fail without the context.
