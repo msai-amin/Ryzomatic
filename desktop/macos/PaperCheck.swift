@@ -126,7 +126,7 @@ import AVFoundation
             var recovered = Set<String>()
             for (url,evidence) in moved {
                 guard let reopened = PDFDocument(url:url), let page = reopened.page(at:evidence.page),
-                      let text = page.string, let range = evidence.locate(in:text),
+                      let text = page.string, let range = evidence.locate(on:page),
                       (text as NSString).substring(with:range).utf16.elementsEqual(evidence.quote.utf16),
                       let origin = evidence.origin,
                       let bounds = evidence.selection(on:page,range:range)?.bounds(for:page),
@@ -135,6 +135,7 @@ import AVFoundation
                 if missing.contains(key) { recovered.insert(key) }
             }
             print("METRIC verified relocations",recovered.count,"of",missing.count)
+            for key in missing.sorted() { print("RAW MISMATCH",key) }
             fflush(stdout)
             try check(missing.isEmpty,"Lost source anchors: \(missing.sorted().prefix(3))")
         }
@@ -145,9 +146,21 @@ import AVFoundation
     static func orderCheck(_ url: URL) throws {
         let digest = try Maintenance.hash(url)
         var reference: [String:Int]?
+        let book = UUID()
+        var saved: [Int:(NSString,[Extraction.Anchor])] = [:]
+        var baseline = Set<String>()
+        let audit = CommandLine.arguments.contains("--verify-anchors")
+        if audit {
+            let file = URL(fileURLWithPath:".build/930/p1-anchors.json")
+            baseline = try JSONDecoder().decode(Set<String>.self,from:Data(contentsOf:file))
+                .filter { $0.hasPrefix(digest+":") }
+            try check(!baseline.isEmpty,"Missing raw baseline for this document")
+        }
+        var historical = [String:String]()
         for order in ["sequential","reverse","direct"] {
             guard let doc = PDFDocument(url:url) else { throw LocalError("Missing PDF") }
             var anchors: [String:Int] = [:]
+            var rawHits = 0, moved = 0
             var section = "Body"
             let pages = Array(0..<doc.pageCount)
             for n in order == "reverse" ? pages.reversed() : pages {
@@ -162,6 +175,22 @@ import AVFoundation
                         spans += table.rows.joined().compactMap { $0 }
                         spans += (table.groups ?? []).map(\.title)
                     }
+                    if let (original,entries) = saved[n] {
+                        for entry in entries {
+                            guard let range = entry.resolve(original:original,on:page,digest:digest,book:book)
+                            else { throw LocalError("Cannot verify saved \(entry.kind) on page \(n+1)") }
+                            if range.location != entry.start { moved += 1 }
+                            try check(spans.contains { span in
+                                span.range == range && span.evidence(book:book,page:sheet,section:"Order").anchorID == entry.id
+                            },"Reopened anchor changed identity")
+                        }
+                    } else {
+                        let entries = Extraction.anchors(sheet,book:book).filter {
+                            ["group","cell","axis","figure"].contains($0.kind)
+                        }
+                        try check(entries.count == spans.count,"Incomplete export")
+                        saved[n] = (raw,entries)
+                    }
                     for span in spans {
                         try check(raw.substring(with:span.range).utf16.elementsEqual(span.text.utf16) &&
                                   page.selection(for:span.range)?.bounds(for:page).intersects(span.rect)==true,
@@ -169,6 +198,13 @@ import AVFoundation
                         var evidence = span.evidence(book:UUID(),page:sheet,section:"Order check")
                         guard let key = evidence.anchorID else { throw LocalError("Missing stable ID") }
                         anchors[key,default:0] += 1
+                        let offsetKey = "\(digest):\(n):\(span.start):\(span.end)"
+                        if baseline.contains(offsetKey) {
+                            rawHits += 1
+                            try check(historical[offsetKey] == nil || historical[offsetKey] == key,
+                                      "Historical offset maps to conflicting anchors")
+                            historical[offsetKey] = key
+                        }
                         evidence.offset = nil
                         try check(evidence.locate(on:page) == span.range,"Unable to relocate \(span.start) on page \(n+1)")
                     }
@@ -177,6 +213,12 @@ import AVFoundation
             if reference == nil { reference = anchors }
             try check(!anchors.isEmpty && anchors == reference,"Changed text or geometry: \(order)")
             print("PASS",order,anchors.values.reduce(0,+),"literal anchors with matching bounds")
+            print("METRIC moved saved anchors",moved)
+            if audit { print("METRIC raw",order,rawHits,"of",baseline.count) }
+        }
+        if audit {
+            print("METRIC observed historical keys across orders",historical.count,"of",baseline.count)
+            for key in baseline.subtracting(historical.keys).sorted() { print("UNOBSERVED",key) }
         }
     }
 
@@ -845,6 +887,23 @@ import AVFoundation
                   moved.locate(on:doc.page(at:0)!) == cell.range &&
                   moved.selection(on:doc.page(at:0)!,range:cell.range)?.string == "14",
                   "Stale offset selected a different 14")
+        let oldCell = PaperSpan(text:cell.text,start:moved.offset!,box:cell.box)
+        moved.origin?.cells = [.init(span:oldCell,label:"Treatment"),
+                               .init(span:PaperSpan(text:"14",start:oldCell.start,box:wide.box),label:"Wrong row")]
+        let page = doc.page(at:0)!
+        let repaired = moved.reanchored(on:page,digest:hash)
+        try check(repaired?.offset == cell.start && repaired?.anchorID == ref.anchorID &&
+                  repaired?.origin?.cells == [.init(span:cell,label:"Treatment")] &&
+                  moved.reanchored(on:page,digest:"wrong") == nil &&
+                  moved.reanchored(on:doc.page(at:1)!,digest:hash) == nil,
+                  "Moved citation lost a verified cell or accepted another source")
+        let anchor = Extraction.Anchor(id:ref.anchorID!,kind:"cell",start:oldCell.start,length:2,box:cell.box)
+        let broken = Extraction.Anchor(id:anchor.id,kind:"cell",start:Int.max,length:2,box:cell.box)
+        try check(anchor.resolve(original:raw as NSString,on:page,digest:hash,book:book.id) == cell.range &&
+                  anchor.resolve(original:raw.replacingOccurrences(of:"14",with:"15") as NSString,
+                                 on:page,digest:hash,book:book.id) == nil &&
+                  broken.resolve(original:raw as NSString,on:page,digest:hash,book:book.id) == nil,
+                  "Saved sidecar used the wrong text stream")
         moved.origin?.boxes = [.init(doc.page(at:0)!.bounds(for:.cropBox))]
         try check(moved.anchorID != ref.anchorID && moved.locate(on:doc.page(at:0)!) == nil,
                   "Ambiguous geometry accepted")

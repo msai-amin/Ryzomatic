@@ -19,6 +19,10 @@ WEIGHTS = {
     "formula/encoder.onnx": "01bf5dc25539ca0cd5b1bd29296ea495977a6ba5f629dc4178277809d26e5e7d",
     "formula/decoder.onnx": "bd695497bf1b22279b7626f5916c79226e1e244c84355f8da7edfd2d921d0072",
     "formula/tokenizer.json": "1dc27b18d6a518d0d5ff3f4bb7bd98521fe80ad39e5b2a246d4109f1bb9d5019",
+    "MFD/mfd-v20240618.onnx": "51a8854743b17ae654729af8db82a630c1ccfa06debf4856c8b28055f87d02c1",
+    "PP/decoder_model_merged.onnx": "32bacaf0d3d5a2de4847e20b91e67b40cccbe3d8aa19a7c9ef3e4e57d4ed201c",
+    "PP/encoder.onnx": "4b749a6ffe6f2053c9684d2e50120413e8023c99f21e51518e6c8d0f575ba404",
+    "PP/tokenizer.json": "2811d82701ec97c192fa256aa2b4516929373870ae660326cc5b1dc879b95ff2",
 }
 
 
@@ -87,6 +91,7 @@ class Tables:
 
     def __call__(self, image, page):
         grids = []
+        detections = []
         for label, box in boxes(self.detector, image):
             if label != 0:  # rotated tables are unsupported
                 continue
@@ -97,7 +102,8 @@ class Tables:
             cells = grid(objects, page["tokens"], area)
             if cells:
                 grids.append(cells)
-        return {"grids": grids}
+                detections.append(crop_box(image, box))
+        return {"grids": grids, "detections": detections}
 
 
 class Formula:

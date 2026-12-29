@@ -32,6 +32,9 @@ import PDFKit
             let files = try fm.contentsOfDirectory(atPath: folder.path).sorted()
             for name in files where name.hasSuffix(".pdf") {
                 let url = folder.appendingPathComponent(name)
+                let path = output.appendingPathComponent(name)
+                if CommandLine.arguments.contains("--only-new"),
+                   fm.fileExists(atPath:path.appendingPathExtension("json").path) { continue }
                 guard let doc = PDFDocument(url: url), doc.pageCount == 1,
                       let page = doc.page(at: 0) else { throw LocalError("Invalid PDF: \(name)") }
                 let hints = await TableGeometry.hints(page, forceOCR: true)
@@ -80,7 +83,6 @@ import PDFKit
                         try grid.rows.map { row in try row.map { try $0.map(token) } }
                     }
                     let native = Baseline(digest: digest, math: equations.compactMap(\.latex), grids: grids)
-                    let path = output.appendingPathComponent(name)
                     let encoder = JSONEncoder()
                     encoder.outputFormatting = [.sortedKeys]
                     try png.write(to: path.appendingPathExtension("png"), options: .atomic)

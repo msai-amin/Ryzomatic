@@ -1,5 +1,6 @@
 """Synthetic crop-only sanity check. Never render OCR output or dataset strings."""
 
+import argparse
 import io
 import json
 import os
@@ -23,16 +24,24 @@ def main():
     os.environ["MPLCONFIGDIR"] = str((ROOT / "mpl").resolve())
     from matplotlib.mathtext import math_to_image
 
-    model = Formula()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--pp", action="store_true")
+    args = parser.parse_args()
+    if args.pp:
+        from formula_net import FormulaNet
+        model = FormulaNet()
+    else:
+        model = Formula()
     results = []
     for expression in EXPRESSIONS:
         png = io.BytesIO()
         math_to_image("$" + expression + "$", png, dpi=240, format="png")
         image = ImageOps.expand(Image.open(png).convert("RGB"), border=12, fill="white")
-        output = model(image, {"regions": [(0, 0, *image.size)]})["math"][0]
+        output = model.decode(image)[0] if args.pp else model(image, {"regions": [(0, 0, *image.size)]})["math"][0]
         exact = "".join(output.split()) == "".join(expression.split())
         results.append(dict(expression=expression, output=output, exact=exact))
-    (ROOT / "controls.json").write_text(json.dumps(results, indent=2) + "\n")
+    path = ROOT / ("controls-pp.json" if args.pp else "controls.json")
+    path.write_text(json.dumps(results, indent=2) + "\n")
     print("Synthetic exact:", sum(r["exact"] for r in results), "of", len(results))
 
 

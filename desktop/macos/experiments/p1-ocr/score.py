@@ -7,6 +7,7 @@ import re
 from collections import Counter, defaultdict
 
 from artifacts import ROOT, load_page
+from fallback import additions
 
 DATA = ROOT.parent / "independent"
 LABELS = {
@@ -37,15 +38,18 @@ def select(name):
     return [(key, pages[key]) for key in sorted(pages, key=lambda k: (-len(pages[k]), k))]
 
 
-def splits():
+def splits(fallback=False):
     tables = select("table_tests")
-    return {
+    groups = {
         "tables-dev": tables[:12],
         "tables-reserve": tables[12:24],
         "tables-extra": tables[24:36],
         "math-historical": select("old_scans_math"),
         "math-extra": select("arxiv_math")[:12],
     }
+    if fallback:
+        groups["tables-fresh"] = tables[36:48]
+    return groups
 
 
 def math_hits(refs, drafts):
@@ -117,7 +121,7 @@ def blockers(name, report):
     return reasons
 
 
-def score(name, pages):
+def score(name, pages, decoder="predictions", fallback=False):
     math = name.startswith("math")
     result = Counter(pages=len(pages))
     hits, targets = [set(), set()], [set(), set()]
@@ -126,7 +130,8 @@ def score(name, pages):
         path = ROOT / "input" / (pdf + ".json")
         page, fingerprint = load_page(path)
         native = json.loads(path.with_suffix(".native").read_bytes())
-        predicted = json.loads((ROOT / "predictions" / (pdf + ".json")).read_bytes())
+        folder = decoder if math else "predictions"
+        predicted = json.loads((ROOT / folder / (pdf + ".json")).read_bytes())
         digest = hashlib.sha256((DATA / pdf).read_bytes()).hexdigest()
         if predicted["fingerprint"] != fingerprint or not all(
                 obj["digest"] == digest for obj in (page, native, predicted)):
@@ -135,11 +140,15 @@ def score(name, pages):
         result["references"] += len(refs)
         result["seconds"] += predicted["seconds"]
         if math:
-            if len(predicted["math"]) != len(page["regions"]):
+            regions = predicted["regions"] if decoder == "detected" else page["regions"]
+            if len(predicted["math"]) != len(regions):
                 raise ValueError(f"Missing prediction: {pdf}")
-            result["regions"] += len(page["regions"])
-            result["no_regions"] += not page["regions"]
-            result["region_ceiling"] += min(len(refs), len(page["regions"]))
+            result["regions"] += len(regions)
+            result["no_regions"] += not regions
+            result["region_ceiling"] += min(len(refs), len(regions))
+            if decoder != "predictions":
+                result["inline_skipped"] += predicted["inline"]
+                result["limit"] += sum(r["stop"] == "limit" for r in predicted["regions"])
         for i, output in enumerate((native, predicted)):
             key = "candidate" if i else "native"
             if math:
@@ -147,7 +156,12 @@ def score(name, pages):
                 result[key+"_drafts"] += sum(bool(d) for d in output["math"])
             else:
                 grids = output["grids"]
-                result[key+"_spans"] += evidence(page, grids, i == 1)
+                if fallback and i == 1:
+                    extra = additions(native["grids"], grids, predicted["detections"])
+                    result["added_spans"] += evidence(page, extra, True)
+                    result["added_grids"] += len(extra)
+                    grids = native["grids"] + extra
+                result[key+"_spans"] += evidence(page, grids, i == 1 and not fallback)
                 result[key+"_grids"] += len(grids)
                 cells, pairs = table_hits(refs, grids)
                 targets[i].update(cells)
@@ -165,27 +179,46 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--list", action="store_true", help="List selected PDF paths before staging")
     parser.add_argument("--check", action="store_true", help="Exit nonzero on candidate regressions or no gain")
+    parser.add_argument("--fallback", action="store_true", help="Test supplementary tables including 12 fresh pages")
+    parser.add_argument("--tables-only", action="store_true", help="Report only the independent table gate")
+    parser.add_argument("--decoder", choices=["predictions", "native", "detected"], default="predictions")
     args = parser.parse_args()
-    groups = splits()
+    if args.tables_only and args.decoder != "predictions":
+        parser.error("Cannot select a math decoder for a tables-only trial")
+    groups = splits(args.fallback)
+    if args.tables_only:
+        groups = {k: v for k, v in groups.items() if k.startswith("tables-")}
     if args.list:
         for pages in groups.values():
             for pdf, _ in pages:
                 print(pdf)
         return
-    reports = {name: score(name, pages) for name, pages in groups.items()}
+    reports = {name: score(name, pages, args.decoder, args.fallback) for name, pages in groups.items()}
     failures = [reason for k, v in reports.items() for reason in blockers(k, v)]
-    for name, (n, refs, targets, pairs) in {
+    floors = {
         "tables-dev": (12, 60, 23, 16), "tables-reserve": (12, 40, 31, 28),
         "tables-extra": (12, 36, 29, 23), "math-historical": (36, 458, 0, 0),
         "math-extra": (12, 26, 0, 0),
-    }.items():
+    }
+    if args.fallback:
+        floors["tables-fresh"] = (12, 25, 15, 15)
+    if args.tables_only:
+        floors = {k: v for k, v in floors.items() if k.startswith("tables-")}
+    if floors.keys() != reports.keys():
+        raise ValueError("Incomplete evaluation splits")
+    for name, (n, refs, targets, pairs) in floors.items():
         row = reports[name]
         if (row["pages"], row["references"]) != (n, refs):
             raise ValueError(f"Unexpected evaluation sample: {name}")
         if targets and (row["targets"]["native"] < targets or row["adjacent"]["native"] < pairs):
             failures.append(f"{name}: native regression")
     output = json.dumps(reports, indent=2)
-    (ROOT / "scores.json").write_text(output + "\n")
+    suffix = "-fallback" if args.fallback else ""
+    if args.tables_only:
+        suffix += "-tables"
+    if args.decoder != "predictions":
+        suffix += "-" + args.decoder
+    (ROOT / ("scores" + suffix + ".json")).write_text(output + "\n")
     print(output)
     if args.check and failures:
         raise SystemExit("\n".join(failures))

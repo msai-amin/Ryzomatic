@@ -11,7 +11,85 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
-### Offline OCR candidates: both blocked
+### Citation repair and offline model follow-up
+
+**Saved citations passed. Table fallback passed its isolated check.
+Combined model integration remains blocked.** Only the citation changes
+affect desktop sources. No model, dependency, weights, confidence changes
+or rebuilt DMG in either edition. See the
+[experiment commands](experiments/p1-ocr/README.md#follow-up-detection-and-fallback).
+
+**Citations.** Reopening the same PDF can change PDFKit's line breaks
+inside chart labels, shifting later captions. A saved sidecar range now
+reads the original exported text, verifies the stable ID and rebinds to
+the current page. Index repair only moves a passage after matching the
+digest, file page, UTF-16 literal and selection geometry. Table labels
+are retained only for cells independently verified at their new offsets.
+Repeated values, invalid offsets, changed text, wrong digest/page and
+wrong cell position are covered by the native fixture.
+
+Two full 100-paper corpus passes matched **24,468/24,468** original raw
+keys, including the nine previously missing. One was during diagnosis,
+one after the index changes. No baseline rewrite or relocation credit.
+Both runs: 2,751 pages, 713/713 Markdown tables, zero placement warnings,
+22,784/22,784 located cells, 1,666/1,666 captions, 3,883 equation spans.
+This does **not** establish deterministic PDFKit offsets. In a separate
+stress test on `1807.06212.pdf`, sequential, reverse and direct opens
+matched 167, 167 and 168 of the 173 historical offsets on the final run.
+All three retained **173/173** physical identities. Reverse and direct
+reads successfully resolved every saved sequential anchor, including
+two and three moved offsets respectively. Historical keys seen across
+orders are diagnostic only, never substituted for an exact corpus pass.
+
+Run `.build/930/p1-check --corpus --verify-anchors` and
+`.build/930/p1-check --order-check .build/927/papers/1807.06212.pdf --verify-anchors`
+against the original frozen inputs. Three separate Probe933 runs found
+200/200 saved library locations each, without relocation.
+
+**Math.** Same 48 frozen pages and exact full-expression rules. The
+PP-FormulaNet-plus-L decoder matched 18/20 clean synthetic crops (prior
+decoder 9/20). It still changed a summation variable. On the app's
+original crops it scored 0/458 historical and 0/26 additional. Pix2Text
+MFD plus that decoder produced:
+
+| Split | Display regions | Completed drafts | Exact / verified |
+| --- | ---: | ---: | ---: |
+| Historical | 128 | 116 | 9/458 |
+| Additional arXiv | 66 | 62 | 0/26 |
+
+Nine historical pages had no display proposals. 16 crops reached the
+token cap and abstained. 1,055 inline proposals were not decoded; no
+references were removed. This is a display-equation experiment, not
+per-crop precision. The additional split failed the improvement gate.
+Do not generate automatic transcripts from either pipeline.
+
+**Tables.** The isolated fallback preserved native grids and accepted
+eight separate non-overlapping proposals. All 161 added spans verified
+against Vision words, offsets and boxes. There were **zero lost target
+or neighbor IDs**. Native and fallback use the same page OCR.
+
+| Split | Checks | Native targets / pairs | With fallback targets / pairs |
+| --- | ---: | ---: | ---: |
+| Development | 60 | 23 / 16 | 29 / 20 |
+| Reserve | 40 | 31 / 28 | 37 / 32 |
+| Additional | 36 | 29 / 23 | 31 / 24 |
+| Fresh pages 37-48 | 25 | 15 / 15 | 17 / 16 |
+| Total | 161 | 98 / 82 | 114 / 92 |
+
+The table-only gate passed all four splits. OCR artifacts, fragmented
+headers and unverified placements remain in proposed grids. Require
+separate semantic review before indexing new claims; traceable words
+are not proof of a correct relationship.
+
+**Other regressions.** Optimized ARM64 build, native workflow checks,
+145 Python 933 tests and eight evaluator tests passed. NIST development
+retained 15/16 text anchors and 11/11 numbered locations; held-out
+16/16 and 4/5, no false proposals. Historical scan errors stayed at
+47/4,281 default and 46/4,281 with shadow correction. Both original
+Swift independent splits reproduced. CoreGraphics warnings did not
+exclude any sample. No P0 replay or release qualification.
+
+### Earlier offline OCR candidates: both blocked
 
 Ran [isolated CPU experiments](experiments/p1-ocr/README.md) with network
 access denied during model inference. No desktop code, app environment,

@@ -151,6 +151,37 @@ struct Evidence: Codable, Hashable {
         return hit
     }
 
+    // Rebind saved PDF offsets only after the same document, page, literal and
+    // physical location agree. Keep the original boxes and stable identity.
+    func reanchored(on pdf: PDFPage, digest: String) -> Evidence? {
+        guard let origin, origin.method == "PDFKit", !digest.isEmpty, origin.digest == digest,
+              !origin.boxes.isEmpty, origin.boxes.allSatisfy({ !$0.rect.isEmpty }),
+              pdf.document?.index(for:pdf) == page,
+              let old = offset, old >= 0, old <= Int.max - quote.utf16.count,
+              let raw = pdf.string as NSString?, let range = locate(on:pdf),
+              raw.substring(with:range).utf16.elementsEqual(quote.utf16),
+              selection(on:pdf,range:range) != nil else { return nil }
+        var updated = self
+        updated.offset = range.location
+        if let cells = origin.cells {
+            let valid = cells.compactMap { cell -> CitationOrigin.Cell? in
+                let span = cell.span
+                guard span.start >= old, span.start <= old + range.length - span.text.utf16.count else { return nil }
+                let start = range.location + (span.start - old)
+                let local = NSRange(location:start,length:span.text.utf16.count)
+                guard raw.substring(with:local).utf16.elementsEqual(span.text.utf16) else { return nil }
+                var position = origin
+                position.boxes = [span.box]
+                position.cells = nil
+                let word = Evidence(book:book,page:page,quote:span.text,scanned:false,offset:span.start,origin:position)
+                guard !span.rect.isEmpty, word.locate(on:pdf) == local else { return nil }
+                return .init(span:PaperSpan(text:span.text,start:start,box:span.box),label:cell.label)
+            }
+            updated.origin?.cells = valid.isEmpty ? nil : valid
+        }
+        return updated
+    }
+
     func selection(on page: PDFPage, range: NSRange) -> PDFSelection? {
         guard let raw = page.string as NSString?, range.location >= 0, range.length > 0,
               range.location <= raw.length - range.length, locate(on:page) == range else { return nil }

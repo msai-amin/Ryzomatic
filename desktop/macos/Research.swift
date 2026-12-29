@@ -245,17 +245,15 @@ actor Research {
                 for n in stale.sorted() {
                     try Task.checkCancellation()
                     let reopened = try library.read(book)
-                    guard let page = reopened.page(at:n), let raw = page.string as NSString? else { continue }
+                    guard let page = reopened.page(at:n) else { continue }
                     for i in fresh.indices where fresh[i].page == n && !fresh[i].scanned {
                         let row = fresh[i]
-                        guard let old = row.start, raw.length >= row.text.utf16.count,
-                              raw.range(of:row.text,options:.literal).location != NSNotFound,
-                              let hit = CitationText(raw as String).unique(row.text), hit.location != old,
-                              raw.substring(with:hit) == row.text, let selection = page.selection(for:hit),
-                              !selection.bounds(for:page).isEmpty else { continue }
-                        fresh[i].start = hit.location
-                        fresh[i].origin?.boxes = selection.selectionsByLine().map { CitationOrigin.Box($0.bounds(for:page)) }
-                        fresh[i].origin?.cells = nil
+                        let source = Evidence(book:book.id,page:n,quote:row.text,scanned:false,
+                                              offset:row.start,origin:row.origin)
+                        guard let verified = source.reanchored(on:page,digest:digest), verified.offset != row.start
+                        else { continue }
+                        fresh[i].start = verified.offset
+                        fresh[i].origin = verified.origin
                     }
                 }
             }

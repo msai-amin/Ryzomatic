@@ -90,6 +90,20 @@ enum Extraction {
         let id, kind: String
         let start, length: Int
         let box: CitationOrigin.Box
+
+        // start belongs to the saved original.txt, never to a reopened PDF.
+        // The caller hashes the current document once, outside the page loop.
+        func resolve(original: NSString, on page: PDFPage, digest: String, book: UUID) -> NSRange? {
+            guard let doc = page.document, length > 0, start >= 0, start <= original.length - length else { return nil }
+            let source = original.substring(with:NSRange(location:start,length:length))
+            let origin = CitationOrigin(digest:digest,label:page.label ?? "",section:kind,
+                                        method:"PDFKit",boxes:[box])
+            let evidence = Evidence(book:book,page:doc.index(for:page),quote:source,scanned:false,
+                                    offset:start,origin:origin)
+            guard evidence.anchorID == id, let offset = evidence.reanchored(on:page,digest:digest)?.offset
+            else { return nil }
+            return NSRange(location:offset,length:length)
+        }
     }
 
     static func anchors(_ sheet: PaperPage, book: UUID) -> [Anchor] {

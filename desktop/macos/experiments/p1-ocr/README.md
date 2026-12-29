@@ -96,3 +96,61 @@ suite separately. Never use a union chosen by the reference answers.
   Labels are sparse; a non-match is not necessarily a transcription error.
   Extra pages were new to this local test, not guaranteed unseen by the
   pretrained models. Do not tune thresholds on them.
+
+## Follow-up: detection and fallback
+
+Keep the previous environment and frozen inputs. Stage
+[Pix2Text MFD](https://huggingface.co/breezedeus/pix2text-mfd/tree/fc3797af79391c32ed0d56f8b5f437b5a49271be)
+and [PP-FormulaNet-plus-L](https://huggingface.co/ningpp/PP-FormulaNet_plus-L-ONNX/tree/c5ce7e9396d82baaee4a939900836ddf436ec109).
+The MFD model card and embedded ONNX license metadata differ. Resolve
+redistribution terms before any packaging. No weights are committed.
+
+```sh
+curl -fsSL --retry 2 --create-dirs \
+  'https://huggingface.co/breezedeus/pix2text-mfd/resolve/fc3797af79391c32ed0d56f8b5f437b5a49271be/mfd-v20240618.onnx' \
+  -o "$E/MFD/mfd-v20240618.onnx"
+curl -fsSL --retry 2 --create-dirs \
+  'https://huggingface.co/ningpp/PP-FormulaNet_plus-L-ONNX/resolve/c5ce7e9396d82baaee4a939900836ddf436ec109/{encoder.onnx,decoder_model_merged.onnx,tokenizer.json}' \
+  -o "$E/PP/#1"
+"$PY" -B "$S/score.py" --fallback --list | while IFS= read -r pdf; do
+  test -f "$D/$pdf" || curl -fsSL --retry 2 --create-dirs "$BASE/pdfs/$pdf" -o "$D/$pdf" || exit 1
+done
+```
+
+Recompile the exporter as above before using `--only-new`. The next
+12 ranked table pages (37-48) form the fresh split. The two PP runs
+use the same decoder, control expressions, exact scoring and full math
+denominators. Use separate network-denied processes after staging:
+
+```sh
+"$E/export" --only-new
+"$PY" -B "$S/test_evaluation.py"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/predict.py" tables
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/controls.py" --pp
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/formula_net.py" native
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/formula_net.py" detected
+"$PY" -B "$S/score.py" --fallback --tables-only --check
+"$PY" -B "$S/score.py" --fallback --decoder native --check
+"$PY" -B "$S/score.py" --fallback --decoder detected --check
+```
+
+Only the table-only check passes. Both combined checks are expected to
+exit nonzero on this revision. See `scores-fallback-tables.json`,
+`scores-fallback-native.json` and `scores-fallback-detected.json` under
+`$E`. The original experiment's commands remain available.
+
+- `native` supplies the existing region coordinates, not the native
+  transcript. `detected` uses only the page image. Letterbox to 768,
+  threshold strictly above 0.5, suppress overlaps at IoU 0.45, pad by
+  three source pixels. Only display detections go to the decoder.
+- The local CPU adapter crops margins, fits the long edge to 768,
+  centers on black, normalizes by 0.7931/0.1738 and uses the ONNX
+  decoder's greedy token output with a per-crop cache. This is not the
+  official Paddle pipeline. Blank or unfinished crops at the 256-token
+  cap abstain; they do not shorten the benchmark denominator.
+- The fallback consumes the frozen detector rectangles and proposed
+  cells. Native grids always remain intact. Reject any proposal whose
+  detector or cell extent overlaps a native grid, or that lacks two
+  rows with two shared populated columns. Drop both competing proposals
+  on overlap. Check every added cell against the original Vision tokens
+  before scoring. No reference label participates in proposal selection.
