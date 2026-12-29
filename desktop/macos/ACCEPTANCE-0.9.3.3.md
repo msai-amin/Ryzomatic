@@ -4,6 +4,61 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: targeted weak-answer collection
+
+**P1 blocked. No promotion or desktop changes.** The cap restores the
+original guard calibration on both previously failing independent sets
+but discards useful gains elsewhere. Do not tune on the new holdout.
+
+Screened 2,133 reference and 552 narrative questions on unused documents.
+The reference pool includes up to ten short passages per article; the
+narrative pool retains the earlier literal-answer selection. The screen
+tests each reader's span as a possible draft without consulting correctness.
+It identified 15 reference and 29 narrative questions where the fallback
+could increase a weak score without changing the literal answer.
+Collected actual offline Qwen3 8B drafts for all 44. Only real draft
+forecasts count. The screen is enriched, not a representative sample.
+
+| Split | Questions | Documents | Actual adjusted documents |
+| --- | ---: | ---: | ---: |
+| Development | 29 | 27 | 9 |
+| Held out | 15 | 15 | 3 |
+
+No shared normalized titles, passages or questions between these splits
+or with the prior 668-question collection. This is independence from
+calibration development, not evidence of exclusion from pretraining.
+Each document gets one vote. Combined with three previous development
+documents, the fit uses five reference and seven narrative documents.
+Shrink the domain exact rate toward the pooled add-one rate with eight
+prior votes. The resulting caps are 46.154% and 53.333%, respectively.
+They limit only increases below .7, never reduce the original guard
+score, and do not apply to changed spans. Of 33 replay forecast changes
+between guard and fallback, rerunning both readers' saved predictions
+confirmed 26 unchanged answers and seven changed spans.
+
+The previous six generator batches and both prior independent sets pass
+against guard. Reference 124 returns to 18.543% ECE and .18468 Brier;
+narrative 80 returns to 25.452% and .21761. Compared with fallback,
+three older batches regress on ECE or Brier. In the targeted holdout,
+only one reference and two narrative documents exercised the rule.
+The cap matched guard but failed to retain fallback gains: Brier .12108
+to .12756 on four returned reference answers and .07953 to .08961 on
+three narrative answers. No answer changes. These samples are too small
+to generalize. The original guard comparisons alone do not clear P0.
+
+The 3,000-question Pro replay retains 1,275 exact IDs, 1,350 attempts,
+1,470 correct refusals, 30 false accepts, 10 consensus errors and 787/803
+high precision. ECE 2.101% and Brier .06403 fail retention against both
+the fallback (1.971%, .06385) and draft gate (.663%, .06280). Standard
+cached acceptance and all five reader-only checks passed.
+
+On a new cache, run weak933.py with each domain (reference, narrative)
+followed in turn by screen, collect and evaluate. Screen and draft files
+are local and pinned. Run ceiling933.py --fit for development only,
+ceiling933.py for paired replay and draft checks, or add --checkpoint
+to include reader-only checks. This run tested the components separately.
+The nonzero draft-check exit is intentional until all gates pass.
+
 ## P0: document-separated generator calibration
 
 **P1 blocked. No promotion.** The independent fit selected the existing
