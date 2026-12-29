@@ -15,7 +15,7 @@ from predict import Tables, boxes, crop_box, grid
 from row_context import measure
 
 
-def infer(model, pdf, region):
+def infer(model, pdf, region, *, wrapped=False):
     path = ROOT/"input"/"natural"/(pdf+".json")
     page, key = load_page(path)
     primary = Image.open(path.with_suffix(".png")).convert("RGB")
@@ -54,7 +54,12 @@ def infer(model, pdf, region):
         b = pair_region(np.asarray(other.resize(primary.size, Image.Resampling.LANCZOS)) < 165, bounds)
         if a and b and a[1] == b[1] and all(abs(x-y) <= 5 for x, y in zip(a[0], b[0])):
             result["trimmed"] = a[0]
+            result["track_count"] = a[1]
             result["refined"] = propose(a[0], a[1])
+    if wrapped:
+        from wrapped_cells import retry
+
+        result["wrapped"] = retry(model.structure, primary, page, other, result)
     result["supplied"] = propose(target)
     return result
 
@@ -90,7 +95,27 @@ def score_positions(trial, source, scale):
     return dict(total=total, correct=len(correct), missed=total-len(correct), errors=errors)
 
 
-def validate(groups):
+def wrapped_blockers(report):
+    reasons = []
+    for mode, count in [("automatic", 0), ("supplied", 7), ("refined", 7)]:
+        if report[mode] != dict(correct=count, total=111, errors=0):
+            reasons.append(f"Changed {mode} control")
+    for page in report["pages"]:
+        def keys(mode):
+            return {(p["row"], p["column"], p["token"]["text"])
+                    for p in (page[mode] or {}).get("positions", []) if p["supported"]}
+        if keys("refined") - keys("wrapped"):
+            reasons.append(f"Lost prior placement: {page['pdf']}")
+    if report["wrapped"]["errors"]:
+        reasons.append("Disputed placements or literals against frozen references")
+    if report["wrapped"]["total"] != 111 or report["wrapped"]["correct"] != 111:
+        reasons.append("Incomplete exact coverage of the 111 occupied reference cells")
+    if report["multiline"] < 2:
+        reasons.append("Missing corroborated multiline entries")
+    return reasons
+
+
+def validate(groups, *, wrapped=False):
     from score import DATA, select
 
     sources = json.loads(Path(__file__).with_name("natural-review.json").read_bytes())
@@ -111,26 +136,45 @@ def validate(groups):
 
     model = Tables()
     results = []
+    modes = ["automatic", "supplied", "refined"]
+    if wrapped:
+        modes.append("wrapped")
     for source in sources:
-        result = infer(model, source["pdf"], source["bounds"])
+        result = infer(model, source["pdf"], source["bounds"], wrapped=wrapped)
         if result["digest"] != source["digest"]:
             raise ValueError("Exported a different document")
-        for name in ("automatic", "supplied", "refined"):
+        for name in modes:
             result[name+"_score"] = score_positions(result[name], source, result["scale"])
         results.append(result)
         print(source["pdf"], result["automatic_score"]["correct"], result["supplied_score"]["correct"],
               result["refined_score"]["correct"], "/", result["automatic_score"]["total"], flush=True)
     report = dict(pages=results, review_only=True)
-    for name in ("automatic", "supplied", "refined"):
+    for name in modes:
         scores = [p[name+"_score"] for p in results]
         report[name] = dict(correct=sum(s["correct"] for s in scores),
                             total=sum(s["total"] for s in scores), errors=sum(len(s["errors"]) for s in scores))
         print(name, report[name])
-    (ROOT/"natural-retest.json").write_text(json.dumps(report, indent=2, allow_nan=False)+"\n")
+    if wrapped:
+        report["multiline"] = sum(
+            p["supported"] and len(p.get("lines", [])) > 1 and p not in page["wrapped_score"]["errors"]
+            for page in results for p in (page["wrapped"] or {}).get("positions", []))
+        report["blockers"] = wrapped_blockers(report)
+        print("exact multiline", report["multiline"])
+    output = "wrapped-checkpoint.json" if wrapped else "natural-retest.json"
+    (ROOT/output).write_text(json.dumps(report, indent=2, allow_nan=False)+"\n")
     return report
 
 
 if __name__ == "__main__":
+    import argparse
     from checkpoint import cohorts
 
-    validate(cohorts())
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--wrapped", action="store_true")
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    if args.check and not args.wrapped:
+        parser.error("--check requires --wrapped")
+    report = validate(cohorts(), wrapped=args.wrapped)
+    if args.check and report["blockers"]:
+        raise SystemExit("\n".join(report["blockers"]))

@@ -11,6 +11,93 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Archived offsets and fresh holdouts
+
+**Hold integration.** The isolated archive reader recovered the historical
+raw keys; ordinary AppKit reads still drift. The frozen LaTeX serializer
+earned one new exact match on previously unused papers. The natural-table
+trial improved coverage but did not meet the strict placement gate.
+No application extraction, indexing, model, P0 or package change.
+[Commands and checks](experiments/p1-ocr/README.md#archived-offsets-and-fresh-holdouts).
+
+**Citations.** The previous two runs lost 21 raw keys on `1807.06212.pdf`.
+The experiment uses the matching research archive for this document only,
+never the expected key list, to choose between unmodified native page
+reads. The baseline file is unchanged. Four full experimental passes,
+including the final build, matched **24,468/24,468 raw**, zero new keys, zero
+relocation credit. Each covered 100 papers, 2,751 pages, 713/713 Markdown
+tables, 22,784/22,784 cells, 1,666/1,666 captions, 18 axis labels, 3,883
+equation spans and no placement warnings. Saved library: 200/200 raw.
+
+| Affected paper, final harness | Sequential | Reverse | Direct |
+| --- | ---: | ---: | ---: |
+| Ordinary AppKit raw control | 165 | 166 | 166 |
+| Headless raw, retries disabled | 173 | 172 | 173 |
+| Headless raw, verified retry (two runs) | 173 | 173 | 173 |
+| Saved coordinates, with and without retry | 173 | 173 | 173 |
+| Literal and physical identity, all paths | 173 | 173 | 173 |
+
+Archive addresses require the same full passage, page, digest and
+physical selection. Separate fragments may cover a dotted table label;
+overlapping boxes do not count twice. Raw failures still fail the
+archive-enabled check. An intermediate build produced only 169/166/168
+raw hits even with retries. Do not infer stability across builds or in
+the viewer from the headless results. Test the viewer against additional
+documents before promotion.
+
+**Natural tables.** These five pages are now development data. All five
+had one page-level detection; the change is in isolating usable rows,
+columns and complete cells, not a new detector. No reference bounds
+are supplied to the automatic modes. First pass 0/111; supplied region
+7/111; earlier automatic refinement 7/111. The new trial retained all
+seven placements and produced **86/111 exact**, including two multi-line
+entries. One other placement disagrees with the reference; 24 abstentions.
+
+| Page prefix | Exact | Disputed | Withheld |
+| --- | ---: | ---: | ---: |
+| 8ec7ac | 25/36 | 0 | 11 |
+| 4b8f75 | 31/32 | 0 | 1 |
+| 529eeb | 6/11 | 1 | 4 |
+| cf7ccd | 5/12 | 0 | 7 |
+| f86995 | 19/20 | 0 | 1 |
+
+Both wraps were checked against separate page renders. Each preserves
+the original ranges and physical boxes for each word. For example,
+cf7ccd row 3 uses [219,239) and [287,296), not a synthetic contiguous
+quote containing the intervening columns. The spacing check withheld a
+collapsed ratio despite agreement of both OCR engines. The remaining
+disagreement is row 2, column 2 of 529eeb: the source image and both
+readers show `1: 1.15`, the frozen reference says `1: 1.5`. Leave the
+label unchanged pending independent adjudication. Both the strict
+wrapped check and the broader neighbor/coverage gate exit 1. No new
+indexable evidence. The 252-cell audit, 28 original preview locations,
+48/130 supported withheld locations and eight row paths remain intact.
+
+**New math test.** Network-denied inference, 57 previously unused
+papers, one verified expression each. The recognizers generated 1,130
+drafts; the pinned serializer changed 34. One draft per crop scored by
+the existing whitespace-insensitive exact-expression rule. No lost IDs.
+
+| Split | Before | After |
+| --- | ---: | ---: |
+| Historical and earlier modern | 81/527 | 84/527 |
+| Fresh A | 5/28 | 5/28 |
+| Fresh B | 4/29 | 5/29 |
+
+All 84 earlier exact IDs retained. Fresh **9 to 10/57**. The only gain,
+`2503.08345_pg8_math_006`, was visually confirmed on a separate Poppler
+render. It removes redundant braces around atomic Greek subscripts.
+This validates one serialization improvement, not better visual decoding
+or a general accuracy claim. Both new splits have now been evaluated.
+
+**Scan retests.** The original recognizer fell to 4/11 development
+markers on both the prior and new binaries. Holdout varied between 4/5
+and 5/5. Text anchors remained 15/16 and 16/16. The isolated unmasked
+two-scale review reached 11/11 and 5/5 in two runs, no extra proposals.
+These are image locations only. The default development gate still
+fails. The grouped number check is unchanged. Native PDF Studio, 77
+evaluator tests, 145 desktop 933 tests and the fallback table check passed.
+
 ### Modern notation and natural table validation
 
 **Hold integration.** Three additional exact modern expressions, no

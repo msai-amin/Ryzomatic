@@ -38,6 +38,7 @@ import Vision
     // This measures whether exported evidence points back to its source,
     // not whether a proposed grid or caption is semantically correct.
     static func corpus(_ directory: URL) throws {
+        let source = try VerifiedStream.requested()
         let urls = try FileManager.default.contentsOfDirectory(at:directory,includingPropertiesForKeys:nil)
             .filter { $0.pathExtension.lowercased() == "pdf" }.sorted { $0.path < $1.path }
         try check(urls.count == 100,"Expected 100 PDFs")
@@ -49,16 +50,21 @@ import Vision
         var pages = 0, native = 0, grids = 0, inMarkdown = 0, unplaced = 0
         var cells = 0, matched = 0, captions = 0, located = 0, axes = 0
         var anchors = Set<String>()
+        var foundArchive = false
         for (i,url) in urls.enumerated() {
             try autoreleasepool {
                 guard let doc = PDFDocument(url:url), doc.pageCount > 0 else { throw LocalError("Unreadable PDF") }
                 let digest = try Maintenance.hash(url)
+                if source?.digest == digest { foundArchive = true }
                 let id = UUID()
                 var section = "Body"
                 for n in 0..<doc.pageCount {
                     try autoreleasepool {
                         pages += 1
-                        guard let page = doc.page(at:n) else { throw LocalError("Missing page") }
+                        guard let original = doc.page(at:n) else { throw LocalError("Missing page") }
+                        let replacement = try source?.recover(original,digest:digest,url:url)
+                        defer { withExtendedLifetime(replacement) {} }
+                        let page = replacement?.page(at:n) ?? original
                         let sheet = try PaperPage.read(page,number:n,digest:digest,section:&section)
                         guard !sheet.scanned, let text = page.string else { return }
                         native += 1
@@ -112,6 +118,7 @@ import Vision
                 fflush(stdout)
             }
         }
+        try check(source == nil || foundArchive,"No corpus PDF matched the source archive")
         try check(cells > 0 && captions > 0 && matched*100 >= cells*99 && located*100 >= captions*99,
                   "Source location below 99%")
         try check(inMarkdown == grids,"Missing grid in Markdown")
@@ -146,6 +153,8 @@ import Vision
     // identity independently of the stricter raw-offset corpus checkpoint.
     static func orderCheck(_ url: URL) throws {
         let digest = try Maintenance.hash(url)
+        let source = try VerifiedStream.requested()
+        try check(source == nil || source?.digest == digest,"Mismatched source archive")
         var reference: [String:Int]?
         let book = UUID()
         var saved: [Int:(NSString,[Extraction.Anchor])] = [:]
@@ -158,18 +167,26 @@ import Vision
             try check(!baseline.isEmpty,"Missing raw baseline for this document")
         }
         var historical = [String:String]()
+        var rawFailures = [String]()
+        var bindingFailures = [String]()
         for order in ["sequential","reverse","direct"] {
             guard let doc = PDFDocument(url:url) else { throw LocalError("Missing PDF") }
             var anchors: [String:Int] = [:]
             var rawHits = 0, moved = 0
+            var bindings = Set<String>()
             var section = "Body"
             let pages = Array(0..<doc.pageCount)
             for n in order == "reverse" ? pages.reversed() : pages {
                 try autoreleasepool {
                     guard let input = order == "direct" ? PDFDocument(url:url) : doc,
-                          let page = input.page(at:n), let raw = page.string as NSString? else {
+                          let originalPage = input.page(at:n) else {
                         throw LocalError("Missing native page")
                     }
+                    let replacement = CommandLine.arguments.contains("--no-stream-retry") ? nil :
+                        try source?.recover(originalPage,digest:digest,url:url)
+                    defer { withExtendedLifetime(replacement) {} }
+                    let page = replacement?.page(at:n) ?? originalPage
+                    guard let raw = page.string as NSString? else { throw LocalError("Missing native text") }
                     let sheet = try PaperPage.read(page,number:n,digest:digest,section:&section)
                     var spans = sheet.figures.map(\.caption) + (sheet.axisLabels ?? [])
                     for table in sheet.tables {
@@ -200,6 +217,13 @@ import Vision
                         guard let key = evidence.anchorID else { throw LocalError("Missing stable ID") }
                         anchors[key,default:0] += 1
                         let offsetKey = "\(digest):\(n):\(span.start):\(span.end)"
+                        if let source {
+                            if let range = source.savedRange(span,on:page,digest:digest) {
+                                bindings.insert("\(digest):\(n):\(range.location):\(NSMaxRange(range))")
+                            } else {
+                                print("UNBOUND",n,span.start,span.end)
+                            }
+                        }
                         if baseline.contains(offsetKey) {
                             rawHits += 1
                             try check(historical[offsetKey] == nil || historical[offsetKey] == key,
@@ -215,11 +239,21 @@ import Vision
             try check(!anchors.isEmpty && anchors == reference,"Changed text or geometry: \(order)")
             print("PASS",order,anchors.values.reduce(0,+),"literal anchors with matching bounds")
             print("METRIC moved saved anchors",moved)
-            if audit { print("METRIC raw",order,rawHits,"of",baseline.count) }
+            if audit {
+                print("METRIC raw",order,rawHits,"of",baseline.count)
+                if source != nil {
+                    print("METRIC archive",order,bindings.intersection(baseline).count,"of",baseline.count)
+                    if bindings != baseline { bindingFailures.append(order) }
+                    if rawHits != baseline.count { rawFailures.append(order) }
+                    fflush(stdout)
+                }
+            }
         }
         if audit {
             print("METRIC observed historical keys across orders",historical.count,"of",baseline.count)
             for key in baseline.subtracting(historical.keys).sorted() { print("UNOBSERVED",key) }
+            try check(bindingFailures.isEmpty,"Unverified archive positions: \(bindingFailures)")
+            try check(rawFailures.isEmpty,"Lost raw offsets: \(rawFailures)")
         }
     }
 
@@ -476,6 +510,8 @@ import Vision
         var anchors = 0, pages = 0, hits = 0, seen = 0, expected = 0, spans = 0, crops = 0
         var denseMismatches: [String] = []
         let verifyGroups = CommandLine.arguments.contains("--verified-groups")
+        let reviewMarkers = CommandLine.arguments.contains("--review-markers")
+        var addedHits = 0, addedSeen = 0
         if verifyGroups {
             let peers = ["12,345"]
             for (raw,across,down,reads,expected) in [
@@ -550,6 +586,23 @@ import Vision
                     }
                     expected += sample.tags.count
                     hits += found.count
+                    if reviewMarkers {
+                        let a = try MarkerReview.observe(page,size:3000)
+                        let b = try MarkerReview.observe(page,size:2200)
+                        let proposals = MarkerReview.corroborate(a,b,excluding:sheet.equations ?? [],frame:frame)
+                        for eq in proposals {
+                            guard eq.imageOnly, eq.latex == nil, let number = eq.number.flatMap(Int.init),
+                                  NSImage(data:try eq.crop.png(page)) != nil else {
+                                throw LocalError("Untraceable image-only marker")
+                            }
+                            addedSeen += 1
+                            let y = (frame.maxY-eq.source.rect.midY)/frame.height*940
+                            if let printed = sample.tags[number], abs(y-Double(printed)) <= 17 { addedHits += 1 }
+                        }
+                        if !proposals.isEmpty {
+                            print("REVIEW",name,sample.page,"image-only tags",proposals.compactMap(\.number))
+                        }
+                    }
                     print("SCIENCE",name,sample.page,"missing",missing,"located",found.sorted(),
                           "of",sample.tags.keys.sorted(),"tables",sheet.tables.count,
                           "captions",sheet.tableCaptions?.map { $0.key + ($0.continuation == nil ? "" : "+") } ?? [])
@@ -586,8 +639,13 @@ import Vision
             try check(try Maintenance.hash(input)==inputHash && Maintenance.hash(url)==digest,"Changed science document")
         }
         print("SCIENCE pages",pages,"anchors",anchors,"of",pages*2,"numbered",hits,"of",expected,"proposals",seen,"image only",crops,"spans",spans)
+        if reviewMarkers {
+            print("REVIEW with two-scale markers",hits+addedHits,"of",expected,"proposals",seen+addedSeen)
+            try check(addedHits == addedSeen,"Unverified supplemental marker")
+        }
         fflush(stdout)
-        try check(pages==8 && anchors*10>=pages*2*9 && hits*5>=expected*4 && hits*10>=seen*9,
+        try check(pages==8 && anchors*10>=pages*2*9 && (hits+addedHits)*5>=expected*4 &&
+                  hits*10>=seen*9 && (!reviewMarkers || hits+addedHits == expected),
                   "Scientific page anchors, number location or precision below gate")
         try check(denseMismatches.isEmpty,denseMismatches.joined(separator:"; "))
     }
@@ -894,7 +952,9 @@ import Vision
     }
 
     @MainActor static func main() async throws {
-        _ = NSApplication.shared
+        // AppKit initialization itself affects native text order on some PDFs.
+        // Keep the isolated archive reader headless, not the UI or Vision tests.
+        if !CommandLine.arguments.contains("--source-archive") { _ = NSApplication.shared }
         if CommandLine.arguments.contains("--independent") {
             try await independentChecks()
             return
@@ -925,6 +985,7 @@ import Vision
             return
         }
         try restorationChecks()
+        try streamChecks(root)
         try complexTableChecks(root)
         let measurements = try await continuedChecks(library)
         let grouped = try await groupedChecks(library)

@@ -491,3 +491,80 @@ literal at confidence >=0.90, and comma grouping must be corroborated
 on both axes. The raw UTF-16 span is still verified against its source.
 Without the flag, `--science --dev` keeps the original literal-only
 comparison. This mode is a diagnostic, not a change to production OCR.
+
+## Archived offsets and fresh holdouts
+
+Use the pinned weights and reference files above. Recompile the exporter
+after updating the checkout. The two new splits are the remaining 57
+verified arXiv pages in the pinned benchmark order (28, then 29), one
+reference each. Do not select by decoder output. Acquire the PDFs once:
+
+```sh
+"$PY" -B "$S/holdout_gate.py" --list | while IFS= read -r name; do
+  curl -fsSL --retry 2 --create-dirs "$BASE/pdfs/arxiv_math/$name" -o "$D/math-blind/$name" || exit 1
+done
+"$E/export" --math-blind --only-new
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/blind_math.py"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/holdout_gate.py" --check
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/natural.py" --wrapped --check
+```
+
+- Inference uses exported images without reading labels. Score the same
+  drafts twice: before and after the frozen `modern.py` serializer. The
+  scorer checks the serializer hash, article IDs, URLs, content hashes,
+  export identity and prior prediction fingerprints. A lost ID on either
+  split or no new exact ID across both blocks the trial. The page-level
+  drafts and changes are in `$E/holdout-checkpoint.json`. After this test
+  the two splits are spent; do not tune rules on them.
+- Reuse the five natural pages above **as development data**. The wrapped
+  trial starts with a single page-level detection, not the visual reference.
+  Require a supported structure, complete body rows, aligned columns,
+  clear gutters and agreement on ink bands between the independent renders.
+  One retry changes the structure model's aspect ratio for trimmed pairs;
+  never OCR the squeezed image. Use the original word boxes and validate
+  every line independently. A missing word, overlapping range, uncertain
+  line break or visibly split single token can prevent a placement.
+  Multiline display text is not a source quote; use `token.parts` for
+  each word's original UTF-16 range and box. No column or row label is
+  inferred from the reference. `$E/wrapped-checkpoint.json` retains the
+  separate controls, errors and blocker list. Require all 111 occupied
+  positions and both recovered wraps. This check currently exits 1 even
+  for a suspected reference error. No label has been changed.
+
+Rebuild the native harness with `bash build-paper-checks.sh --samples`.
+The original 100-paper corpus, its immutable `.build/930/p1-anchors.json`
+and a pre-existing research archive for the affected PDF are prerequisites:
+
+```sh
+P=.build/930/paper
+A=.build/927/PaperLibrary/00000000-0000-0000-0000-000000000037.research.plist
+F=.build/927/papers/1807.06212.pdf
+"$P" --corpus --verify-anchors --source-archive "$A"
+"$P" --order-check "$F" --verify-anchors --source-archive "$A"
+"$P" --order-check "$F" --verify-anchors --source-archive "$A" --no-stream-retry
+"$P" --science --dev --verified-groups --review-markers
+"$P" --science --verified-groups --review-markers
+```
+
+Only the opt-in archive run omits AppKit startup. This is a diagnostic
+isolation, not a repair to the interactive PDFKit viewer. A digest match
+is mandatory. Long single-line passages with matching physical selections
+identify stale streams. At most eight document reopens try distinct
+native access paths. Never splice offsets, modify the PDF, select by a
+gold key or record a new baseline. On failure keep the live page.
+Use `--trace-streams` for the position deltas.
+
+Order checks report three different measurements. Physical identity
+requires the same literals and boxes. An archive coordinate requires
+the **entire** saved passage to match at the candidate occurrence, one
+unambiguous saved address and at least 90% coverage of the selection by
+its source boxes. Only live PDFKit starts and ends count as raw. With
+`--source-archive`, every order must pass both address checks. The
+no-retry control can exit nonzero even with perfect saved coordinates.
+
+The marker experiment runs a separate image-only check on all 16 NIST
+pages at 2,200 and 3,000 pixels. Both unmasked OCR passes must locate
+the same unique, physically aligned tag. No tag is copied into the page
+transcript. Report base numbers and the augmented count separately.
+Require all printed tags and no incorrect added proposal in review mode.
+Omit `--review-markers` to test the original page recognizer alone.

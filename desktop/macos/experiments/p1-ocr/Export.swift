@@ -26,9 +26,12 @@ import PDFKit
         let fm = FileManager.default
         let base = URL(fileURLWithPath: ".build/930")
         let natural = CommandLine.arguments.contains("--natural")
+        let blind = CommandLine.arguments.contains("--math-blind")
+        guard !(natural && blind) else { throw LocalError("Choose one evaluation cohort") }
         let selected = Set(CommandLine.arguments.filter { $0.hasSuffix(".pdf") })
         if natural && selected.isEmpty { throw LocalError("Specify natural table PDFs") }
-        for group in natural ? ["natural"] : ["tables", "old_scans_math", "arxiv_math"] {
+        let groups = blind ? ["math-blind"] : natural ? ["natural"] : ["tables", "old_scans_math", "arxiv_math"]
+        for group in groups {
             let folder = base.appendingPathComponent("independent/\(group)")
             let output = base.appendingPathComponent("p1-eval/input/\(group)")
             try fm.createDirectory(at: output, withIntermediateDirectories: true)
