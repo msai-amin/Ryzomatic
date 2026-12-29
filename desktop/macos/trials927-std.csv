@@ -1,0 +1,4 @@
+reader,generator,answerable,exact,missing,refused,attempted,reader_seconds,generator_seconds,generator_p95,peak_reader_bytes,model_bytes
+std,llama3.2-1b,562,404,606,538,475,0.0495,0.0394,0.0687,1205993472,1321097844
+std,qwen3-8b,562,404,606,538,475,0.0495,0.292,0.6186,1205993472,5225387677
+std,qwen3-14b,562,406,606,538,477,0.0495,0.4696,1.2274,1205993472,9276198077

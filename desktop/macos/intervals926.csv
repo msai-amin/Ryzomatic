@@ -1,0 +1,13 @@
+edition,metric,baseline,documents,delta_pp,lower95_pp,upper95_pp
+std,exact,923,35,-9.467,-12.509,-6.545
+std,exact,924,35,-9.4,-12.423,-6.456
+std,exact,925,35,-9.133,-12.199,-6.246
+std,refused,923,35,5.467,3.928,7.128
+std,refused,924,35,5.467,3.928,7.128
+std,refused,925,35,5.4,3.87,7.05
+pro,exact,923,35,-4.333,-6.709,-1.997
+pro,exact,924,35,-2.467,-5.071,0.141
+pro,exact,925,35,-3.133,-5.485,-0.781
+pro,refused,923,35,1.333,0.547,2.135
+pro,refused,924,35,0.267,-0.372,0.959
+pro,refused,925,35,0.533,-0.139,1.249

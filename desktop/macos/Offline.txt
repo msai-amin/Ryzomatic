@@ -1,0 +1,73 @@
+Ryzomatic 0.9.2.8 Visualization Preview | Offline | Apple Silicon | Built with Llama
+
+Visualize (Command-Option-V): select a formula or use the current page.
+Curve, Tangent and Signed area share a draggable point and playback controls.
+Render with Manim opens the local video player. Save MP4 exports a silent
+720p clip. Terms charts frequent words. Check OCR and formula transcription:
+these are numerical illustrations, not symbolic proofs. Try the sample text
+on this disk image. The separate Manim runtime includes Python, Cairo, Pixman,
+Pango and PyAV with FFmpeg libraries. No external Python, TeX, Homebrew,
+Manim or FFmpeg installation is required for these scenes.
+
+Testing only. Strict Academic Mode 2.6 is optional. The reader can select a span even when the generator abstains. Verified means corroborated by separate source fingerprints and model signals, not independently proven. Scientific review uses an experimental classifier fitted on the SciFact training split (https://github.com/allenai/scifact). English verification is experimental; check all answers and abstentions against the originals. Exact excerpts can still be irrelevant or incorrect answers. Verify all interpretations and citations. Research session JSON contains private passages.
+
+Strict Academic Mode 2.7 Preview is opt-in. Its independent answerability score is experimental. Check both the selected answer and its evidence.
+Quantized DeBERTa-v3-large SQuAD2: Pro reader (Verifier/qa/LICENSE) and Standard 2.7 secondary verifier (Verifier/secondary/LICENSE).
+Standard reader: deepset/roberta-base-squad2, unchanged ONNX distribution https://huggingface.co/optimum/roberta-base-squad2 (CC BY 4.0 https://creativecommons.org/licenses/by/4.0/).
+NLI: https://huggingface.co/cross-encoder/nli-deberta-v3-small (Apache 2.0, Verifier/nli/LICENSE).
+
+Reranking: cross-encoder/ms-marco-MiniLM-L6-v2 (Apache 2.0), ONNX conversion Xenova/ms-marco-MiniLM-L-6-v2 revision a09144355adeed5f58c8ed011d209bf8ee5a1fec, Hugging Face tokenizers 0.21.4. See Ranker/LICENSE.
+
+Quit other Ryzomatic editions before installation. Drag the app to Applications. Both editions default to the existing library. Open Settings (Command-comma) to export a verified library or restore into a new copy. Automatic snapshots keep three launches on different days. Backups include document copies and private notes; store them securely.
+
+Research Lab (Command-Shift-J): local research steps, reading, discussion, memory, batch extraction and library checks. AI and layout results are candidates, not verified findings. MiniLM reranks research evidence; see MiniLM-License.txt. Local recovery backups retain one prior workspace and library index.
+
+Projects (Command-Shift-P): screen documents, inspect gaps, draft and verify a manuscript. Model suggestions require review. Citation checks are heuristic, not proof.
+
+Review Studio (Command-Shift-L): select at least two indexed documents, enter a topic and choose Synthesis or Literature review. Inspect page citations before using drafts. Export Markdown or the CSV evidence matrix.
+
+Quit any earlier version, drag Ryzomatic to Applications, and open the copy.
+Graph opens the knowledge map. Select nodes or browse the relationship list.
+Topic clusters and similar documents are inferred, not verified citations.
+Command-Shift-M opens Model manager. Llama 3.2 1B is included. Import other
+trusted single-file GGUF models from disk or use an external local Ollama.
+Ask searches indexed documents locally. Expand a source to inspect its quote
+and open the original page. Check claims against the excerpts before citing.
+Command-Shift-H annotates a selection or page. Marks exports Markdown.
+Use the folder button for collections and document menus for comparison.
+Command-Shift-B opens References. Review extracted fields before saving.
+Import BibTeX, RIS or CSL JSON, or use a running Zotero desktop local API.
+Export a linked reference to an Obsidian vault for a Markdown research note.
+Edit outside the Ryzomatic markers to preserve your additions on re-export.
+The citation processor and four styles work offline. Third-party desktop
+apps are optional and are not included.
+Built-in AI starts on demand. Choose Built-in for local chat. Select Kokoro or Piper in the voice menu.
+The infinity button continues across pages. A selection plays on its own.
+Open Listening for cleanup preferences, pronunciations and saved positions.
+Command-D saves the current sentence during playback or the current page when idle.
+Kokoro Auto detects English, Spanish, French, Italian, Brazilian Portuguese
+and Hindi by sentence. Choose a specific voice for short or ambiguous text.
+Command-Shift-R: adjustable reading view. Command-Option-P: play or pause.
+Command-period: stop. Command-Option-Left/Right: previous or next page.
+Command-Shift-E: export an M4B audiobook with a bundled voice. Select a
+passage in the PDF view before opening export to enable selection mode.
+No separate model, interpreter or server install is needed.
+External Ollama remains optional. This local build is not notarized.
+
+Llama 3.2 is licensed under the Llama 3.2 Community License, Copyright © Meta Platforms, Inc. All Rights Reserved.
+See Llama-License.txt and Llama-Use-Policy.txt in Contents/Resources/Offline.
+
+Bundled components for local use:
+Citation Style Language styles (CC BY-SA): https://github.com/citation-style-language/styles
+citeproc-py and citeproc-py-styles: https://github.com/citeproc-py
+BibtexParser: https://github.com/sciunto-org/python-bibtexparser
+RISpy: https://github.com/MrTango/rispy
+Kokoro-82M (Apache 2.0): https://huggingface.co/hexgrad/Kokoro-82M
+Kokoro ONNX 0.5.0 and v1.0 voices: https://github.com/thewh1teagle/kokoro-onnx
+eSpeak NG: https://github.com/espeak-ng/espeak-ng
+Ollama 0.40.25: https://github.com/ollama/ollama
+Piper 1.4.1: https://github.com/OHF-Voice/piper1-gpl
+Lessac medium: https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/lessac/medium/MODEL_CARD
+Python 3.12: https://github.com/astral-sh/python-build-standalone
+Package notices are in the Ollama and Piper/runtime directories.
+Review all licenses and source distribution requirements before redistribution.

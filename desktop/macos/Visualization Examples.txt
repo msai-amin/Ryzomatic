@@ -1,0 +1,23 @@
+Ryzomatic | Exploring functions
+
+A curve can turn without changing direction everywhere. A tangent follows the
+local slope of the curve. At a turning point the tangent is horizontal.
+
+f(x) = x³ − 6x
+
+A sine wave rises and falls about zero. On a symmetric interval the positive
+and negative contributions to its signed area cancel.
+
+y = sin(x)
+
+The reciprocal curve has two branches. The function is undefined at zero.
+
+y = 1/x
+
+This square root has real values only for nonnegative x.
+
+y = √x
+
+Select a formula or use the page menu in Visualize (Command-Option-V).
+Try the curve, tangent and signed area views. Set a lower bound of zero for
+the square root. The Terms view compares word counts across this passage.

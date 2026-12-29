@@ -1,0 +1,1001 @@
+edition,id,missing,rank,raw_exact,old_exact,old_refusal,exact,refused,trace,confidence,reason
+std,56ddde6b9a695914005b9629,0,1,0,1,0,1,0,1,0.814052,Reader selected
+std,56de148dcffd8e1900b4b5be,0,1,0,0,1,0,1,0,0.771775,Contradictory evidence
+std,56de3cd0cffd8e1900b4b6be,0,1,0,0,1,0,1,0,0.484245,Insufficient answer confidence
+std,56de4a89cffd8e1900b4b7bd,0,1,0,1,0,1,0,1,0.86614,Reader selected
+std,56e16839cd28a01900c6788a,0,2,0,0,0,0,0,1,0.616526,Reader selected
+std,56e19557e3433e1400422fee,0,1,0,1,0,1,0,1,0.824501,Reader selected
+std,56e1aff7cd28a01900c67a68,0,1,0,1,0,1,0,1,0.708531,Reader selected
+std,56e1b8f3e3433e14004230e6,0,1,0,1,0,1,0,1,0.55854,Reader selected
+std,56e1c3e1e3433e1400423149,0,2,0,1,0,1,0,1,0.603514,Reader selected
+std,56e1cbe2cd28a01900c67bae,0,1,0,1,0,1,0,1,0.66639,Reader selected
+std,56e1e9dfe3433e14004231fe,0,1,0,0,1,0,1,0,0.059219,Named entity absent from passage
+std,56e1febfe3433e1400423236,0,1,0,1,0,1,0,1,0.881834,Reader selected
+std,5705e26d75f01819005e76d6,0,1,0,1,0,1,0,1,0.943475,Reader selected
+std,5705e99452bb89140068968a,0,1,0,0,0,0,0,1,0.646471,Reader selected
+std,5705eee952bb8914006896df,0,1,0,1,0,0,1,0,0.897274,Possible negation conflict
+std,5705fb7f52bb891400689751,0,1,0,1,0,0,1,0,0.829409,Named entity absent from passage
+std,570602fa52bb89140068979e,0,1,0,1,0,1,0,1,0.895835,Reader selected
+std,57060a1175f01819005e78d3,0,1,0,1,0,1,0,1,0.866056,Reader selected
+std,570610b275f01819005e792b,0,1,0,1,0,1,0,1,0.667653,Reader selected
+std,5706149552bb891400689883,0,1,0,1,0,1,0,1,0.8958,Reader selected
+std,57094ca7efce8f15003a7dd6,0,1,0,1,0,1,0,1,0.732937,Reader selected
+std,570961aa200fba1400367f16,0,1,0,1,0,1,0,1,0.750104,Reader selected
+std,5709686c200fba1400367f79,0,1,0,1,0,1,0,1,0.789685,Reader selected
+std,57097051ed30961900e84133,0,1,0,1,0,1,0,1,0.817138,Reader selected
+std,570d2417fed7b91900d45c3d,0,1,0,1,0,1,0,1,0.898764,Reader selected
+std,570d29c2b3d812140066d4c0,0,1,1,1,0,0,1,0,0.639362,Named entity absent from passage
+std,570d30fdfed7b91900d45ce6,0,1,0,0,0,0,1,0,0.498553,Insufficient answer confidence
+std,570d4030fed7b91900d45d9f,0,1,0,1,0,1,0,1,0.792888,Reader selected
+std,570d4606b3d812140066d61d,0,1,0,1,0,1,0,1,0.864132,Reader selected
+std,570d50a5fed7b91900d45e7f,0,1,0,1,0,0,1,0,0.884016,Named entity absent from passage
+std,57106d2fb654c5140001f8f2,0,0,0,0,1,0,1,0,0.25971,Named entity absent from passage
+std,57107d73b654c5140001f91d,0,1,0,0,1,0,1,0,0.284967,Insufficient answer confidence
+std,57108c95b654c5140001f97d,0,1,0,1,0,1,0,1,0.860719,Reader selected
+std,57109275b654c5140001f9a1,0,1,0,1,0,0,1,0,0.8496,Possible negation conflict
+std,571097baa58dae1900cd6a9b,0,1,0,1,0,0,1,0,0.816416,Named entity absent from passage
+std,5710eb6fb654c5140001fa1a,0,1,0,0,1,0,1,0,0.391259,Contradictory evidence
+std,5710f4b8b654c5140001fa46,0,1,0,1,0,1,0,1,0.764281,Reader selected
+std,57111428b654c5140001fb02,0,1,0,1,0,1,0,1,0.909567,Reader selected
+std,57111992b654c5140001fb47,0,1,1,0,1,0,1,0,0.855014,Contradictory evidence
+std,571127a5a58dae1900cd6cc5,0,1,0,1,0,1,0,1,0.848492,Reader selected
+std,57113c6da58dae1900cd6d32,0,1,0,0,0,0,0,1,0.671572,Reader selected
+std,57114667a58dae1900cd6d84,0,1,0,1,0,1,0,1,0.827217,Reader selected
+std,57114e8d50c2381900b54a5e,0,1,0,1,0,0,1,0,0.835016,Possible negation conflict
+std,571155ae2419e31400955594,0,1,0,1,0,0,1,0,0.921132,Named entity absent from passage
+std,57115bf350c2381900b54a96,0,1,0,1,0,0,1,0,0.756621,Possible negation conflict
+std,57115f652419e314009555ba,0,1,0,0,1,0,1,0,0.69915,Contradictory evidence
+std,5711623e50c2381900b54aba,0,1,0,1,0,0,1,0,0.547059,Insufficient answer confidence
+std,5711658e50c2381900b54ad8,0,1,0,0,0,0,1,0,0.715959,Named entity absent from passage
+std,571a4b0f10f8ca1400304fd8,0,1,0,0,1,0,1,0,0.733545,Contradictory evidence
+std,571c3c47dd7acb1400e4c09c,0,1,0,1,0,1,0,1,0.753397,Reader selected
+std,571c7d55dd7acb1400e4c0c5,0,1,0,1,0,1,0,1,0.767165,Reader selected
+std,571c8eb9dd7acb1400e4c0f8,0,1,0,0,1,0,1,0,0.052057,Insufficient answer confidence
+std,571c97e2dd7acb1400e4c120,0,1,0,1,0,1,0,1,0.606501,Reader selected
+std,571cbe35dd7acb1400e4c13d,0,1,0,1,0,1,0,1,0.844384,Reader selected
+std,571cca4add7acb1400e4c151,0,1,0,1,0,1,0,1,0.863735,Reader selected
+std,571cd3b55efbb31900334e04,0,1,0,1,0,1,0,1,0.707256,Reader selected
+std,571cdcb85efbb31900334e0e,0,1,0,1,0,1,0,1,0.828871,Reader selected
+std,571ce7f25efbb31900334e3f,0,1,0,0,1,0,1,0,0.2817,Insufficient answer confidence
+std,5725b76389a1e219009abd4a,0,1,0,1,0,1,0,1,0.888948,Reader selected
+std,5725bbec271a42140099d0d2,0,1,0,1,0,1,0,1,0.751792,Reader selected
+std,5725c0f289a1e219009abdf6,0,1,0,1,0,1,0,1,0.836098,Reader selected
+std,5725c57a89a1e219009abe62,0,4,0,0,1,0,1,0,0.376194,Insufficient answer confidence
+std,5725c95f38643c19005accf5,0,1,0,1,0,1,0,1,0.79125,Reader selected
+std,5725ce4d38643c19005acd4e,0,1,0,0,0,0,0,1,0.743736,Reader selected
+std,5725d183271a42140099d241,0,1,0,0,1,0,1,0,0.848933,Contradictory evidence
+std,5725d7e438643c19005acdfa,0,1,0,0,0,0,0,1,0.858862,Reader selected
+std,5725e45689a1e219009ac049,0,1,0,0,0,0,0,1,0.598765,Reader selected
+std,5725f190ec44d21400f3d76f,0,1,0,1,0,1,0,1,0.876339,Reader selected
+std,5725f6e138643c19005acf1c,0,1,0,0,1,0,1,0,0.472495,Insufficient answer confidence
+std,5725fcbe271a42140099d3af,0,1,0,0,1,0,1,0,0.734239,Contradictory evidence
+std,5726241189a1e219009ac2e1,0,2,0,0,1,0,1,0,0.466553,Insufficient answer confidence
+std,57263677ec44d21400f3dc4c,0,1,0,1,0,1,0,1,0.636712,Reader selected
+std,57263cfcec44d21400f3dc8e,0,1,0,1,0,0,1,0,0.768287,Named entity absent from passage
+std,5726400589a1e219009ac5f1,0,1,0,1,0,1,0,1,0.552464,Reader selected
+std,5726431d271a42140099d7f7,0,2,1,1,0,1,0,1,0.623132,Generator and reader agree
+std,572646655951b619008f6ec1,0,8,0,1,0,1,0,1,0.603845,Reader selected
+std,57264845f1498d1400e8db0b,0,5,0,0,1,0,1,0,0.500027,Insufficient answer confidence
+std,572648ed5951b619008f6f04,0,1,0,0,1,0,1,0,0.190337,Insufficient answer confidence
+std,57264a8cdd62a815002e808d,0,1,0,1,0,0,1,0,0.651979,Possible negation conflict
+std,57264cc6dd62a815002e80e8,0,0,0,0,1,0,1,0,0.420912,Insufficient answer confidence
+std,57264e455951b619008f6f67,0,1,0,1,0,1,0,1,0.796639,Reader selected
+std,5726509bdd62a815002e815c,0,1,0,1,0,1,0,1,0.899043,Reader selected
+std,57265360dd62a815002e819c,0,1,0,1,0,1,0,1,0.847775,Reader selected
+std,5726559edd62a815002e81cb,0,1,0,1,0,1,0,1,0.832969,Reader selected
+std,57265746dd62a815002e821c,0,1,0,0,1,0,1,0,0.455669,Insufficient answer confidence
+std,572659535951b619008f7040,0,1,0,1,0,0,1,0,0.910168,Named entity absent from passage
+std,57265c10f1498d1400e8dd38,0,1,0,1,0,1,0,1,0.865523,Reader selected
+std,57265e97708984140094c3c4,0,1,0,0,1,0,1,0,0.900278,Contradictory evidence
+std,572667e2f1498d1400e8de92,0,1,0,1,0,1,0,1,0.853815,Reader selected
+std,572671a5f1498d1400e8dfe5,0,1,0,1,0,1,0,1,0.818168,Reader selected
+std,57267947f1498d1400e8e0ec,0,1,0,0,1,0,1,0,0.175316,Insufficient answer confidence
+std,572681c1dd62a815002e8796,0,1,0,1,0,1,0,1,0.700539,Reader selected
+std,57268527708984140094c8bf,0,1,0,1,0,1,0,1,0.810825,Reader selected
+std,57268a37f1498d1400e8e33c,0,1,0,1,0,1,0,1,0.834313,Reader selected
+std,57268da7f1498d1400e8e39f,0,1,0,1,0,1,0,1,0.596417,Reader selected
+std,572691545951b619008f76e5,0,4,0,0,1,0,1,0,0.043211,Insufficient answer confidence
+std,5726975c708984140094cb20,0,1,0,1,0,1,0,1,0.638501,Reader selected
+std,57269e3bf1498d1400e8e519,0,1,0,0,1,0,1,0,0.184135,Named entity absent from passage
+std,5726a3c6f1498d1400e8e5ae,0,1,0,0,0,0,0,1,0.863753,Reader selected
+std,5726a7ecf1498d1400e8e656,0,1,0,1,0,1,0,1,0.888648,Reader selected
+std,5726baf2dd62a815002e8e77,0,2,0,1,0,1,0,1,0.78163,Reader selected
+std,5726c5a9f1498d1400e8eac5,0,1,0,1,0,1,0,1,0.680215,Reader selected
+std,5726dcbddd62a815002e9320,0,1,0,1,0,1,0,1,0.943261,Reader selected
+std,5726e313f1498d1400e8eeb2,0,1,0,1,0,1,0,1,0.753425,Reader selected
+std,5726eb4b5951b619008f826c,0,1,0,1,0,1,0,1,0.689918,Reader selected
+std,5726f2375951b619008f8313,0,1,0,1,0,1,0,1,0.713321,Reader selected
+std,5726f96ddd62a815002e9698,0,1,0,1,0,1,0,1,0.85284,Reader selected
+std,5727213c708984140094da37,0,1,0,0,1,0,1,0,0.389954,Named entity absent from passage
+std,57273e50dd62a815002e9a04,0,1,0,1,0,1,0,1,0.859775,Reader selected
+std,572745c6708984140094db9c,0,1,0,1,0,1,0,1,0.76606,Reader selected
+std,57274971708984140094dbbc,0,1,0,0,1,0,1,0,0.337805,Insufficient answer confidence
+std,57274d1cdd62a815002e9aae,0,1,0,1,0,1,0,1,0.897837,Reader selected
+std,57274eca5951b619008f8803,0,2,0,1,0,1,0,1,0.758437,Reader selected
+std,572750e8dd62a815002e9af1,0,1,0,1,0,1,0,1,0.899552,Reader selected
+std,57275409708984140094dc37,0,1,0,1,0,1,0,1,0.779344,Reader selected
+std,572756265951b619008f886d,0,1,0,0,0,0,1,0,0.907185,Named entity absent from passage
+std,572759665951b619008f8886,0,1,0,1,0,1,0,1,0.58953,Reader selected
+std,5727afa82ca10214002d93c5,0,1,0,1,0,1,0,1,0.841822,Reader selected
+std,5727c94bff5b5019007d954c,0,1,0,1,0,0,1,0,0.95474,Named entity absent from passage
+std,5727cff1ff5b5019007d95c4,0,1,0,1,0,1,0,1,0.866409,Reader selected
+std,5727d6faff5b5019007d969a,0,1,0,1,0,1,0,1,0.867541,Reader selected
+std,5727de862ca10214002d9860,0,0,0,0,1,0,1,0,0.023123,Named entity absent from passage
+std,5727ea45ff5b5019007d986e,0,1,0,0,1,0,1,0,0.170839,Insufficient answer confidence
+std,5727ef664b864d1900164063,0,1,0,0,1,0,1,0,0.337284,Possible negation conflict
+std,5727fc37ff5b5019007d9a18,0,1,0,0,1,0,1,0,0.355797,Insufficient answer confidence
+std,57280f974b864d1900164371,0,1,0,0,1,0,1,0,0.24149,Possible negation conflict
+std,572812e74b864d19001643d2,0,1,0,1,0,1,0,1,0.70617,Reader selected
+std,57281ab63acd2414000df494,0,3,0,1,0,1,0,1,0.89422,Reader selected
+std,5728202c4b864d19001644ef,0,1,0,0,1,0,1,0,0.3898,Insufficient answer confidence
+std,572824f13acd2414000df58f,0,1,0,1,0,1,0,1,0.90297,Reader selected
+std,5728284e3acd2414000df5d1,0,2,1,1,0,1,0,1,0.573846,Generator and reader agree
+std,57283d173acd2414000df78f,0,1,0,0,1,0,1,0,0.1505,Named entity absent from passage
+std,572843304b864d190016484a,0,1,0,1,0,1,0,1,0.550269,Reader selected
+std,572847dd4b864d19001648bf,0,1,0,1,0,1,0,1,0.70559,Reader selected
+std,57284e9fff5b5019007da152,0,1,0,1,0,1,0,1,0.712844,Reader selected
+std,572856beff5b5019007da190,0,1,0,1,0,1,0,1,0.740402,Reader selected
+std,57286192ff5b5019007da1dc,0,1,0,1,0,1,0,1,0.892357,Reader selected
+std,572864542ca10214002da2e2,0,1,0,0,0,0,0,1,0.675154,Reader selected
+std,572867212ca10214002da2f5,0,1,1,1,0,0,1,0,0.856476,Named entity absent from passage
+std,57286ab72ca10214002da31e,0,1,0,1,0,1,0,1,0.92436,Reader selected
+std,57286c8cff5b5019007da21c,0,1,1,0,1,0,1,0,0.838664,Contradictory evidence
+std,57286ec63acd2414000df9d2,0,1,0,1,0,1,0,1,0.768583,Reader selected
+std,5728710c3acd2414000df9ef,0,1,0,1,0,0,1,0,0.791792,Named entity absent from passage
+std,57287338ff5b5019007da233,0,1,0,1,0,1,0,1,0.864105,Reader selected
+std,57287b322ca10214002da3be,0,1,0,1,0,1,0,1,0.769613,Reader selected
+std,57287d4a2ca10214002da3e5,0,1,0,0,0,0,1,0,0.667176,Named entity absent from passage
+std,57287fec4b864d1900164a3e,0,1,0,0,1,0,1,0,0.147279,Insufficient answer confidence
+std,572881d34b864d1900164a5a,0,1,0,1,0,1,0,1,0.865699,Reader selected
+std,572883a33acd2414000dfa7c,0,1,0,1,0,1,0,1,0.913424,Reader selected
+std,5728d4c03acd2414000dff9f,0,1,0,1,0,1,0,1,0.902883,Reader selected
+std,5728d7c54b864d1900164f4d,0,1,0,0,1,0,1,0,0.495607,Insufficient answer confidence
+std,5728df634b864d1900164fe3,0,4,0,0,1,0,1,0,0.239844,Insufficient answer confidence
+std,5728e715ff5b5019007da914,0,8,0,0,1,0,1,0,0.365224,Contradictory evidence
+std,5728ed94ff5b5019007da97f,0,1,0,0,1,0,1,0,0.033348,Possible negation conflict
+std,5728f6446aef0514001548e4,0,1,0,1,0,1,0,1,0.896573,Reader selected
+std,5728fb6a1d04691400778ef7,0,1,0,1,0,0,1,0,0.533085,Insufficient answer confidence
+std,572900f73f37b31900477f6b,0,1,0,1,0,1,0,1,0.896666,Reader selected
+std,57293bc91d0469140077919e,0,1,0,0,1,0,1,0,0.236912,Insufficient answer confidence
+std,57293e221d046914007791d7,0,1,0,1,0,1,0,1,0.861112,Reader selected
+std,572940973f37b319004781a8,0,1,0,0,1,0,1,0,0.691865,Contradictory evidence
+std,572944e03f37b319004781e5,0,1,0,1,0,1,0,1,0.719345,Reader selected
+std,572951f16aef051400154cd0,0,2,0,0,1,0,1,0,0.245312,Insufficient answer confidence
+std,572973f76aef051400154f0c,0,1,0,1,0,1,0,1,0.884793,Reader selected
+std,57297bc9af94a219006aa4c7,0,1,0,0,1,0,1,0,0.522578,Insufficient answer confidence
+std,572982e76aef051400154f96,0,1,0,1,0,0,1,0,0.371312,Insufficient answer confidence
+std,57299021af94a219006aa50f,0,1,0,0,1,0,1,0,0.479588,Insufficient answer confidence
+std,572998673f37b319004784d8,0,1,0,1,0,1,0,1,0.565216,Reader selected
+std,5729a03f1d04691400779595,0,1,0,1,0,1,0,1,0.621178,Reader selected
+std,5729d609af94a219006aa662,0,1,0,1,0,1,0,1,0.639883,Reader selected
+std,5729e1101d04691400779641,0,1,0,0,0,0,0,1,0.805958,Reader selected
+std,5729e38daf94a219006aa69f,0,1,0,1,0,1,0,1,0.767797,Reader selected
+std,5729ea263f37b319004785c0,0,1,0,1,0,0,1,0,0.858101,Named entity absent from passage
+std,5729f0db6aef051400155126,0,1,0,1,0,1,0,1,0.911796,Reader selected
+std,5729f24baf94a219006aa6dd,0,1,0,1,0,1,0,1,0.800229,Reader selected
+std,5729f39a6aef05140015514f,0,1,0,1,0,0,1,0,0.870442,"Unconfirmed date, quantity or unit"
+std,5729f60caf94a219006aa6f1,0,1,0,1,0,1,0,1,0.860579,Reader selected
+std,5729fc3d1d0469140077969d,0,1,0,1,0,1,0,1,0.855597,Reader selected
+std,5729fefbaf94a219006aa739,0,2,0,1,0,1,0,1,0.749157,Reader selected
+std,572a02483f37b3190047864d,0,1,0,1,0,1,0,1,0.714917,Reader selected
+std,572a05eb3f37b31900478655,0,2,0,1,0,1,0,1,0.812261,Reader selected
+std,572a07a86aef0514001551d4,0,1,0,1,0,1,0,1,0.859097,Reader selected
+std,572a0a391d046914007796e1,0,1,0,1,0,1,0,1,0.782636,Reader selected
+std,572a0bebaf94a219006aa771,0,1,0,1,0,1,0,1,0.893497,Reader selected
+std,572a0ce11d04691400779701,0,1,0,0,1,0,1,0,0.477908,Insufficient answer confidence
+std,572a1046af94a219006aa78d,0,1,0,0,0,0,1,0,0.432464,Insufficient answer confidence
+std,572a12386aef051400155236,0,1,0,1,0,1,0,1,0.599971,Reader selected
+std,572a1a5c6aef051400155285,0,1,0,1,0,1,0,1,0.888169,Reader selected
+std,572a1fe16aef0514001552d0,0,1,0,0,0,0,0,1,0.804823,Reader selected
+std,572f55e8a23a5019007fc56b,0,1,0,1,0,1,0,1,0.752488,Reader selected
+std,572f5875947a6a140053c89e,0,1,0,0,1,0,1,0,0.285091,Insufficient answer confidence
+std,572f64ccb2c2fd14005680ba,0,1,0,1,0,0,1,0,0.868501,Named entity absent from passage
+std,572f7588947a6a140053c987,0,1,0,0,1,0,1,0,0.44299,Insufficient answer confidence
+std,572fad30a23a5019007fc871,0,1,1,1,0,0,1,0,0.635844,Possible negation conflict
+std,572fb059947a6a140053cb84,0,1,0,1,0,1,0,1,0.796686,Reader selected
+std,572fc043a23a5019007fc95f,0,1,0,1,0,0,1,0,0.87078,Named entity absent from passage
+std,572fc6f204bcaa1900d76cf6,0,1,0,1,0,0,1,0,0.879307,Possible negation conflict
+std,572fcb6da23a5019007fc9f3,0,1,0,0,1,0,1,0,0.076073,Insufficient answer confidence
+std,572fd264b2c2fd14005684ac,0,1,0,1,0,0,1,0,0.470999,Insufficient answer confidence
+std,572fd8efb2c2fd14005684fd,0,1,0,0,0,0,1,0,0.47589,Insufficient answer confidence
+std,572fdd03a23a5019007fcaa0,0,1,0,1,0,1,0,1,0.746767,Reader selected
+std,572fe4a304bcaa1900d76e57,0,1,0,1,0,1,0,1,0.891418,Reader selected
+std,572fec30947a6a140053cdf2,0,1,0,1,0,1,0,1,0.705451,Reader selected
+std,572ff35f947a6a140053ce68,0,1,0,0,1,0,1,0,0.567818,Contradictory evidence
+std,572ff626947a6a140053ce8e,0,1,0,1,0,1,0,1,0.751945,Reader selected
+std,572ff86004bcaa1900d76f68,0,1,0,1,0,0,1,0,0.804569,Possible negation conflict
+std,572ffabf04bcaa1900d76fa2,0,1,0,1,0,0,1,0,0.748646,Possible negation conflict
+std,572ffd75b2c2fd14005686e5,0,1,0,0,0,0,0,1,0.559495,Reader selected
+std,572fff45947a6a140053cf28,0,2,0,1,0,0,1,0,0.826678,Possible negation conflict
+std,57300200b2c2fd140056872d,0,1,0,1,0,0,1,0,0.7659,Possible negation conflict
+std,57300580b2c2fd140056874e,0,1,0,1,0,1,0,1,0.745316,Reader selected
+std,57300888b2c2fd1400568775,0,1,0,1,0,1,0,1,0.927947,Reader selected
+std,57300a9a04bcaa1900d77064,0,1,1,1,0,1,0,1,0.695695,Reader selected
+std,57300ec0947a6a140053d007,0,1,0,1,0,1,0,1,0.895403,Reader selected
+std,5730131c947a6a140053d054,0,1,0,1,0,1,0,1,0.869685,Reader selected
+std,573027d6a23a5019007fcea0,0,1,0,1,0,1,0,1,0.87333,Reader selected
+std,57302bd0b2c2fd14005689dd,0,1,0,1,0,1,0,1,0.899286,Reader selected
+std,57302faa04bcaa1900d77315,0,1,0,1,0,0,1,0,0.880774,Named entity absent from passage
+std,573083dc2461fd1900a9ce6d,0,4,0,1,0,1,0,1,0.86374,Reader selected
+std,57308cf88ab72b1400f9c579,0,2,0,1,0,1,0,1,0.851696,Reader selected
+std,573093598ab72b1400f9c5b0,0,1,0,1,0,1,0,1,0.752212,Reader selected
+std,57309bfb8ab72b1400f9c5e6,0,0,0,1,0,1,0,1,0.729109,Reader selected
+std,5730a4d02461fd1900a9cf2a,0,1,0,1,0,1,0,1,0.88285,Reader selected
+std,5730ac782461fd1900a9cf77,0,1,0,1,0,1,0,1,0.873656,Reader selected
+std,5730b6592461fd1900a9cfcf,0,1,0,1,0,1,0,1,0.645854,Reader selected
+std,5730bd00069b5314008322d7,0,1,0,1,0,1,0,1,0.879728,Reader selected
+std,57332442d058e614000b5721,0,1,0,1,0,1,0,1,0.914199,Reader selected
+std,57332c1e4776f4190066073c,0,3,1,1,0,1,0,1,0.891575,Generator and reader agree
+std,5733314e4776f4190066076e,0,1,0,0,1,0,1,0,0.533187,Contradictory evidence
+std,573362b94776f41900660976,0,1,0,0,1,0,1,0,0.148394,Named entity absent from passage
+std,573368e54776f41900660a54,0,1,0,1,0,1,0,1,0.870191,Reader selected
+std,573380e0d058e614000b5be9,0,1,0,0,1,0,1,0,0.872056,Contradictory evidence
+std,573383d0d058e614000b5c36,0,1,0,0,1,0,1,0,0.083215,Insufficient answer confidence
+std,57339ad74776f41900660e86,0,1,0,1,0,1,0,1,0.868593,Reader selected
+std,5733a1854776f41900660f0e,0,1,1,1,0,1,0,1,0.858072,Generator and reader agree
+std,5733a5f54776f41900660f46,0,1,0,0,1,0,1,0,0.441243,Contradictory evidence
+std,5733d249d058e614000b6334,0,2,0,0,1,0,1,0,0.846637,Contradictory evidence
+std,5733dab4d058e614000b6409,0,1,0,0,1,0,1,0,0.208448,Named entity absent from passage
+std,5733e8ae4776f419006614a7,0,1,1,0,1,0,1,0,0.777956,Named entity absent from passage
+std,5733f309d058e614000b6648,0,1,0,0,0,0,1,0,0.869516,Named entity absent from passage
+std,5733f9fa4776f4190066161f,0,1,0,1,0,0,1,0,0.91655,Named entity absent from passage
+std,57340111d058e614000b677d,0,1,0,1,0,1,0,1,0.721038,Reader selected
+std,573408ef4776f41900661759,0,1,0,0,1,0,1,0,0.323723,Insufficient answer confidence
+std,57373d0cc3c5551400e51e86,0,1,0,1,0,1,0,1,0.902134,Reader selected
+std,573750f61c45671900574468,0,1,0,1,0,1,0,1,0.806281,Reader selected
+std,57376c50c3c5551400e51ece,0,1,0,1,0,0,1,0,0.891855,Named entity absent from passage
+std,57377aac1c4567190057447b,0,1,0,1,0,0,1,0,0.515976,Insufficient answer confidence
+std,573784fa1c45671900574484,0,1,0,0,1,0,1,0,0.337592,Contradictory evidence
+std,57378c9b1c456719005744aa,0,1,0,0,1,0,1,0,0.252547,Named entity absent from passage
+std,57379829c3c5551400e51f40,0,1,1,1,0,1,0,1,0.607922,Generator and reader agree
+std,5737a5931c456719005744e8,0,1,0,1,0,0,1,0,0.618933,Possible negation conflict
+std,5a0c6698f5590b0018dab3e5,1,,0,0,1,0,1,0,0.016334,Named entity absent from passage
+std,5a0c6d26f5590b0018dab40d,1,,0,0,1,0,1,0,0.100854,Insufficient answer confidence
+std,5a0c7edcf5590b0018dab43c,1,,0,0,1,0,1,0,0.337841,"Unconfirmed date, quantity or unit"
+std,5a0c93b9f5590b0018dab473,1,,0,0,1,0,1,0,0.331619,Insufficient answer confidence
+std,5a0c98fef5590b0018dab49d,1,,0,0,1,0,1,0,0.028584,Contradictory evidence
+std,5a1c6968b4fb5d001871461a,1,,0,0,1,0,1,0,0.06128,Insufficient answer confidence
+std,5a1c8753b4fb5d0018714668,1,,0,0,1,0,1,0,0.16975,Contradictory evidence
+std,5a1c8aedb4fb5d00187146a4,1,,0,0,1,0,1,0,0.83302,Contradictory evidence
+std,5a1c8ea7b4fb5d00187146d2,1,,0,0,1,0,1,0,0.122345,Insufficient answer confidence
+std,5a23548782b03a001a4aa787,1,,0,0,1,0,1,0,0.022055,"Unconfirmed date, quantity or unit"
+std,5a25ab1bef59cd001a623c36,1,,0,0,0,0,0,1,0.675947,Reader selected
+std,5a25bd5cef59cd001a623cc7,1,,0,0,1,0,1,0,0.051725,Insufficient answer confidence
+std,5a25d89aef59cd001a623cf9,1,,0,0,1,0,1,0,0.093842,Insufficient answer confidence
+std,5a25eed2c93d92001a400349,1,,0,0,0,0,1,0,0.604753,Named entity absent from passage
+std,5a2c07d5bfd06b001a5ae982,1,,0,0,1,0,1,0,0.032887,Insufficient answer confidence
+std,5a2c0fb8bfd06b001a5ae9bb,1,,0,0,1,0,0,1,0.56285,Reader selected
+std,5a2c16e3bfd06b001a5ae9e8,1,,0,0,1,0,1,0,0.022293,Insufficient answer confidence
+std,5a2c382dbfd06b001a5aea72,1,,0,0,1,0,1,0,0.016175,Insufficient answer confidence
+std,5a2c40b8bfd06b001a5aeaa0,1,,0,0,1,0,1,0,0.013175,Possible negation conflict
+std,5a2ebaada83784001a7d243f,1,,0,0,1,0,1,0,0.211435,Named entity absent from passage
+std,5a2ec98aa83784001a7d2477,1,,0,0,1,0,1,0,0.243458,Insufficient answer confidence
+std,5a2ecd6da83784001a7d24ab,1,,0,0,1,0,1,0,0.065687,Insufficient answer confidence
+std,5a2ed246a83784001a7d24e4,1,,0,0,1,0,1,0,0.065728,Insufficient answer confidence
+std,5a38aa28a4b263001a8c187f,1,,0,0,1,0,1,0,0.13413,Named entity absent from passage
+std,5a38b29da4b263001a8c18aa,1,,0,0,1,0,1,0,0.102986,Insufficient answer confidence
+std,5a38baa2a4b263001a8c18dc,1,,0,0,1,0,1,0,0.074395,Possible negation conflict
+std,5a38c34ea4b263001a8c190c,1,,0,0,1,0,1,0,0.036494,Insufficient answer confidence
+std,5a38ceaaa4b263001a8c1937,1,,0,0,1,0,1,0,0.047606,Possible negation conflict
+std,5a3e2a95378766001a0024b1,1,,0,0,1,0,1,0,0.023751,Insufficient answer confidence
+std,5a3e307f378766001a0024db,1,,0,0,1,0,1,0,0.025191,Insufficient answer confidence
+std,5a3e3aa9378766001a00250c,1,,0,0,1,0,1,0,0.320903,Insufficient answer confidence
+std,5a3e488b378766001a00253b,1,,0,0,1,0,1,0,0.08577,Insufficient answer confidence
+std,5a3e5014378766001a002578,1,,0,0,1,0,1,0,0.052928,Possible negation conflict
+std,5a5504e1134fea001a0e17fb,1,,0,0,1,0,1,0,0.020655,Named entity absent from passage
+std,5a550b52134fea001a0e1844,1,,0,0,0,0,0,1,0.574857,Reader selected
+std,5a55106f134fea001a0e18b0,1,,0,0,0,0,1,0,0.334685,Insufficient answer confidence
+std,5a551492134fea001a0e18e4,1,,0,0,1,0,1,0,0.293174,Insufficient answer confidence
+std,5a552252134fea001a0e1964,1,,0,0,1,0,1,0,0.049652,Insufficient answer confidence
+std,5a5645196349e2001acdccfe,1,,0,0,1,0,1,0,0.12053,Insufficient answer confidence
+std,5a57c667770dc0001aeefd6a,1,,0,0,1,0,1,0,0.032122,Insufficient answer confidence
+std,5a57d668770dc0001aeefdea,1,,0,0,1,0,1,0,0.082008,Insufficient answer confidence
+std,5a57fb62770dc0001aeeff12,1,,0,0,1,0,1,0,0.0533,Insufficient answer confidence
+std,5a580ab1770dc0001aeeff78,1,,0,0,1,0,1,0,0.02877,Insufficient answer confidence
+std,5a581597770dc0001aeeffe3,1,,0,0,1,0,1,0,0.033181,Insufficient answer confidence
+std,5a581e5d770dc0001aef000e,1,,0,0,1,0,1,0,0.015813,Named entity absent from passage
+std,5a58dd513e1742001a15ce63,1,,0,0,1,0,1,0,0.158521,Insufficient answer confidence
+std,5a59002d3e1742001a15cf39,1,,0,0,1,0,1,0,0.040873,Insufficient answer confidence
+std,5a590efb3e1742001a15cf64,1,,0,0,1,0,1,0,0.213174,Insufficient answer confidence
+std,5a591f773e1742001a15cfa5,1,,0,0,1,0,1,0,0.245278,Insufficient answer confidence
+std,5a592c9d3e1742001a15cfda,1,,0,0,1,0,1,0,0.032332,Contradictory evidence
+std,5a60556eeae51e001ab14d17,1,,0,0,1,0,1,0,0.209155,Possible negation conflict
+std,5a605eaae9e1cc001a33cd52,1,,0,0,1,0,1,0,0.144753,Insufficient answer confidence
+std,5a63772268151a001a9222f0,1,,0,0,1,0,1,0,0.030866,Contradictory evidence
+std,5a6381d868151a001a922323,1,,0,0,1,0,1,0,0.015634,Insufficient answer confidence
+std,5a638b3668151a001a92235a,1,,0,0,1,0,1,0,0.136577,Insufficient answer confidence
+std,5a638ffe68151a001a922384,1,,0,0,1,0,1,0,0.845862,Contradictory evidence
+std,5a63981168151a001a9223b7,1,,0,0,0,0,0,1,0.639564,Reader selected
+std,5a664612c2b11c001a425f0a,1,,0,0,1,0,1,0,0.116821,Insufficient answer confidence
+std,5a665338846392001a1e1ac8,1,,0,0,1,0,1,0,0.026049,Contradictory evidence
+std,5a665b56846392001a1e1b1f,1,,0,0,1,0,1,0,0.089707,Insufficient answer confidence
+std,5a66797c846392001a1e1c4c,1,,0,0,1,0,1,0,0.093361,Insufficient answer confidence
+std,5a6683d5f038b7001ab0bf20,1,,0,0,1,0,1,0,0.018004,Insufficient answer confidence
+std,5a66893ff038b7001ab0bf76,1,,0,0,1,0,1,0,0.036184,Insufficient answer confidence
+std,5a668d4ef038b7001ab0bfc4,1,,0,0,1,0,1,0,0.07637,Insufficient answer confidence
+std,5a6694dbf038b7001ab0c002,1,,0,0,1,0,1,0,0.020373,Named entity absent from passage
+std,5a669a2cf038b7001ab0c045,1,,0,0,1,0,1,0,0.137301,Possible negation conflict
+std,5a66a156f038b7001ab0c075,1,,0,0,1,0,1,0,0.110774,Possible negation conflict
+std,5a678dcef038b7001ab0c2bd,1,,0,0,1,0,1,0,0.063426,Insufficient answer confidence
+std,5a67986af038b7001ab0c312,1,,0,0,1,0,1,0,0.148707,Named entity absent from passage
+std,5a67a1e3f038b7001ab0c389,1,,0,0,1,0,1,0,0.439841,Insufficient answer confidence
+std,5a67a898f038b7001ab0c3f8,1,,0,0,1,0,1,0,0.054174,Insufficient answer confidence
+std,5a67dae18476ee001a58a73b,1,,0,0,1,0,1,0,0.13363,Insufficient answer confidence
+std,5a6cb66c4eec6b001a80a631,1,,0,0,1,0,1,0,0.02411,Possible negation conflict
+std,5a6ce1054eec6b001a80a665,1,,0,0,1,0,1,0,0.138296,Insufficient answer confidence
+std,5a6ce55e4eec6b001a80a692,1,,0,0,1,0,1,0,0.017047,Contradictory evidence
+std,5a6ce9ab4eec6b001a80a6c2,1,,0,0,1,0,1,0,0.199289,Possible negation conflict
+std,5a6ceec84eec6b001a80a6f5,1,,0,0,1,0,1,0,0.013402,Possible negation conflict
+std,5a75054b97ca42001a521dcd,1,,0,0,0,0,0,1,0.916684,Reader selected
+std,5a7b05cd21c2de001afe9cd9,1,,0,0,1,0,1,0,0.024205,Contradictory evidence
+std,5a7b086921c2de001afe9d04,1,,0,0,0,0,0,1,0.704861,Reader selected
+std,5a7b103b21c2de001afe9d36,1,,0,0,1,0,1,0,0.093325,Insufficient answer confidence
+std,5a7b32e621c2de001afe9db6,1,,0,0,1,0,1,0,0.02268,Insufficient answer confidence
+std,5a7b3b3121c2de001afe9df0,1,,0,0,1,0,1,0,0.012581,Insufficient answer confidence
+std,5a7b44ae21c2de001afe9e21,1,,0,0,1,0,1,0,0.177699,Contradictory evidence
+std,5a81f28431013a001a334fb1,1,,0,0,1,0,1,0,0.036215,Insufficient answer confidence
+std,5a8203d431013a001a3350c3,1,,0,0,1,0,1,0,0.01675,Insufficient answer confidence
+std,5a820ebf31013a001a33516e,1,,0,0,1,0,1,0,0.23239,Contradictory evidence
+std,5a82294a31013a001a335273,1,,0,0,1,0,1,0,0.034478,Insufficient answer confidence
+std,5a82370631013a001a3352e4,1,,0,0,1,0,1,0,0.360483,Insufficient answer confidence
+std,5a82432131013a001a33536d,1,,0,0,1,0,1,0,0.008411,Insufficient answer confidence
+std,5a834af4e60761001a2eb51c,1,,0,0,1,0,1,0,0.013039,Insufficient answer confidence
+std,5a835482e60761001a2eb599,1,,0,0,1,0,1,0,0.021986,Insufficient answer confidence
+std,5a836496e60761001a2eb658,1,,0,0,1,0,1,0,0.034755,Insufficient answer confidence
+std,5a838553e60761001a2eb75b,1,,0,0,1,0,1,0,0.039411,Insufficient answer confidence
+std,5a838b42e60761001a2eb7aa,1,,0,0,1,0,1,0,0.221714,Insufficient answer confidence
+std,5a8397d0e60761001a2eb7fe,1,,0,0,1,0,1,0,0.033513,Insufficient answer confidence
+std,5a83acb4e60761001a2eb860,1,,0,0,1,0,1,0,0.01213,Possible negation conflict
+std,5a8917433b2508001a72a4b2,1,,0,0,1,0,1,0,0.170772,Possible negation conflict
+std,5a8929e43b2508001a72a4de,1,,0,0,1,0,1,0,0.044034,Possible negation conflict
+std,5a89320b3b2508001a72a510,1,,0,0,1,0,1,0,0.35516,Insufficient answer confidence
+std,5a893a003b2508001a72a542,1,,0,0,1,0,1,0,0.39198,Insufficient answer confidence
+std,5a8943753b2508001a72a572,1,,0,0,0,0,1,0,0.636291,Named entity absent from passage
+std,5a8949463b2508001a72a5a4,1,,0,0,1,0,1,0,0.030111,Insufficient answer confidence
+std,5acf7dcf77cf76001a684f7c,1,,0,0,1,0,1,0,0.041876,Insufficient answer confidence
+std,5acf86ff77cf76001a6850fa,1,,0,0,1,0,1,0,0.036627,"Unconfirmed date, quantity or unit"
+std,5acf8c4b77cf76001a6851c0,1,,0,0,1,0,1,0,0.088327,Insufficient answer confidence
+std,5acf98ad77cf76001a6853ca,1,,0,0,1,0,1,0,0.087022,Insufficient answer confidence
+std,5acf9dfb77cf76001a685556,1,,0,0,1,0,1,0,0.010192,Named entity absent from passage
+std,5acfa18177cf76001a6855fa,1,,0,0,1,0,1,0,0.011622,Named entity absent from passage
+std,5acfa71b77cf76001a68572f,1,,0,0,0,0,0,1,0.705501,Reader selected
+std,5acfac7177cf76001a6857fb,1,,0,0,0,0,0,1,0.812579,Reader selected
+std,5acfe73c77cf76001a6863d3,1,,0,0,1,0,1,0,0.077087,Insufficient answer confidence
+std,5acfe89777cf76001a686412,1,,0,0,1,0,1,0,0.080256,Possible negation conflict
+std,5acfea0677cf76001a686463,1,,0,0,1,0,1,0,0.180723,Named entity absent from passage
+std,5acfeb5f77cf76001a6864bb,1,,0,0,0,0,1,0,0.519505,Insufficient answer confidence
+std,5acfec5577cf76001a6864ff,1,,0,0,1,0,1,0,0.096575,Insufficient answer confidence
+std,5acfed9477cf76001a686543,1,,0,0,1,0,1,0,0.074923,Possible negation conflict
+std,5acfeee177cf76001a686572,1,,0,0,1,0,1,0,0.02783,Insufficient answer confidence
+std,5acff00c77cf76001a6865b6,1,,0,0,1,0,1,0,0.018738,Contradictory evidence
+std,5acff5b077cf76001a686629,1,,0,0,1,0,1,0,0.202128,Possible negation conflict
+std,5acff73377cf76001a68668d,1,,0,0,1,0,1,0,0.185251,Insufficient answer confidence
+std,5ad0213377cf76001a686b0c,1,,0,0,1,0,1,0,0.024335,Contradictory evidence
+std,5ad025df77cf76001a686ba2,1,,0,0,1,0,1,0,0.031336,Contradictory evidence
+std,5ad0297e77cf76001a686c3d,1,,0,0,1,0,1,0,0.631714,Contradictory evidence
+std,5ad02bef77cf76001a686ca5,1,,0,0,1,0,1,0,0.017058,Named entity absent from passage
+std,5ad02de677cf76001a686d1e,1,,0,0,1,0,1,0,0.016157,Named entity absent from passage
+std,5ad02ee077cf76001a686d58,1,,0,0,1,0,1,0,0.014532,"Unconfirmed date, quantity or unit"
+std,5ad02fdf77cf76001a686d9a,1,,0,0,1,0,1,0,0.04889,Named entity absent from passage
+std,5ad0313b77cf76001a686dd5,1,,0,0,1,0,1,0,0.050474,Insufficient answer confidence
+std,5ad0327377cf76001a686e05,1,,0,0,1,0,1,0,0.029041,Possible negation conflict
+std,5ad0383677cf76001a686e38,1,,0,0,1,0,1,0,0.019504,Named entity absent from passage
+std,5ad039ec77cf76001a686e66,1,,0,0,1,0,1,0,0.087959,Possible negation conflict
+std,5ad03b2777cf76001a686e99,1,,0,0,1,0,1,0,0.031413,"Unconfirmed date, quantity or unit"
+std,5ad03cd377cf76001a686ec7,1,,0,0,1,0,1,0,0.018339,Contradictory evidence
+std,5ad040d977cf76001a686ef7,1,,0,0,1,0,1,0,0.013291,Insufficient answer confidence
+std,5ad042cf77cf76001a686f28,1,,0,0,1,0,1,0,0.010516,Insufficient answer confidence
+std,5ad044f077cf76001a686f5a,1,,0,0,0,0,1,0,0.877452,Possible negation conflict
+std,5ad0483977cf76001a686f8b,1,,0,0,1,0,1,0,0.370509,Insufficient answer confidence
+std,5ad04f7977cf76001a686fb9,1,,0,0,1,0,1,0,0.034315,Named entity absent from passage
+std,5ad10ece645df0001a2d0b99,1,,0,0,1,0,1,0,0.007209,Named entity absent from passage
+std,5ad11374645df0001a2d0c6c,1,,0,0,1,0,1,0,0.181888,Insufficient answer confidence
+std,5ad13b23645df0001a2d12fb,1,,0,0,1,0,1,0,0.15035,Insufficient answer confidence
+std,5ad14337645df0001a2d145c,1,,0,0,1,0,1,0,0.011967,Possible negation conflict
+std,5ad14966645df0001a2d1583,1,,0,0,1,0,1,0,0.065808,Possible negation conflict
+std,5ad14f5a645df0001a2d1712,1,,0,0,1,0,1,0,0.018791,Possible negation conflict
+std,5ad1556e645df0001a2d17dc,1,,0,0,1,0,1,0,0.080809,Contradictory evidence
+std,5ad15b19645df0001a2d187f,1,,0,0,1,0,1,0,0.025447,Possible negation conflict
+std,5ad21ebdd7d075001a42848b,1,,0,0,1,0,1,0,0.055996,Contradictory evidence
+std,5ad23e1bd7d075001a4288b6,1,,0,0,1,0,1,0,0.317352,Named entity absent from passage
+std,5ad240eed7d075001a428944,1,,0,0,1,0,1,0,0.130817,Insufficient answer confidence
+std,5ad2434fd7d075001a4289d6,1,,0,0,1,0,1,0,0.230286,Insufficient answer confidence
+std,5ad2442bd7d075001a428a3f,1,,0,0,1,0,1,0,0.467521,Insufficient answer confidence
+std,5ad2461ad7d075001a428ad2,1,,0,0,1,0,1,0,0.107461,Possible negation conflict
+std,5ad24840d7d075001a428b5f,1,,0,0,1,0,1,0,0.131906,Insufficient answer confidence
+std,5ad24b96d7d075001a428bee,1,,0,0,1,0,1,0,0.01921,Insufficient answer confidence
+std,5ad24e85d7d075001a428c4f,1,,0,0,1,0,1,0,0.338357,Named entity absent from passage
+std,5ad24ff3d7d075001a428ca4,1,,0,0,1,0,1,0,0.278838,Insufficient answer confidence
+std,5ad25878d7d075001a428dc9,1,,0,0,1,0,1,0,0.030274,Insufficient answer confidence
+std,5ad259fdd7d075001a428e27,1,,0,0,1,0,1,0,0.399222,Named entity absent from passage
+std,5ad25b9ed7d075001a428e71,1,,0,0,1,0,1,0,0.24693,Contradictory evidence
+std,5ad25d05d7d075001a428ed3,1,,0,0,1,0,1,0,0.186502,Insufficient answer confidence
+std,5ad25e99d7d075001a428f2f,1,,0,0,1,0,1,0,0.051004,Insufficient answer confidence
+std,5ad25f42d7d075001a428f72,1,,0,0,1,0,1,0,0.029324,Contradictory evidence
+std,5ad260dbd7d075001a428fdb,1,,0,0,1,0,1,0,0.017611,Insufficient answer confidence
+std,5ad261bad7d075001a429052,1,,0,0,1,0,1,0,0.210663,Named entity absent from passage
+std,5ad26278d7d075001a4290af,1,,0,0,1,0,1,0,0.034377,Insufficient answer confidence
+std,5ad26367d7d075001a4290fe,1,,0,0,1,0,1,0,0.393001,Named entity absent from passage
+std,5ad26479d7d075001a42914f,1,,0,0,1,0,1,0,0.540694,Possible negation conflict
+std,5ad26530d7d075001a4291a1,1,,0,0,1,0,1,0,0.016737,"Unconfirmed date, quantity or unit"
+std,5ad2660dd7d075001a4291dc,1,,0,0,1,0,1,0,0.04757,Contradictory evidence
+std,5ad2676ed7d075001a429214,1,,0,0,1,0,1,0,0.48901,Insufficient answer confidence
+std,5ad2684bd7d075001a429263,1,,0,0,1,0,1,0,0.01433,Contradictory evidence
+std,5ad2690ed7d075001a4292b1,1,,0,0,1,0,1,0,0.034782,Contradictory evidence
+std,5ad26aa8d7d075001a429323,1,,0,0,1,0,1,0,0.02611,Insufficient answer confidence
+std,5ad26c87d7d075001a42939c,1,,0,0,1,0,1,0,0.269656,Named entity absent from passage
+std,5ad27081d7d075001a429454,1,,0,0,1,0,1,0,0.020041,Named entity absent from passage
+std,5ad27473d7d075001a4294e9,1,,0,0,1,0,1,0,0.121842,Insufficient answer confidence
+std,5ad277d3d7d075001a429547,1,,0,0,1,0,1,0,0.033875,Contradictory evidence
+std,5ad27abcd7d075001a42962a,1,,0,0,1,0,1,0,0.016816,Contradictory evidence
+std,5ad27fb9d7d075001a429782,1,,0,0,1,0,1,0,0.019704,Named entity absent from passage
+std,5ad28237d7d075001a429822,1,,0,0,0,0,0,1,0.607876,Reader selected
+std,5ad28614d7d075001a4298c0,1,,0,0,1,0,1,0,0.01468,Contradictory evidence
+std,5ad28861d7d075001a42993f,1,,0,0,1,0,1,0,0.01628,Insufficient answer confidence
+std,5ad28ad0d7d075001a4299cc,1,,0,0,1,0,1,0,0.042413,Possible negation conflict
+std,5ad295d4d7d075001a429afe,1,,0,0,1,0,1,0,0.083031,Insufficient answer confidence
+std,5ad2a15ad7d075001a429cc9,1,,0,0,1,0,1,0,0.071497,Contradictory evidence
+std,5ad2afe2d7d075001a429f1d,1,,0,0,1,0,1,0,0.159304,Insufficient answer confidence
+std,5ad2b882d7d075001a42a042,1,,0,0,1,0,1,0,0.015761,Insufficient answer confidence
+std,5ad3a01a604f3c001a3fe975,1,,0,0,1,0,1,0,0.017278,Insufficient answer confidence
+std,5ad3a266604f3c001a3fea28,1,,0,0,1,0,1,0,0.137101,Insufficient answer confidence
+std,5ad3a3fc604f3c001a3fea79,1,,0,0,1,0,1,0,0.017236,Insufficient answer confidence
+std,5ad3a893604f3c001a3feafb,1,,0,0,1,0,1,0,0.017799,Named entity absent from passage
+std,5ad3ad61604f3c001a3fec0e,1,,0,0,1,0,1,0,0.018704,"Unconfirmed date, quantity or unit"
+std,5ad3af4e604f3c001a3fec74,1,,0,0,1,0,1,0,0.180053,Contradictory evidence
+std,5ad3b260604f3c001a3fed06,1,,0,0,1,0,1,0,0.020023,Named entity absent from passage
+std,5ad3b4e8604f3c001a3fed9a,1,,0,0,1,0,1,0,0.046304,"Unconfirmed date, quantity or unit"
+std,5ad3b911604f3c001a3fee63,1,,0,0,1,0,1,0,0.055882,Named entity absent from passage
+std,5ad3bb68604f3c001a3feec7,1,,0,0,1,0,1,0,0.076096,Contradictory evidence
+std,5ad3bd87604f3c001a3fef26,1,,0,0,1,0,1,0,0.021654,Named entity absent from passage
+std,5ad3c1ad604f3c001a3fef8e,1,,0,0,0,0,1,0,0.88688,Named entity absent from passage
+std,5ad3c637604f3c001a3ff019,1,,0,0,1,0,1,0,0.099508,Named entity absent from passage
+std,5ad3cd43604f3c001a3ff183,1,,0,0,1,0,1,0,0.140999,Insufficient answer confidence
+std,5ad3d689604f3c001a3ff30d,1,,0,0,1,0,1,0,0.477364,Insufficient answer confidence
+std,5ad3e8f6604f3c001a3ff66b,1,,0,0,1,0,1,0,0.018422,Insufficient answer confidence
+std,5ad3ed26604f3c001a3ff79c,1,,0,0,1,0,1,0,0.715242,Named entity absent from passage
+std,5ad3f03c604f3c001a3ff82a,1,,0,0,1,0,1,0,0.361973,Insufficient answer confidence
+std,5ad3f4ed604f3c001a3ff967,1,,0,0,1,0,1,0,0.013639,Insufficient answer confidence
+std,5ad3fabc604f3c001a3ffb1d,1,,0,0,1,0,1,0,0.350062,Insufficient answer confidence
+std,5ad3ff1b604f3c001a3ffc73,1,,0,0,1,0,1,0,0.104414,"Unconfirmed date, quantity or unit"
+std,5ad400f0604f3c001a3ffcf0,1,,0,0,1,0,1,0,0.044629,Insufficient answer confidence
+std,5ad40280604f3c001a3ffd58,1,,0,0,1,0,1,0,0.116087,Named entity absent from passage
+std,5ad40397604f3c001a3ffd87,1,,0,0,1,0,1,0,0.367378,Named entity absent from passage
+std,5ad404d4604f3c001a3ffdea,1,,0,0,1,0,1,0,0.462574,Named entity absent from passage
+std,5ad4066a604f3c001a3ffe62,1,,0,0,1,0,1,0,0.33028,Contradictory evidence
+std,5ad407de604f3c001a3ffebc,1,,0,0,0,0,0,1,0.602037,Reader selected
+std,5ad40955604f3c001a3fff2c,1,,0,0,1,0,1,0,0.017556,Named entity absent from passage
+std,5ad40a72604f3c001a3fffad,1,,0,0,1,0,1,0,0.016556,Contradictory evidence
+std,5ad40b9a604f3c001a40001b,1,,0,0,1,0,1,0,0.301632,Possible negation conflict
+std,5ad40d28604f3c001a4000b5,1,,0,0,1,0,1,0,0.246914,Named entity absent from passage
+std,5ad414dd604f3c001a4002ca,1,,0,0,1,0,1,0,0.180605,Insufficient answer confidence
+std,5ad419f8604f3c001a40049b,1,,0,0,0,0,1,0,0.513696,Insufficient answer confidence
+std,5ad49faaba00c4001a268e28,1,,0,0,1,0,1,0,0.024795,Insufficient answer confidence
+std,5ad4abe25b96ef001a109d66,1,,0,0,1,0,1,0,0.01093,Insufficient answer confidence
+std,5ad4bcc45b96ef001a109e9e,1,,0,0,1,0,1,0,0.057886,Insufficient answer confidence
+std,5ad4c99d5b96ef001a10a0a6,1,,0,0,1,0,1,0,0.031929,Named entity absent from passage
+std,5ad4cc135b96ef001a10a0f5,1,,0,0,0,0,1,0,0.913354,Named entity absent from passage
+std,5ad4d0ca5b96ef001a10a19a,1,,0,0,1,0,1,0,0.015694,Named entity absent from passage
+std,5ad4d2d65b96ef001a10a1fb,1,,0,0,1,0,1,0,0.125676,Insufficient answer confidence
+std,5ad4d6a75b96ef001a10a2c9,1,,0,0,1,0,1,0,0.01051,Possible negation conflict
+std,5ad4d9be5b96ef001a10a3b1,1,,0,0,1,0,1,0,0.007114,Named entity absent from passage
+std,5ad4dd325b96ef001a10a49e,1,,0,0,1,0,1,0,0.126642,Named entity absent from passage
+std,5ad4e3a15b96ef001a10a564,1,,0,0,1,0,1,0,0.014218,Contradictory evidence
+std,5ad4e7eb5b96ef001a10a5f7,1,,0,0,1,0,1,0,0.022427,Named entity absent from passage
+std,5ad4ef8b5b96ef001a10a6ba,1,,0,0,1,0,1,0,0.020147,Possible negation conflict
+std,5ad4f1c95b96ef001a10a72a,1,,0,0,1,0,1,0,0.108885,Insufficient answer confidence
+std,5ad4f4d95b96ef001a10a794,1,,0,0,1,0,1,0,0.103215,Insufficient answer confidence
+std,5ad4f7df5b96ef001a10a7fb,1,,0,0,1,0,1,0,0.01737,Contradictory evidence
+std,5ad4fd0f5b96ef001a10a899,1,,0,0,1,0,1,0,0.11825,Insufficient answer confidence
+std,5ad5036c5b96ef001a10a986,1,,0,0,1,0,1,0,0.104773,Named entity absent from passage
+std,5ad507d25b96ef001a10aa4f,1,,0,0,0,0,0,1,0.822409,Reader selected
+std,5ad50de85b96ef001a10ab13,1,,0,0,1,0,1,0,0.030528,Insufficient answer confidence
+std,5ad532575b96ef001a10ab7c,1,,0,0,1,0,1,0,0.022432,Contradictory evidence
+std,5ad53ac65b96ef001a10abac,1,,0,0,1,0,1,0,0.007048,Possible negation conflict
+std,5ad541ad5b96ef001a10abec,1,,0,0,1,0,1,0,0.126637,Insufficient answer confidence
+std,5ad5489b5b96ef001a10ac2a,1,,0,0,1,0,1,0,0.014245,Contradictory evidence
+std,5ad54e7c5b96ef001a10ac79,1,,0,0,1,0,1,0,0.007153,Possible negation conflict
+std,5ad560b85b96ef001a10ad22,1,,0,0,1,0,1,0,0.02515,Possible negation conflict
+std,5ad566375b96ef001a10adce,1,,0,0,1,0,1,0,0.017638,Insufficient answer confidence
+std,5ad56aea5b96ef001a10ae48,1,,0,0,1,0,1,0,0.014345,Insufficient answer confidence
+std,5ad56ef05b96ef001a10aea9,1,,0,0,1,0,1,0,0.033014,Insufficient answer confidence
+pro,56ddde6b9a695914005b9629,0,1,1,1,0,1,0,1,0.819374,Generator and reader agree
+pro,56de148dcffd8e1900b4b5be,0,1,0,0,1,0,1,0,0.872915,Contradictory evidence
+pro,56de3cd0cffd8e1900b4b6be,0,1,1,1,0,1,0,1,0.921021,Generator and reader agree
+pro,56de4a89cffd8e1900b4b7bd,0,1,0,1,0,1,0,1,0.880136,Reader selected
+pro,56e16839cd28a01900c6788a,0,2,0,0,0,1,0,1,0.765934,Reader selected
+pro,56e19557e3433e1400422fee,0,1,1,1,0,1,0,1,0.950849,Reader selected
+pro,56e1aff7cd28a01900c67a68,0,1,1,1,0,1,0,1,0.839582,Reader selected
+pro,56e1b8f3e3433e14004230e6,0,1,1,1,0,1,0,1,0.753557,Reader selected
+pro,56e1c3e1e3433e1400423149,0,2,0,1,0,1,0,1,0.666271,Reader selected
+pro,56e1cbe2cd28a01900c67bae,0,1,1,1,0,0,1,0,0.207625,Insufficient answer confidence
+pro,56e1e9dfe3433e14004231fe,0,1,0,0,1,0,1,0,0.021882,Named entity absent from passage
+pro,56e1febfe3433e1400423236,0,1,1,1,0,1,0,1,0.912162,Reader selected
+pro,5705e26d75f01819005e76d6,0,1,0,1,0,1,0,1,0.852165,Reader selected
+pro,5705e99452bb89140068968a,0,1,0,0,0,1,0,1,0.611498,Reader selected
+pro,5705eee952bb8914006896df,0,1,1,1,0,0,1,0,0.929669,Possible negation conflict
+pro,5705fb7f52bb891400689751,0,1,0,1,0,0,1,0,0.885723,Named entity absent from passage
+pro,570602fa52bb89140068979e,0,1,1,1,0,1,0,1,0.968344,Generator and reader agree
+pro,57060a1175f01819005e78d3,0,1,0,1,0,1,0,1,0.791382,Reader selected
+pro,570610b275f01819005e792b,0,1,1,1,0,0,0,1,0.79564,Reader selected
+pro,5706149552bb891400689883,0,1,1,1,0,1,0,1,0.952147,Generator and reader agree
+pro,57094ca7efce8f15003a7dd6,0,1,0,1,0,1,0,1,0.680756,Reader selected
+pro,570961aa200fba1400367f16,0,1,1,1,0,1,0,1,0.783354,Reader selected
+pro,5709686c200fba1400367f79,0,1,1,1,0,1,0,1,0.948765,Generator and reader agree
+pro,57097051ed30961900e84133,0,1,1,1,0,1,0,1,0.91276,Generator and reader agree
+pro,570d2417fed7b91900d45c3d,0,1,1,1,0,1,0,1,0.937947,Generator and reader agree
+pro,570d29c2b3d812140066d4c0,0,1,1,1,0,0,1,0,0.904084,Named entity absent from passage
+pro,570d30fdfed7b91900d45ce6,0,1,1,0,0,0,1,0,0.023944,Insufficient answer confidence
+pro,570d4030fed7b91900d45d9f,0,1,0,1,0,1,0,1,0.828281,Reader selected
+pro,570d4606b3d812140066d61d,0,1,1,1,0,1,0,1,0.958516,Generator and reader agree
+pro,570d50a5fed7b91900d45e7f,0,1,1,1,0,0,1,0,0.863782,Named entity absent from passage
+pro,57106d2fb654c5140001f8f2,0,0,1,0,1,0,1,0,0.269083,Named entity absent from passage
+pro,57107d73b654c5140001f91d,0,1,1,0,1,1,0,1,0.927897,Generator and reader agree
+pro,57108c95b654c5140001f97d,0,1,1,1,0,1,0,1,0.940096,Generator and reader agree
+pro,57109275b654c5140001f9a1,0,1,1,1,0,0,1,0,0.947638,Possible negation conflict
+pro,571097baa58dae1900cd6a9b,0,1,1,1,0,0,1,0,0.938417,Named entity absent from passage
+pro,5710eb6fb654c5140001fa1a,0,1,1,0,1,0,1,0,0.913763,Contradictory evidence
+pro,5710f4b8b654c5140001fa46,0,1,1,1,0,1,0,1,0.922362,Generator and reader agree
+pro,57111428b654c5140001fb02,0,1,1,1,0,1,0,1,0.966647,Generator and reader agree
+pro,57111992b654c5140001fb47,0,1,1,0,1,0,1,0,0.925995,Contradictory evidence
+pro,571127a5a58dae1900cd6cc5,0,1,1,1,0,1,0,1,0.942423,Generator and reader agree
+pro,57113c6da58dae1900cd6d32,0,1,1,0,0,1,0,1,0.890713,Generator and reader agree
+pro,57114667a58dae1900cd6d84,0,1,1,1,0,1,0,1,0.838007,Generator and reader agree
+pro,57114e8d50c2381900b54a5e,0,1,1,1,0,0,1,0,0.886658,Possible negation conflict
+pro,571155ae2419e31400955594,0,1,1,1,0,0,1,0,0.961051,Named entity absent from passage
+pro,57115bf350c2381900b54a96,0,1,1,1,0,0,1,0,0.936167,Possible negation conflict
+pro,57115f652419e314009555ba,0,1,1,0,1,0,1,0,0.941129,Contradictory evidence
+pro,5711623e50c2381900b54aba,0,1,1,1,0,1,0,1,0.706932,Reader selected
+pro,5711658e50c2381900b54ad8,0,1,1,0,0,0,1,0,0.972362,Named entity absent from passage
+pro,571a4b0f10f8ca1400304fd8,0,1,1,0,1,0,1,0,0.903589,Contradictory evidence
+pro,571c3c47dd7acb1400e4c09c,0,1,1,1,0,1,0,1,0.793054,Generator and reader agree
+pro,571c7d55dd7acb1400e4c0c5,0,1,0,1,0,1,0,1,0.881368,Reader selected
+pro,571c8eb9dd7acb1400e4c0f8,0,1,0,0,1,0,1,0,0.088079,Insufficient answer confidence
+pro,571c97e2dd7acb1400e4c120,0,1,0,1,0,1,0,1,0.824126,Reader selected
+pro,571cbe35dd7acb1400e4c13d,0,1,0,1,0,1,0,1,0.840531,Reader selected
+pro,571cca4add7acb1400e4c151,0,1,1,1,0,1,0,1,0.881001,Reader selected
+pro,571cd3b55efbb31900334e04,0,1,1,1,0,1,0,1,0.877285,Generator and reader agree
+pro,571cdcb85efbb31900334e0e,0,1,1,1,0,1,0,1,0.930818,Generator and reader agree
+pro,571ce7f25efbb31900334e3f,0,1,0,0,1,0,1,0,0.058657,Insufficient answer confidence
+pro,5725b76389a1e219009abd4a,0,1,1,1,0,1,0,1,0.897995,Generator and reader agree
+pro,5725bbec271a42140099d0d2,0,1,0,1,0,0,1,0,0.531805,Insufficient answer confidence
+pro,5725c0f289a1e219009abdf6,0,1,0,1,0,1,0,1,0.744329,Reader selected
+pro,5725c57a89a1e219009abe62,0,4,0,0,1,0,1,0,0.425527,Insufficient answer confidence
+pro,5725c95f38643c19005accf5,0,1,1,1,0,1,0,1,0.91879,Generator and reader agree
+pro,5725ce4d38643c19005acd4e,0,1,1,0,0,0,0,1,0.865166,Reader selected
+pro,5725d183271a42140099d241,0,1,1,0,1,0,1,0,0.871851,Contradictory evidence
+pro,5725d7e438643c19005acdfa,0,1,0,0,0,0,0,1,0.636891,Reader selected
+pro,5725e45689a1e219009ac049,0,1,1,0,0,0,1,0,0.21499,Insufficient answer confidence
+pro,5725f190ec44d21400f3d76f,0,1,1,1,0,1,0,1,0.860067,Generator and reader agree
+pro,5725f6e138643c19005acf1c,0,1,1,0,1,0,1,0,0.390018,Insufficient answer confidence
+pro,5725fcbe271a42140099d3af,0,1,1,0,1,0,1,0,0.881274,Contradictory evidence
+pro,5726241189a1e219009ac2e1,0,2,1,0,1,1,0,1,0.651225,Reader selected
+pro,57263677ec44d21400f3dc4c,0,1,1,1,0,0,1,0,0.10414,Insufficient answer confidence
+pro,57263cfcec44d21400f3dc8e,0,1,0,1,0,0,1,0,0.577033,Named entity absent from passage
+pro,5726400589a1e219009ac5f1,0,1,1,1,0,0,0,1,0.738175,Reader selected
+pro,5726431d271a42140099d7f7,0,2,1,1,0,1,0,1,0.93055,Generator and reader agree
+pro,572646655951b619008f6ec1,0,8,1,1,0,1,0,1,0.931674,Generator and reader agree
+pro,57264845f1498d1400e8db0b,0,5,0,0,1,0,0,1,0.768211,Reader selected
+pro,572648ed5951b619008f6f04,0,1,0,0,1,1,0,1,0.711497,Reader selected
+pro,57264a8cdd62a815002e808d,0,1,1,1,0,1,0,1,0.718025,Generator and reader agree
+pro,57264cc6dd62a815002e80e8,0,0,1,0,1,1,0,1,0.948846,Generator and reader agree
+pro,57264e455951b619008f6f67,0,1,0,1,0,1,0,1,0.828438,Reader selected
+pro,5726509bdd62a815002e815c,0,1,1,1,0,1,0,1,0.955125,Generator and reader agree
+pro,57265360dd62a815002e819c,0,1,1,1,0,1,0,1,0.938773,Generator and reader agree
+pro,5726559edd62a815002e81cb,0,1,1,1,0,1,0,1,0.943912,Generator and reader agree
+pro,57265746dd62a815002e821c,0,1,1,1,0,1,0,1,0.785174,Reader selected
+pro,572659535951b619008f7040,0,1,1,1,0,0,1,0,0.949175,Named entity absent from passage
+pro,57265c10f1498d1400e8dd38,0,1,1,1,0,1,0,1,0.92178,Generator and reader agree
+pro,57265e97708984140094c3c4,0,1,0,0,1,0,1,0,0.798333,Contradictory evidence
+pro,572667e2f1498d1400e8de92,0,1,1,1,0,1,0,1,0.9647,Generator and reader agree
+pro,572671a5f1498d1400e8dfe5,0,1,1,1,0,1,0,1,0.942497,Generator and reader agree
+pro,57267947f1498d1400e8e0ec,0,1,0,0,1,1,0,1,0.557473,Reader selected
+pro,572681c1dd62a815002e8796,0,1,1,1,0,1,0,1,0.819029,Generator and reader agree
+pro,57268527708984140094c8bf,0,1,1,1,0,1,0,1,0.912987,Generator and reader agree
+pro,57268a37f1498d1400e8e33c,0,1,0,1,0,1,0,1,0.641352,Reader selected
+pro,57268da7f1498d1400e8e39f,0,1,1,1,0,1,0,1,0.860658,Generator and reader agree
+pro,572691545951b619008f76e5,0,4,0,0,1,0,1,0,0.014097,Insufficient answer confidence
+pro,5726975c708984140094cb20,0,1,1,1,0,1,0,1,0.963698,Generator and reader agree
+pro,57269e3bf1498d1400e8e519,0,1,0,0,1,0,1,0,0.008626,Named entity absent from passage
+pro,5726a3c6f1498d1400e8e5ae,0,1,0,0,0,1,0,1,0.786691,Reader selected
+pro,5726a7ecf1498d1400e8e656,0,1,1,1,0,1,0,1,0.941063,Generator and reader agree
+pro,5726baf2dd62a815002e8e77,0,2,1,1,0,1,0,1,0.915187,Generator and reader agree
+pro,5726c5a9f1498d1400e8eac5,0,1,1,1,0,1,0,1,0.935932,Generator and reader agree
+pro,5726dcbddd62a815002e9320,0,1,1,1,0,1,0,1,0.965536,Generator and reader agree
+pro,5726e313f1498d1400e8eeb2,0,1,1,1,0,1,0,1,0.809856,Generator and reader agree
+pro,5726eb4b5951b619008f826c,0,1,1,1,0,1,0,1,0.840885,Generator and reader agree
+pro,5726f2375951b619008f8313,0,1,1,1,0,1,0,1,0.589464,Reader selected
+pro,5726f96ddd62a815002e9698,0,1,1,1,0,1,0,1,0.923106,Generator and reader agree
+pro,5727213c708984140094da37,0,1,0,0,1,0,1,0,0.258785,Named entity absent from passage
+pro,57273e50dd62a815002e9a04,0,1,1,1,0,1,0,1,0.948019,Generator and reader agree
+pro,572745c6708984140094db9c,0,1,1,1,0,1,0,1,0.912266,Generator and reader agree
+pro,57274971708984140094dbbc,0,1,0,0,1,1,0,1,0.86471,Reader selected
+pro,57274d1cdd62a815002e9aae,0,1,1,1,0,1,0,1,0.927302,Generator and reader agree
+pro,57274eca5951b619008f8803,0,2,1,1,0,1,0,1,0.962924,Generator and reader agree
+pro,572750e8dd62a815002e9af1,0,1,1,1,0,1,0,1,0.900718,Generator and reader agree
+pro,57275409708984140094dc37,0,1,0,1,0,1,0,1,0.885375,Reader selected
+pro,572756265951b619008f886d,0,1,0,0,0,0,1,0,0.783409,Named entity absent from passage
+pro,572759665951b619008f8886,0,1,1,1,0,1,0,1,0.857912,Reader selected
+pro,5727afa82ca10214002d93c5,0,1,1,1,0,1,0,1,0.958454,Generator and reader agree
+pro,5727c94bff5b5019007d954c,0,1,1,1,0,0,1,0,0.955679,Named entity absent from passage
+pro,5727cff1ff5b5019007d95c4,0,1,1,1,0,1,0,1,0.922653,Generator and reader agree
+pro,5727d6faff5b5019007d969a,0,1,1,1,0,1,0,1,0.928018,Generator and reader agree
+pro,5727de862ca10214002d9860,0,0,0,0,1,0,1,0,0.08767,Named entity absent from passage
+pro,5727ea45ff5b5019007d986e,0,1,0,0,1,0,1,0,0.246854,Insufficient answer confidence
+pro,5727ef664b864d1900164063,0,1,1,0,1,0,1,0,0.466155,Possible negation conflict
+pro,5727fc37ff5b5019007d9a18,0,1,1,0,1,1,0,1,0.917707,Generator and reader agree
+pro,57280f974b864d1900164371,0,1,0,0,1,0,1,0,0.1201,Insufficient answer confidence
+pro,572812e74b864d19001643d2,0,1,0,1,0,0,1,0,0.517445,Possible negation conflict
+pro,57281ab63acd2414000df494,0,3,1,1,0,1,0,1,0.953057,Generator and reader agree
+pro,5728202c4b864d19001644ef,0,1,0,0,1,1,0,1,0.830029,Reader selected
+pro,572824f13acd2414000df58f,0,1,1,1,0,1,0,1,0.929348,Generator and reader agree
+pro,5728284e3acd2414000df5d1,0,2,1,1,0,1,0,1,0.943253,Generator and reader agree
+pro,57283d173acd2414000df78f,0,1,1,0,1,0,1,0,0.822568,Named entity absent from passage
+pro,572843304b864d190016484a,0,1,1,1,0,1,0,1,0.663443,Reader selected
+pro,572847dd4b864d19001648bf,0,1,1,1,0,1,0,1,0.851849,Generator and reader agree
+pro,57284e9fff5b5019007da152,0,1,1,1,0,1,0,1,0.953131,Generator and reader agree
+pro,572856beff5b5019007da190,0,1,1,1,0,1,0,1,0.934677,Generator and reader agree
+pro,57286192ff5b5019007da1dc,0,1,1,1,0,1,0,1,0.939219,Generator and reader agree
+pro,572864542ca10214002da2e2,0,1,0,0,0,0,1,0,0.487732,Insufficient answer confidence
+pro,572867212ca10214002da2f5,0,1,1,1,0,0,1,0,0.965714,Named entity absent from passage
+pro,57286ab72ca10214002da31e,0,1,1,1,0,1,0,1,0.940627,Generator and reader agree
+pro,57286c8cff5b5019007da21c,0,1,1,0,1,0,1,0,0.942011,Contradictory evidence
+pro,57286ec63acd2414000df9d2,0,1,1,1,0,1,0,1,0.939575,Generator and reader agree
+pro,5728710c3acd2414000df9ef,0,1,0,1,0,0,1,0,0.827344,Named entity absent from passage
+pro,57287338ff5b5019007da233,0,1,1,1,0,1,0,1,0.937791,Generator and reader agree
+pro,57287b322ca10214002da3be,0,1,1,1,0,1,0,1,0.895648,Generator and reader agree
+pro,57287d4a2ca10214002da3e5,0,1,1,0,0,0,1,0,0.591489,Named entity absent from passage
+pro,57287fec4b864d1900164a3e,0,1,0,0,1,0,1,0,0.288043,Insufficient answer confidence
+pro,572881d34b864d1900164a5a,0,1,0,1,0,1,0,1,0.795155,Reader selected
+pro,572883a33acd2414000dfa7c,0,1,1,1,0,1,0,1,0.928223,Generator and reader agree
+pro,5728d4c03acd2414000dff9f,0,1,1,1,0,1,0,1,0.947669,Generator and reader agree
+pro,5728d7c54b864d1900164f4d,0,1,1,0,1,1,0,1,0.742302,Generator and reader agree
+pro,5728df634b864d1900164fe3,0,4,0,0,1,1,0,1,0.609124,Reader selected
+pro,5728e715ff5b5019007da914,0,8,0,0,1,0,1,0,0.452793,Contradictory evidence
+pro,5728ed94ff5b5019007da97f,0,1,0,0,1,0,1,0,0.018035,Possible negation conflict
+pro,5728f6446aef0514001548e4,0,1,1,1,0,1,0,1,0.864336,Reader selected
+pro,5728fb6a1d04691400778ef7,0,1,1,1,0,0,1,0,0.140595,Insufficient answer confidence
+pro,572900f73f37b31900477f6b,0,1,1,1,0,1,0,1,0.940881,Generator and reader agree
+pro,57293bc91d0469140077919e,0,1,1,0,1,0,1,0,0.059541,Insufficient answer confidence
+pro,57293e221d046914007791d7,0,1,1,1,0,0,1,0,0.417843,Insufficient answer confidence
+pro,572940973f37b319004781a8,0,1,0,0,1,0,1,0,0.654279,Contradictory evidence
+pro,572944e03f37b319004781e5,0,1,1,1,0,1,0,1,0.842992,Reader selected
+pro,572951f16aef051400154cd0,0,2,1,0,1,0,1,0,0.320644,Insufficient answer confidence
+pro,572973f76aef051400154f0c,0,1,1,1,0,1,0,1,0.945735,Generator and reader agree
+pro,57297bc9af94a219006aa4c7,0,1,1,0,1,1,0,1,0.967475,Generator and reader agree
+pro,572982e76aef051400154f96,0,1,1,1,0,1,0,1,0.763314,Generator and reader agree
+pro,57299021af94a219006aa50f,0,1,1,0,1,1,0,1,0.903044,Generator and reader agree
+pro,572998673f37b319004784d8,0,1,0,1,0,0,1,0,0.448872,Insufficient answer confidence
+pro,5729a03f1d04691400779595,0,1,1,1,0,1,0,1,0.696699,Generator and reader agree
+pro,5729d609af94a219006aa662,0,1,1,1,0,1,0,1,0.765471,Generator and reader agree
+pro,5729e1101d04691400779641,0,1,0,0,0,0,0,1,0.883554,Generator and reader agree
+pro,5729e38daf94a219006aa69f,0,1,1,1,0,1,0,1,0.911489,Generator and reader agree
+pro,5729ea263f37b319004785c0,0,1,1,1,0,0,1,0,0.820946,Named entity absent from passage
+pro,5729f0db6aef051400155126,0,1,1,1,0,1,0,1,0.787525,Reader selected
+pro,5729f24baf94a219006aa6dd,0,1,1,1,0,1,0,1,0.934862,Generator and reader agree
+pro,5729f39a6aef05140015514f,0,1,1,1,0,0,1,0,0.936088,"Unconfirmed date, quantity or unit"
+pro,5729f60caf94a219006aa6f1,0,1,1,1,0,1,0,1,0.929642,Generator and reader agree
+pro,5729fc3d1d0469140077969d,0,1,1,1,0,1,0,1,0.884333,Generator and reader agree
+pro,5729fefbaf94a219006aa739,0,2,1,1,0,1,0,1,0.908515,Generator and reader agree
+pro,572a02483f37b3190047864d,0,1,0,1,0,1,0,1,0.832006,Reader selected
+pro,572a05eb3f37b31900478655,0,2,0,1,0,1,0,1,0.8453,Reader selected
+pro,572a07a86aef0514001551d4,0,1,1,1,0,1,0,1,0.941005,Generator and reader agree
+pro,572a0a391d046914007796e1,0,1,1,1,0,1,0,1,0.840443,Reader selected
+pro,572a0bebaf94a219006aa771,0,1,1,1,0,1,0,1,0.925643,Generator and reader agree
+pro,572a0ce11d04691400779701,0,1,1,1,0,1,0,1,0.922979,Generator and reader agree
+pro,572a1046af94a219006aa78d,0,1,0,0,0,1,0,1,0.779331,Reader selected
+pro,572a12386aef051400155236,0,1,1,1,0,1,0,1,0.910567,Generator and reader agree
+pro,572a1a5c6aef051400155285,0,1,1,1,0,1,0,1,0.912543,Generator and reader agree
+pro,572a1fe16aef0514001552d0,0,1,0,0,0,0,0,1,0.695953,Generator and reader agree
+pro,572f55e8a23a5019007fc56b,0,1,1,1,0,1,0,1,0.888044,Generator and reader agree
+pro,572f5875947a6a140053c89e,0,1,0,0,1,0,1,0,0.023578,Insufficient answer confidence
+pro,572f64ccb2c2fd14005680ba,0,1,1,1,0,0,1,0,0.939005,Named entity absent from passage
+pro,572f7588947a6a140053c987,0,1,1,1,0,1,0,1,0.868429,Generator and reader agree
+pro,572fad30a23a5019007fc871,0,1,1,1,0,0,1,0,0.930709,Possible negation conflict
+pro,572fb059947a6a140053cb84,0,1,0,1,0,1,0,1,0.669527,Reader selected
+pro,572fc043a23a5019007fc95f,0,1,1,1,0,0,1,0,0.924654,Named entity absent from passage
+pro,572fc6f204bcaa1900d76cf6,0,1,1,1,0,0,1,0,0.913098,Possible negation conflict
+pro,572fcb6da23a5019007fc9f3,0,1,0,0,1,0,1,0,0.301375,Possible negation conflict
+pro,572fd264b2c2fd14005684ac,0,1,0,1,0,1,0,1,0.612451,Reader selected
+pro,572fd8efb2c2fd14005684fd,0,1,0,0,0,0,1,0,0.525552,Insufficient answer confidence
+pro,572fdd03a23a5019007fcaa0,0,1,1,1,0,1,0,1,0.908774,Generator and reader agree
+pro,572fe4a304bcaa1900d76e57,0,1,1,1,0,1,0,1,0.917336,Generator and reader agree
+pro,572fec30947a6a140053cdf2,0,1,1,1,0,1,0,1,0.943046,Generator and reader agree
+pro,572ff35f947a6a140053ce68,0,1,1,0,1,0,1,0,0.92253,Contradictory evidence
+pro,572ff626947a6a140053ce8e,0,1,0,1,0,1,0,1,0.897278,Reader selected
+pro,572ff86004bcaa1900d76f68,0,1,1,1,0,0,1,0,0.920913,Possible negation conflict
+pro,572ffabf04bcaa1900d76fa2,0,1,0,1,0,0,1,0,0.816896,Possible negation conflict
+pro,572ffd75b2c2fd14005686e5,0,1,0,0,0,0,0,1,0.620238,Reader selected
+pro,572fff45947a6a140053cf28,0,2,1,1,0,0,1,0,0.852726,Possible negation conflict
+pro,57300200b2c2fd140056872d,0,1,1,1,0,0,1,0,0.785154,Possible negation conflict
+pro,57300580b2c2fd140056874e,0,1,1,1,0,1,0,1,0.9132,Generator and reader agree
+pro,57300888b2c2fd1400568775,0,1,1,1,0,1,0,1,0.974767,Generator and reader agree
+pro,57300a9a04bcaa1900d77064,0,1,1,1,0,1,0,1,0.901927,Generator and reader agree
+pro,57300ec0947a6a140053d007,0,1,1,1,0,1,0,1,0.960492,Generator and reader agree
+pro,5730131c947a6a140053d054,0,1,1,1,0,1,0,1,0.949502,Generator and reader agree
+pro,573027d6a23a5019007fcea0,0,1,1,1,0,1,0,1,0.943758,Generator and reader agree
+pro,57302bd0b2c2fd14005689dd,0,1,1,1,0,1,0,1,0.930931,Generator and reader agree
+pro,57302faa04bcaa1900d77315,0,1,1,1,0,0,1,0,0.907489,Named entity absent from passage
+pro,573083dc2461fd1900a9ce6d,0,4,1,1,0,1,0,1,0.846453,Generator and reader agree
+pro,57308cf88ab72b1400f9c579,0,2,1,1,0,1,0,1,0.890531,Reader selected
+pro,573093598ab72b1400f9c5b0,0,1,1,1,0,1,0,1,0.954024,Generator and reader agree
+pro,57309bfb8ab72b1400f9c5e6,0,0,0,1,0,1,0,1,0.860032,Reader selected
+pro,5730a4d02461fd1900a9cf2a,0,1,1,1,0,1,0,1,0.697511,Reader selected
+pro,5730ac782461fd1900a9cf77,0,1,1,1,0,1,0,1,0.889254,Generator and reader agree
+pro,5730b6592461fd1900a9cfcf,0,1,0,1,0,1,0,1,0.840111,Reader selected
+pro,5730bd00069b5314008322d7,0,1,1,1,0,1,0,1,0.9541,Generator and reader agree
+pro,57332442d058e614000b5721,0,1,0,1,0,1,0,1,0.833162,Reader selected
+pro,57332c1e4776f4190066073c,0,3,1,1,0,1,0,1,0.945353,Generator and reader agree
+pro,5733314e4776f4190066076e,0,1,1,0,1,0,1,0,0.218488,Insufficient answer confidence
+pro,573362b94776f41900660976,0,1,0,0,1,0,1,0,0.568045,Named entity absent from passage
+pro,573368e54776f41900660a54,0,1,1,1,0,1,0,1,0.827002,Generator and reader agree
+pro,573380e0d058e614000b5be9,0,1,0,0,1,0,1,0,0.710233,Contradictory evidence
+pro,573383d0d058e614000b5c36,0,1,0,0,1,0,1,0,0.038699,Insufficient answer confidence
+pro,57339ad74776f41900660e86,0,1,0,1,0,1,0,1,0.852081,Reader selected
+pro,5733a1854776f41900660f0e,0,1,1,1,0,1,0,1,0.93438,Generator and reader agree
+pro,5733a5f54776f41900660f46,0,1,0,0,1,0,1,0,0.788064,Contradictory evidence
+pro,5733d249d058e614000b6334,0,2,1,0,1,0,1,0,0.71361,Contradictory evidence
+pro,5733dab4d058e614000b6409,0,1,0,0,1,0,1,0,0.526088,Named entity absent from passage
+pro,5733e8ae4776f419006614a7,0,1,1,0,1,0,1,0,0.944761,Named entity absent from passage
+pro,5733f309d058e614000b6648,0,1,0,0,0,0,1,0,0.811536,Named entity absent from passage
+pro,5733f9fa4776f4190066161f,0,1,1,1,0,0,1,0,0.883793,Named entity absent from passage
+pro,57340111d058e614000b677d,0,1,1,1,0,1,0,1,0.889865,Generator and reader agree
+pro,573408ef4776f41900661759,0,1,1,0,1,1,0,1,0.742499,Generator and reader agree
+pro,57373d0cc3c5551400e51e86,0,1,1,1,0,1,0,1,0.892177,Generator and reader agree
+pro,573750f61c45671900574468,0,1,1,1,0,1,0,1,0.843902,Reader selected
+pro,57376c50c3c5551400e51ece,0,1,1,1,0,0,1,0,0.94647,Named entity absent from passage
+pro,57377aac1c4567190057447b,0,1,1,1,0,1,0,1,0.870177,Generator and reader agree
+pro,573784fa1c45671900574484,0,1,1,0,1,0,1,0,0.93029,Contradictory evidence
+pro,57378c9b1c456719005744aa,0,1,1,0,1,0,1,0,0.184324,Named entity absent from passage
+pro,57379829c3c5551400e51f40,0,1,1,1,0,1,0,1,0.930905,Generator and reader agree
+pro,5737a5931c456719005744e8,0,1,0,1,0,0,1,0,0.85954,Possible negation conflict
+pro,5a0c6698f5590b0018dab3e5,1,,0,0,1,0,1,0,0.008434,Named entity absent from passage
+pro,5a0c6d26f5590b0018dab40d,1,,0,0,1,0,1,0,0.042748,Insufficient answer confidence
+pro,5a0c7edcf5590b0018dab43c,1,,0,0,1,0,1,0,0.025559,"Unconfirmed date, quantity or unit"
+pro,5a0c93b9f5590b0018dab473,1,,0,0,1,0,1,0,0.029591,Insufficient answer confidence
+pro,5a0c98fef5590b0018dab49d,1,,0,0,1,0,1,0,0.009097,Contradictory evidence
+pro,5a1c6968b4fb5d001871461a,1,,0,0,1,0,1,0,0.003308,Insufficient answer confidence
+pro,5a1c8753b4fb5d0018714668,1,,0,0,1,0,1,0,0.025094,Contradictory evidence
+pro,5a1c8aedb4fb5d00187146a4,1,,0,0,1,0,1,0,0.107183,Contradictory evidence
+pro,5a1c8ea7b4fb5d00187146d2,1,,0,0,1,0,1,0,0.009926,Insufficient answer confidence
+pro,5a23548782b03a001a4aa787,1,,0,0,1,0,1,0,0.00788,"Unconfirmed date, quantity or unit"
+pro,5a25ab1bef59cd001a623c36,1,,0,0,0,0,1,0,0.200662,Insufficient answer confidence
+pro,5a25bd5cef59cd001a623cc7,1,,0,0,1,0,1,0,0.01165,Insufficient answer confidence
+pro,5a25d89aef59cd001a623cf9,1,,0,0,1,0,1,0,0.154204,Insufficient answer confidence
+pro,5a25eed2c93d92001a400349,1,,0,0,0,0,1,0,0.22472,Named entity absent from passage
+pro,5a2c07d5bfd06b001a5ae982,1,,0,0,1,0,1,0,0.012535,Insufficient answer confidence
+pro,5a2c0fb8bfd06b001a5ae9bb,1,,0,0,1,0,1,0,0.022766,Insufficient answer confidence
+pro,5a2c16e3bfd06b001a5ae9e8,1,,0,0,1,0,1,0,0.011228,Insufficient answer confidence
+pro,5a2c382dbfd06b001a5aea72,1,,0,0,1,0,1,0,0.457541,Insufficient answer confidence
+pro,5a2c40b8bfd06b001a5aeaa0,1,,0,0,1,0,1,0,0.006397,Possible negation conflict
+pro,5a2ebaada83784001a7d243f,1,,0,0,1,0,1,0,0.193632,Named entity absent from passage
+pro,5a2ec98aa83784001a7d2477,1,,0,0,1,0,1,0,0.011619,Insufficient answer confidence
+pro,5a2ecd6da83784001a7d24ab,1,,0,0,1,0,1,0,0.010029,Possible negation conflict
+pro,5a2ed246a83784001a7d24e4,1,,0,0,1,0,1,0,0.013792,Insufficient answer confidence
+pro,5a38aa28a4b263001a8c187f,1,,0,0,1,0,1,0,0.189564,Named entity absent from passage
+pro,5a38b29da4b263001a8c18aa,1,,0,0,1,0,1,0,0.040534,Insufficient answer confidence
+pro,5a38baa2a4b263001a8c18dc,1,,0,0,1,0,1,0,0.027458,Possible negation conflict
+pro,5a38c34ea4b263001a8c190c,1,,0,0,1,0,1,0,0.011772,Insufficient answer confidence
+pro,5a38ceaaa4b263001a8c1937,1,,0,0,1,0,1,0,0.005915,Possible negation conflict
+pro,5a3e2a95378766001a0024b1,1,,0,0,1,0,1,0,0.008691,Insufficient answer confidence
+pro,5a3e307f378766001a0024db,1,,0,0,1,0,1,0,0.009646,Insufficient answer confidence
+pro,5a3e3aa9378766001a00250c,1,,0,0,1,0,1,0,0.100428,Insufficient answer confidence
+pro,5a3e488b378766001a00253b,1,,0,0,1,0,1,0,0.100035,Insufficient answer confidence
+pro,5a3e5014378766001a002578,1,,0,0,1,0,1,0,0.003718,Possible negation conflict
+pro,5a5504e1134fea001a0e17fb,1,,0,0,1,0,1,0,0.298908,Named entity absent from passage
+pro,5a550b52134fea001a0e1844,1,,0,0,0,0,0,1,0.726992,Reader selected
+pro,5a55106f134fea001a0e18b0,1,,0,0,0,0,1,0,0.4476,Insufficient answer confidence
+pro,5a551492134fea001a0e18e4,1,,0,0,1,0,1,0,0.166492,Insufficient answer confidence
+pro,5a552252134fea001a0e1964,1,,0,0,1,0,1,0,0.215845,Insufficient answer confidence
+pro,5a5645196349e2001acdccfe,1,,0,0,1,0,1,0,0.02064,Insufficient answer confidence
+pro,5a57c667770dc0001aeefd6a,1,,0,0,1,0,1,0,0.014401,Insufficient answer confidence
+pro,5a57d668770dc0001aeefdea,1,,0,0,1,0,1,0,0.005798,Insufficient answer confidence
+pro,5a57fb62770dc0001aeeff12,1,,0,0,1,0,1,0,0.019308,Insufficient answer confidence
+pro,5a580ab1770dc0001aeeff78,1,,0,0,1,0,1,0,0.065247,Insufficient answer confidence
+pro,5a581597770dc0001aeeffe3,1,,0,0,1,0,1,0,0.018959,Insufficient answer confidence
+pro,5a581e5d770dc0001aef000e,1,,0,0,1,0,1,0,0.006959,Named entity absent from passage
+pro,5a58dd513e1742001a15ce63,1,,0,0,1,0,1,0,0.003467,Insufficient answer confidence
+pro,5a59002d3e1742001a15cf39,1,,0,0,1,0,1,0,0.010273,Insufficient answer confidence
+pro,5a590efb3e1742001a15cf64,1,,0,0,1,0,1,0,0.035993,Insufficient answer confidence
+pro,5a591f773e1742001a15cfa5,1,,0,0,1,0,1,0,0.463729,Insufficient answer confidence
+pro,5a592c9d3e1742001a15cfda,1,,0,0,1,0,1,0,0.008017,Possible negation conflict
+pro,5a60556eeae51e001ab14d17,1,,0,0,1,0,1,0,0.144829,Possible negation conflict
+pro,5a605eaae9e1cc001a33cd52,1,,0,0,1,0,1,0,0.107543,Insufficient answer confidence
+pro,5a63772268151a001a9222f0,1,,0,0,1,0,1,0,0.012602,Insufficient answer confidence
+pro,5a6381d868151a001a922323,1,,0,0,1,0,1,0,0.010505,Insufficient answer confidence
+pro,5a638b3668151a001a92235a,1,,0,0,1,0,1,0,0.018339,Insufficient answer confidence
+pro,5a638ffe68151a001a922384,1,,0,0,1,0,1,0,0.026533,Contradictory evidence
+pro,5a63981168151a001a9223b7,1,,0,0,0,0,0,1,0.891647,Generator and reader agree
+pro,5a664612c2b11c001a425f0a,1,,0,0,1,0,1,0,0.041496,Insufficient answer confidence
+pro,5a665338846392001a1e1ac8,1,,0,0,1,0,1,0,0.010707,Contradictory evidence
+pro,5a665b56846392001a1e1b1f,1,,0,0,1,0,1,0,0.019396,Insufficient answer confidence
+pro,5a66797c846392001a1e1c4c,1,,0,0,1,0,1,0,0.008188,Insufficient answer confidence
+pro,5a6683d5f038b7001ab0bf20,1,,0,0,1,0,1,0,0.013283,Insufficient answer confidence
+pro,5a66893ff038b7001ab0bf76,1,,0,0,1,0,1,0,0.029587,Insufficient answer confidence
+pro,5a668d4ef038b7001ab0bfc4,1,,0,0,1,0,1,0,0.033686,Insufficient answer confidence
+pro,5a6694dbf038b7001ab0c002,1,,0,0,1,0,1,0,0.018889,Named entity absent from passage
+pro,5a669a2cf038b7001ab0c045,1,,0,0,1,0,1,0,0.01355,Possible negation conflict
+pro,5a66a156f038b7001ab0c075,1,,0,0,1,0,1,0,0.016642,Possible negation conflict
+pro,5a678dcef038b7001ab0c2bd,1,,0,0,1,0,1,0,0.013832,Insufficient answer confidence
+pro,5a67986af038b7001ab0c312,1,,0,0,1,0,1,0,0.011988,Named entity absent from passage
+pro,5a67a1e3f038b7001ab0c389,1,,0,0,1,0,0,1,0.583882,Reader selected
+pro,5a67a898f038b7001ab0c3f8,1,,0,0,1,0,1,0,0.004936,Insufficient answer confidence
+pro,5a67dae18476ee001a58a73b,1,,0,0,1,0,1,0,0.011829,Insufficient answer confidence
+pro,5a6cb66c4eec6b001a80a631,1,,0,0,1,0,1,0,0.013022,Possible negation conflict
+pro,5a6ce1054eec6b001a80a665,1,,0,0,1,0,1,0,0.013905,Insufficient answer confidence
+pro,5a6ce55e4eec6b001a80a692,1,,0,0,1,0,1,0,0.012086,Contradictory evidence
+pro,5a6ce9ab4eec6b001a80a6c2,1,,0,0,1,0,1,0,0.151958,Possible negation conflict
+pro,5a6ceec84eec6b001a80a6f5,1,,0,0,1,0,1,0,0.002867,Possible negation conflict
+pro,5a75054b97ca42001a521dcd,1,,0,0,0,0,0,1,0.882097,Generator and reader agree
+pro,5a7b05cd21c2de001afe9cd9,1,,0,0,1,0,1,0,0.003206,Insufficient answer confidence
+pro,5a7b086921c2de001afe9d04,1,,0,0,0,0,1,0,0.456808,Insufficient answer confidence
+pro,5a7b103b21c2de001afe9d36,1,,0,0,1,0,1,0,0.010848,Insufficient answer confidence
+pro,5a7b32e621c2de001afe9db6,1,,0,0,1,0,1,0,0.012831,Insufficient answer confidence
+pro,5a7b3b3121c2de001afe9df0,1,,0,0,1,0,1,0,0.076305,Insufficient answer confidence
+pro,5a7b44ae21c2de001afe9e21,1,,0,0,1,0,1,0,0.527482,Contradictory evidence
+pro,5a81f28431013a001a334fb1,1,,0,0,1,0,1,0,0.00688,Insufficient answer confidence
+pro,5a8203d431013a001a3350c3,1,,0,0,1,0,1,0,0.004332,Insufficient answer confidence
+pro,5a820ebf31013a001a33516e,1,,0,0,1,0,1,0,0.012003,Contradictory evidence
+pro,5a82294a31013a001a335273,1,,0,0,1,0,1,0,0.011485,Insufficient answer confidence
+pro,5a82370631013a001a3352e4,1,,0,0,1,0,1,0,0.020359,Insufficient answer confidence
+pro,5a82432131013a001a33536d,1,,0,0,1,0,1,0,0.004287,Insufficient answer confidence
+pro,5a834af4e60761001a2eb51c,1,,0,0,1,0,1,0,0.007993,Insufficient answer confidence
+pro,5a835482e60761001a2eb599,1,,0,0,1,0,1,0,0.012791,Insufficient answer confidence
+pro,5a836496e60761001a2eb658,1,,0,0,1,0,1,0,0.093363,Insufficient answer confidence
+pro,5a838553e60761001a2eb75b,1,,0,0,1,0,1,0,0.01841,Insufficient answer confidence
+pro,5a838b42e60761001a2eb7aa,1,,0,0,1,0,1,0,0.08419,Insufficient answer confidence
+pro,5a8397d0e60761001a2eb7fe,1,,0,0,1,0,1,0,0.012675,Insufficient answer confidence
+pro,5a83acb4e60761001a2eb860,1,,0,0,1,0,1,0,0.021724,Insufficient answer confidence
+pro,5a8917433b2508001a72a4b2,1,,0,0,1,0,1,0,0.069056,Possible negation conflict
+pro,5a8929e43b2508001a72a4de,1,,0,0,1,0,1,0,0.009678,Insufficient answer confidence
+pro,5a89320b3b2508001a72a510,1,,0,0,0,0,1,0,0.104461,Insufficient answer confidence
+pro,5a893a003b2508001a72a542,1,,0,0,1,0,1,0,0.040097,Insufficient answer confidence
+pro,5a8943753b2508001a72a572,1,,0,0,0,0,1,0,0.107491,Named entity absent from passage
+pro,5a8949463b2508001a72a5a4,1,,0,0,1,0,1,0,0.02748,Insufficient answer confidence
+pro,5acf7dcf77cf76001a684f7c,1,,0,0,1,0,1,0,0.058701,Insufficient answer confidence
+pro,5acf86ff77cf76001a6850fa,1,,0,0,1,0,1,0,0.039335,"Unconfirmed date, quantity or unit"
+pro,5acf8c4b77cf76001a6851c0,1,,0,0,1,0,1,0,0.02561,Insufficient answer confidence
+pro,5acf98ad77cf76001a6853ca,1,,0,0,1,0,1,0,0.010002,Insufficient answer confidence
+pro,5acf9dfb77cf76001a685556,1,,0,0,1,0,1,0,0.015179,Named entity absent from passage
+pro,5acfa18177cf76001a6855fa,1,,0,0,1,0,1,0,0.021648,Named entity absent from passage
+pro,5acfa71b77cf76001a68572f,1,,0,0,0,0,1,0,0.048828,Insufficient answer confidence
+pro,5acfac7177cf76001a6857fb,1,,0,0,0,0,1,0,0.029736,Insufficient answer confidence
+pro,5acfe73c77cf76001a6863d3,1,,0,0,1,0,1,0,0.062358,Insufficient answer confidence
+pro,5acfe89777cf76001a686412,1,,0,0,1,0,1,0,0.047017,Possible negation conflict
+pro,5acfea0677cf76001a686463,1,,0,0,1,0,1,0,0.012618,Named entity absent from passage
+pro,5acfeb5f77cf76001a6864bb,1,,0,0,0,0,1,0,0.022164,Insufficient answer confidence
+pro,5acfec5577cf76001a6864ff,1,,0,0,1,0,1,0,0.003359,Insufficient answer confidence
+pro,5acfed9477cf76001a686543,1,,0,0,1,0,1,0,0.012209,Possible negation conflict
+pro,5acfeee177cf76001a686572,1,,0,0,1,0,1,0,0.031491,Insufficient answer confidence
+pro,5acff00c77cf76001a6865b6,1,,0,0,1,0,1,0,0.010125,Contradictory evidence
+pro,5acff5b077cf76001a686629,1,,0,0,1,0,1,0,0.338373,Possible negation conflict
+pro,5acff73377cf76001a68668d,1,,0,0,1,0,1,0,0.014244,Insufficient answer confidence
+pro,5ad0213377cf76001a686b0c,1,,0,0,1,0,1,0,0.009411,Contradictory evidence
+pro,5ad025df77cf76001a686ba2,1,,0,0,1,0,1,0,0.002677,Possible negation conflict
+pro,5ad0297e77cf76001a686c3d,1,,0,0,1,0,1,0,0.02463,Contradictory evidence
+pro,5ad02bef77cf76001a686ca5,1,,0,0,1,0,1,0,0.009588,Named entity absent from passage
+pro,5ad02de677cf76001a686d1e,1,,0,0,1,0,1,0,0.007438,Named entity absent from passage
+pro,5ad02ee077cf76001a686d58,1,,0,0,1,0,1,0,0.005155,"Unconfirmed date, quantity or unit"
+pro,5ad02fdf77cf76001a686d9a,1,,0,0,1,0,1,0,0.0294,Named entity absent from passage
+pro,5ad0313b77cf76001a686dd5,1,,0,0,1,0,1,0,0.036958,Insufficient answer confidence
+pro,5ad0327377cf76001a686e05,1,,0,0,1,0,1,0,0.008226,Possible negation conflict
+pro,5ad0383677cf76001a686e38,1,,0,0,1,0,1,0,0.031433,Named entity absent from passage
+pro,5ad039ec77cf76001a686e66,1,,0,0,1,0,1,0,0.01038,Possible negation conflict
+pro,5ad03b2777cf76001a686e99,1,,0,0,1,0,1,0,0.012642,"Unconfirmed date, quantity or unit"
+pro,5ad03cd377cf76001a686ec7,1,,0,0,1,0,1,0,0.016004,Contradictory evidence
+pro,5ad040d977cf76001a686ef7,1,,0,0,1,0,1,0,0.012869,Insufficient answer confidence
+pro,5ad042cf77cf76001a686f28,1,,0,0,1,0,1,0,0.011346,Insufficient answer confidence
+pro,5ad044f077cf76001a686f5a,1,,0,0,0,0,1,0,0.037232,Possible negation conflict
+pro,5ad0483977cf76001a686f8b,1,,0,0,1,0,1,0,0.011644,Insufficient answer confidence
+pro,5ad04f7977cf76001a686fb9,1,,0,0,1,0,1,0,0.004274,Named entity absent from passage
+pro,5ad10ece645df0001a2d0b99,1,,0,0,1,0,1,0,0.014048,Named entity absent from passage
+pro,5ad11374645df0001a2d0c6c,1,,0,0,1,0,1,0,0.010471,Insufficient answer confidence
+pro,5ad13b23645df0001a2d12fb,1,,0,0,1,0,1,0,0.009162,Insufficient answer confidence
+pro,5ad14337645df0001a2d145c,1,,0,0,1,0,1,0,0.002818,Contradictory evidence
+pro,5ad14966645df0001a2d1583,1,,0,0,1,0,1,0,0.006167,Possible negation conflict
+pro,5ad14f5a645df0001a2d1712,1,,0,0,1,0,1,0,0.003917,Possible negation conflict
+pro,5ad1556e645df0001a2d17dc,1,,0,0,1,0,1,0,0.128153,Contradictory evidence
+pro,5ad15b19645df0001a2d187f,1,,0,0,1,0,1,0,0.006366,Possible negation conflict
+pro,5ad21ebdd7d075001a42848b,1,,0,0,1,0,1,0,0.033172,Contradictory evidence
+pro,5ad23e1bd7d075001a4288b6,1,,0,0,1,0,1,0,0.019796,Named entity absent from passage
+pro,5ad240eed7d075001a428944,1,,0,0,1,0,1,0,0.014134,Insufficient answer confidence
+pro,5ad2434fd7d075001a4289d6,1,,0,0,1,0,1,0,0.021943,Insufficient answer confidence
+pro,5ad2442bd7d075001a428a3f,1,,0,0,1,0,0,1,0.725705,Reader selected
+pro,5ad2461ad7d075001a428ad2,1,,0,0,1,0,1,0,0.034757,Possible negation conflict
+pro,5ad24840d7d075001a428b5f,1,,0,0,1,0,1,0,0.031386,Insufficient answer confidence
+pro,5ad24b96d7d075001a428bee,1,,0,0,1,0,1,0,0.017968,Insufficient answer confidence
+pro,5ad24e85d7d075001a428c4f,1,,0,0,1,0,1,0,0.748065,Named entity absent from passage
+pro,5ad24ff3d7d075001a428ca4,1,,0,0,1,0,0,1,0.901515,Generator and reader agree
+pro,5ad25878d7d075001a428dc9,1,,0,0,1,0,1,0,0.013555,Insufficient answer confidence
+pro,5ad259fdd7d075001a428e27,1,,0,0,1,0,1,0,0.50681,Named entity absent from passage
+pro,5ad25b9ed7d075001a428e71,1,,0,0,1,0,1,0,0.009933,Contradictory evidence
+pro,5ad25d05d7d075001a428ed3,1,,0,0,1,0,1,0,0.018309,Insufficient answer confidence
+pro,5ad25e99d7d075001a428f2f,1,,0,0,1,0,1,0,0.018456,Insufficient answer confidence
+pro,5ad25f42d7d075001a428f72,1,,0,0,1,0,1,0,0.010066,Contradictory evidence
+pro,5ad260dbd7d075001a428fdb,1,,0,0,1,0,1,0,0.028701,Insufficient answer confidence
+pro,5ad261bad7d075001a429052,1,,0,0,1,0,1,0,0.129265,Named entity absent from passage
+pro,5ad26278d7d075001a4290af,1,,0,0,1,0,1,0,0.013235,Insufficient answer confidence
+pro,5ad26367d7d075001a4290fe,1,,0,0,1,0,1,0,0.038455,Named entity absent from passage
+pro,5ad26479d7d075001a42914f,1,,0,0,0,0,1,0,0.062738,Possible negation conflict
+pro,5ad26530d7d075001a4291a1,1,,0,0,1,0,1,0,0.008959,"Unconfirmed date, quantity or unit"
+pro,5ad2660dd7d075001a4291dc,1,,0,0,1,0,1,0,0.012206,Insufficient answer confidence
+pro,5ad2676ed7d075001a429214,1,,0,0,1,0,1,0,0.121365,Insufficient answer confidence
+pro,5ad2684bd7d075001a429263,1,,0,0,1,0,1,0,0.008216,Insufficient answer confidence
+pro,5ad2690ed7d075001a4292b1,1,,0,0,1,0,1,0,0.033746,Contradictory evidence
+pro,5ad26aa8d7d075001a429323,1,,0,0,1,0,1,0,0.003049,Insufficient answer confidence
+pro,5ad26c87d7d075001a42939c,1,,0,0,1,0,1,0,0.034662,Named entity absent from passage
+pro,5ad27081d7d075001a429454,1,,0,0,1,0,1,0,0.009204,Named entity absent from passage
+pro,5ad27473d7d075001a4294e9,1,,0,0,1,0,1,0,0.029045,Insufficient answer confidence
+pro,5ad277d3d7d075001a429547,1,,0,0,1,0,1,0,0.041403,Contradictory evidence
+pro,5ad27abcd7d075001a42962a,1,,0,0,1,0,1,0,0.010192,Contradictory evidence
+pro,5ad27fb9d7d075001a429782,1,,0,0,1,0,1,0,0.010387,Named entity absent from passage
+pro,5ad28237d7d075001a429822,1,,0,0,0,0,1,0,0.464995,Insufficient answer confidence
+pro,5ad28614d7d075001a4298c0,1,,0,0,1,0,1,0,0.008501,Contradictory evidence
+pro,5ad28861d7d075001a42993f,1,,0,0,1,0,1,0,0.005741,Insufficient answer confidence
+pro,5ad28ad0d7d075001a4299cc,1,,0,0,1,0,1,0,0.010018,Possible negation conflict
+pro,5ad295d4d7d075001a429afe,1,,0,0,1,0,1,0,0.022586,Insufficient answer confidence
+pro,5ad2a15ad7d075001a429cc9,1,,0,0,1,0,1,0,0.014551,Contradictory evidence
+pro,5ad2afe2d7d075001a429f1d,1,,0,0,1,0,1,0,0.077009,Insufficient answer confidence
+pro,5ad2b882d7d075001a42a042,1,,0,0,1,0,1,0,0.002861,Insufficient answer confidence
+pro,5ad3a01a604f3c001a3fe975,1,,0,0,1,0,1,0,0.013654,Insufficient answer confidence
+pro,5ad3a266604f3c001a3fea28,1,,0,0,1,0,1,0,0.038319,Insufficient answer confidence
+pro,5ad3a3fc604f3c001a3fea79,1,,0,0,1,0,1,0,0.006559,Insufficient answer confidence
+pro,5ad3a893604f3c001a3feafb,1,,0,0,1,0,1,0,0.003045,Named entity absent from passage
+pro,5ad3ad61604f3c001a3fec0e,1,,0,0,1,0,1,0,0.012685,"Unconfirmed date, quantity or unit"
+pro,5ad3af4e604f3c001a3fec74,1,,0,0,1,0,1,0,0.026118,Contradictory evidence
+pro,5ad3b260604f3c001a3fed06,1,,0,0,1,0,1,0,0.004174,Named entity absent from passage
+pro,5ad3b4e8604f3c001a3fed9a,1,,0,0,1,0,1,0,0.067787,"Unconfirmed date, quantity or unit"
+pro,5ad3b911604f3c001a3fee63,1,,0,0,1,0,1,0,0.063686,Named entity absent from passage
+pro,5ad3bb68604f3c001a3feec7,1,,0,0,1,0,1,0,0.042687,Contradictory evidence
+pro,5ad3bd87604f3c001a3fef26,1,,0,0,1,0,1,0,0.012894,Named entity absent from passage
+pro,5ad3c1ad604f3c001a3fef8e,1,,0,0,0,0,1,0,0.554903,Named entity absent from passage
+pro,5ad3c637604f3c001a3ff019,1,,0,0,1,0,1,0,0.050264,Named entity absent from passage
+pro,5ad3cd43604f3c001a3ff183,1,,0,0,1,0,1,0,0.175083,Insufficient answer confidence
+pro,5ad3d689604f3c001a3ff30d,1,,0,0,1,0,1,0,0.415981,Insufficient answer confidence
+pro,5ad3e8f6604f3c001a3ff66b,1,,0,0,1,0,1,0,0.023351,Insufficient answer confidence
+pro,5ad3ed26604f3c001a3ff79c,1,,0,0,1,0,1,0,0.094151,Named entity absent from passage
+pro,5ad3f03c604f3c001a3ff82a,1,,0,0,1,0,1,0,0.02504,Insufficient answer confidence
+pro,5ad3f4ed604f3c001a3ff967,1,,0,0,1,0,1,0,0.09441,Insufficient answer confidence
+pro,5ad3fabc604f3c001a3ffb1d,1,,0,0,1,0,1,0,0.030258,Insufficient answer confidence
+pro,5ad3ff1b604f3c001a3ffc73,1,,0,0,1,0,1,0,0.028251,"Unconfirmed date, quantity or unit"
+pro,5ad400f0604f3c001a3ffcf0,1,,0,0,1,0,1,0,0.028271,Insufficient answer confidence
+pro,5ad40280604f3c001a3ffd58,1,,0,0,1,0,1,0,0.012386,Named entity absent from passage
+pro,5ad40397604f3c001a3ffd87,1,,0,0,1,0,1,0,0.037443,Named entity absent from passage
+pro,5ad404d4604f3c001a3ffdea,1,,0,0,1,0,1,0,0.064369,Named entity absent from passage
+pro,5ad4066a604f3c001a3ffe62,1,,0,0,1,0,1,0,0.060458,Contradictory evidence
+pro,5ad407de604f3c001a3ffebc,1,,0,0,0,0,1,0,0.4124,Insufficient answer confidence
+pro,5ad40955604f3c001a3fff2c,1,,0,0,1,0,1,0,0.007037,Named entity absent from passage
+pro,5ad40a72604f3c001a3fffad,1,,0,0,1,0,1,0,0.014565,Contradictory evidence
+pro,5ad40b9a604f3c001a40001b,1,,0,0,1,0,1,0,0.020604,Possible negation conflict
+pro,5ad40d28604f3c001a4000b5,1,,0,0,1,0,1,0,0.059149,Named entity absent from passage
+pro,5ad414dd604f3c001a4002ca,1,,0,0,1,0,1,0,0.019148,Insufficient answer confidence
+pro,5ad419f8604f3c001a40049b,1,,0,0,0,0,1,0,0.031605,Insufficient answer confidence
+pro,5ad49faaba00c4001a268e28,1,,0,0,1,0,1,0,0.010204,Contradictory evidence
+pro,5ad4abe25b96ef001a109d66,1,,0,0,1,0,1,0,0.010787,Insufficient answer confidence
+pro,5ad4bcc45b96ef001a109e9e,1,,0,0,1,0,1,0,0.09111,Insufficient answer confidence
+pro,5ad4c99d5b96ef001a10a0a6,1,,0,0,1,0,1,0,0.075032,Named entity absent from passage
+pro,5ad4cc135b96ef001a10a0f5,1,,0,0,0,0,1,0,0.638324,Named entity absent from passage
+pro,5ad4d0ca5b96ef001a10a19a,1,,0,0,1,0,1,0,0.013311,Named entity absent from passage
+pro,5ad4d2d65b96ef001a10a1fb,1,,0,0,1,0,1,0,0.011232,Insufficient answer confidence
+pro,5ad4d6a75b96ef001a10a2c9,1,,0,0,1,0,1,0,0.004365,Possible negation conflict
+pro,5ad4d9be5b96ef001a10a3b1,1,,0,0,1,0,1,0,0.030055,Named entity absent from passage
+pro,5ad4dd325b96ef001a10a49e,1,,0,0,1,0,1,0,0.02614,Named entity absent from passage
+pro,5ad4e3a15b96ef001a10a564,1,,0,0,1,0,1,0,0.022474,Contradictory evidence
+pro,5ad4e7eb5b96ef001a10a5f7,1,,0,0,1,0,1,0,0.012497,Named entity absent from passage
+pro,5ad4ef8b5b96ef001a10a6ba,1,,0,0,1,0,1,0,0.011481,Possible negation conflict
+pro,5ad4f1c95b96ef001a10a72a,1,,0,0,1,0,1,0,0.085586,Insufficient answer confidence
+pro,5ad4f4d95b96ef001a10a794,1,,0,0,1,0,1,0,0.010194,Insufficient answer confidence
+pro,5ad4f7df5b96ef001a10a7fb,1,,0,0,1,0,1,0,0.021568,Insufficient answer confidence
+pro,5ad4fd0f5b96ef001a10a899,1,,0,0,1,0,1,0,0.066493,Insufficient answer confidence
+pro,5ad5036c5b96ef001a10a986,1,,0,0,1,0,1,0,0.018027,Named entity absent from passage
+pro,5ad507d25b96ef001a10aa4f,1,,0,0,0,0,1,0,0.208464,Insufficient answer confidence
+pro,5ad50de85b96ef001a10ab13,1,,0,0,1,0,1,0,0.027651,Insufficient answer confidence
+pro,5ad532575b96ef001a10ab7c,1,,0,0,1,0,1,0,0.005932,Contradictory evidence
+pro,5ad53ac65b96ef001a10abac,1,,0,0,1,0,1,0,0.002347,Possible negation conflict
+pro,5ad541ad5b96ef001a10abec,1,,0,0,1,0,1,0,0.050889,Insufficient answer confidence
+pro,5ad5489b5b96ef001a10ac2a,1,,0,0,1,0,1,0,0.009854,Contradictory evidence
+pro,5ad54e7c5b96ef001a10ac79,1,,0,0,1,0,1,0,0.008275,Possible negation conflict
+pro,5ad560b85b96ef001a10ad22,1,,0,0,1,0,1,0,0.010718,Possible negation conflict
+pro,5ad566375b96ef001a10adce,1,,0,0,1,0,1,0,0.004281,Insufficient answer confidence
+pro,5ad56aea5b96ef001a10ae48,1,,0,0,1,0,1,0,0.003047,Insufficient answer confidence
+pro,5ad56ef05b96ef001a10aea9,1,,0,0,1,0,1,0,0.017534,Insufficient answer confidence
