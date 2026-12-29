@@ -41,7 +41,7 @@ def normalize(ink, width):
     return cv2.resize(ink[y:y+h,x:x+w],(width,20),interpolation=cv2.INTER_LINEAR)
 
 
-def print_scan(chars, rng, name, line=False, originals=None):
+def print_scan(chars, rng, name, line=False, originals=None, sizes=None):
     atlas = glyphs(name)
     ink = np.zeros((68,44*(len(chars)+1)),np.uint8)
     x = 0
@@ -66,6 +66,8 @@ def print_scan(chars, rng, name, line=False, originals=None):
         originals.append(255-ink)
     height = rng.choice((8,9,9,10,10,11,11,12,13,15,18,25))
     width = max(5,round(height*ink.shape[1]/ink.shape[0]*rng.uniform(.88,1.09)))
+    if sizes is not None:
+        sizes.append((width,height))
     tiny = cv2.resize(ink,(width,height),interpolation=cv2.INTER_AREA)
     if rng.random() < .88:
         tiny = cv2.threshold(tiny,rng.randint(59,125),255,cv2.THRESH_BINARY)[1]

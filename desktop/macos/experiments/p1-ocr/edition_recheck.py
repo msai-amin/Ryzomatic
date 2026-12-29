@@ -140,22 +140,27 @@ def export(decisions,results):
     (OUT/"pairs.md").write_text("\n".join(lines)+"\n")
 
 
-def main():
-    cli = argparse.ArgumentParser()
-    cli.add_argument("--run",action="store_true")
-    cli.add_argument("--check",action="store_true")
-    args = cli.parse_args()
+def readings(run=False):
     path = OUT/"enlarged.png"
-    items = list(reread(path,args.run))
+    items = list(reread(path,run))
     saved = OUT/"recheck-ocr.json"
     inputs = dict(reference_only=True,archive=SHA,detail=digest(path),
                   previous=digest(OUT/"observations.json"))
-    if args.run:
+    if run:
         saved.write_text(json.dumps(dict(inputs=inputs,records=observe(items)),allow_nan=False)+"\n")
     data = json.loads(saved.read_bytes())
     if data["inputs"]!=inputs:
         raise ValueError("Changed archival evidence")
     decisions = [assess(r,t,f) for (r,_,t),f in zip(items,data["records"],strict=True)]
+    return inputs,items,decisions
+
+
+def main():
+    cli = argparse.ArgumentParser()
+    cli.add_argument("--run",action="store_true")
+    cli.add_argument("--check",action="store_true")
+    args = cli.parse_args()
+    inputs,_,decisions = readings(args.run)
     # Join labels only after all the optical and geometry checks finish.
     audit = json.loads((OUT/"audit.json").read_bytes())
     targets = {(t["row"],t["column"]):t for t in audit["targets"] if not t["optical"]}

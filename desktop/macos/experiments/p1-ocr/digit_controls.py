@@ -16,7 +16,7 @@ from synthetic_digits import SYMBOLS, WEIGHTS, glyphs, load, print_scan
 FONTS = ("Supplemental/Athelas.ttc","Supplemental/Cochin.ttc")
 
 
-def examples(font,seed,collisions=None,originals=None):
+def examples(font,seed,collisions=None,originals=None,sizes=None):
     rng = random.Random(seed)
     if any(not image.any() for char,image in zip(SYMBOLS,glyphs(font)) if char != " "):
         raise ValueError("Missing control glyph")
@@ -27,7 +27,7 @@ def examples(font,seed,collisions=None,originals=None):
         for kind,text in (("decimal",value),("integer",left+right),("comma",left+","+right),
                           ("minus","-"+value),("plus","+"+value)):
             state = rng.getstate()
-            ink = print_scan(text,rng,font,True,originals)
+            ink = print_scan(text,rng,font,True,originals,sizes)
             if kind=="comma" and collisions is not None:
                 # Audit only. Never remove these negatives, even when
                 # the original printing process erased the entire tail.

@@ -111,14 +111,18 @@ def separator(tile):
     return marks[0]
 
 
-def glyphs(tile):
+def glyph_windows(tile):
     l,r = separator(tile)
     cols = np.flatnonzero((tile<185).any(0))
     span = cols[-1]+1-cols[0]
     pitch = span/8
     centers = [l-.03*span-(3.5-j)*pitch for j in range(4)]
     centers += [r+.065*span+(.5+j)*pitch for j in range(3)]
-    return [patch(tile[:,max(0,round(c-pitch/2)):round(c+pitch/2)]) for c in centers]
+    return [tile[:,max(0,round(c-pitch/2)):round(c+pitch/2)] for c in centers]
+
+
+def glyphs(tile):
+    return [patch(g) for g in glyph_windows(tile)]
 
 
 def shape_readings(items):

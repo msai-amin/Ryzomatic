@@ -1075,3 +1075,49 @@ Only the two images enter punctuation analysis. A tall component extending
 below both digit groups at all three contrast cuts vetoes the reading.
 Missing or inconclusive evidence is not a new verification. This does
 not repair a period/comma collision when only the reduced image survives.
+
+## Reference dispute and rescan controls
+
+Keep the preceding inputs and checkpoints. Run commands separately.
+For replay skip both training commands and omit `--run`. Weights stay
+in the ignored experiment directory. Training uses random synthetic
+strings, not reference crops. MPS retraining is not bit reproducible;
+model hashes are recorded. The three reduced-control runs and lattice
+review currently **exit 1**. Inspect the named failed methods rather
+than treating a safe assisted path as a single-raster pass.
+
+```sh
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/counter_audit.py"
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/mark_risk.py"
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/lattice_digits.py"
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/reduced_controls.py" --run
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/reduced_controls.py" --holdout --run
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/reduced_controls.py" --confirm --run
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/lattice_review.py"
+"$PY" -B -m unittest discover -s "$S" -p 'test_*.py'
+```
+
+- `edition-check/counter-audit.md` and JSON: keep both readings.
+  Only a single changed digit with earlier shape, split, point and
+  optical support qualifies. At 82%, 85% and 88% of the local white
+  level, look for enclosed paper covering at least 1% of the tile.
+  Exclude the disputed pair and require successful donor classification
+  in both directions with each donor pair held out. This audit cannot
+  supply a primary reading.
+- `reduced-check/{controls,holdout,confirm}.json`: dark-core and
+  learned vetoes see only reduced pixels. For the rescan comparison
+  acquire nine synthetic grayscale frames on a known 3 by 3 phase
+  grid, one third of a detector pixel apart. Each uses the original
+  low-resolution dimensions before binarization. Do not synthesize
+  a burst from one surviving scan. A detached leading dash at two
+  darker cuts vetoes an unsigned reading. Track component edges only
+  for inconclusive marks. The positive-only path withholds unknowns;
+  the escalated path rechecks them on pre-sampling ink. Collision
+  labels, truth and source images are never classifier inputs.
+- `print-check/lattice-review.json`: replay every position before
+  scoring proposals. Estimate detector spacing from bit transitions
+  on the enlarged same-PDF raster. Split only at observed marks. Two
+  line and three group readers supply local votes; a tie abstains.
+  Reranking needs two full group matches and one unchanged group from
+  the original decimal line. Compare drafts to labels only after
+  inference. No cell literal, box or verification status is changed.

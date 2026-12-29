@@ -11,6 +11,63 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Reference dispute, low-resolution punctuation and paired drafts
+
+**Hold integration.** No runtime, indexing or package changes.
+[Reproduction](experiments/p1-ocr/README.md#reference-dispute-and-rescan-controls).
+
+**Archive only.** Table 24, row 12, bottle 6 reads **2291.302 mg**.
+The competing 2291.802 OCR result remains recorded. The first fractional
+digit has no enclosed paper region at three contrast cuts. Outside the
+target pair, 12 examples of 3 and eight examples of 8 separated correctly
+in 20/20 leave-pair-out tests with no reversed matches. The adjudicated
+readings match 44/44 withheld labels. The archive is the label source,
+not independent confirmation of the degraded scan. Both unmodified
+whole-reading checks still fail.
+
+**Punctuation.** The single-image geometry trial flagged the three
+original DIN commas but lost 18 correct decimals on the earlier 14
+sheets. Across 24 synthetic sheets (768 decimals, 3,072 negatives),
+ten of the 25 accepted commas were byte-identical to a period sampled
+at the same phase. The other false accept was a dropped minus on -1.28.
+
+| Candidate | Exact decimals retained / 228 | Negative accepts / 3,072 |
+| --- | ---: | ---: |
+| Prior single raster | 228 | 26 |
+| Dark-core geometry | 184 | 15 |
+| Synthetic mark classifier | 224 | 24 |
+| Earlier original-print tail veto | 228 | 1 |
+| Nine grayscale exposures, veto only | 228 | 3 |
+| Nine exposures, positive point required | 224 | 0 |
+| Positive point or original-print recheck | 228 | 0 |
+
+All three original errors showed tails on rescan. Seven of 254 proposed
+readings needed the original print: four points, three tails. The last
+method retained 121, 32, 37 and 38 correct readings on the four groups
+of 14, 4, 3 and 3 sheets. The last group exposed the missing sign before
+the dash check was added. These are development results after review,
+not blind validation of the final detector or real scanner registration.
+All three reduced-control commands still fail on unsafe or lossy methods.
+
+**Primary scan.** Ranking native-grid proposals retained all 28 correct
+figure drafts and improved to 31/44. Complete draft pairs improved
+from 2 to 3 of 11. Split voting alone reached only 26/44 with seven
+abstentions. Thirteen ranked readings are wrong, including the 8 on
+row 12. No draft entered verification. Viscosity remains 2/46 verified
+values, 11/11 pairs located, **0/11 verified**. All 1,406 positions
+matched the source checkpoint, including 487/585 physical, 281/401
+faded and 46/184 pixelated exact values. The nine previously verified
+physical pairs remain intact.
+
+**Retest.** 166 evaluator and 145 desktop tests passed. Both ordinary
+PDFView builds retained 173/173 anchors in each opening order.
+Standalone markers were 11/11 and 5/5 (base 4/11 and 4/5); book scans
+were unchanged at 24/1,483 word edits. LaTeX remained 84/527 and 10/57.
+Borderless cells remained 107/111 frozen and 111/111 reviewed; all four
+context checks passed. Structure, placement (48/52 endpoints, 25/27
+pairs, 22/26 unique references), reduced-only OCR and verified paired
+transcription remain blocked. No P0 or full 100-paper rerun.
+
 ### Source reread and punctuation
 
 **Hold integration.** One more real pair is complete with access to
