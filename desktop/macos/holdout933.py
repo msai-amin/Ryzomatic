@@ -33,7 +33,7 @@ def sample(batch=2):
         raise ValueError("Incomplete holdout")
 
 
-def evaluate(cases=None,trials=(candidate933,scope933),*,drafts=None,narrative=False):
+def predict(cases,trials,*,drafts=None,narrative=False):
     if narrative:
         if drafts is not None:
             raise ValueError("Narrative profile requires reader-only inference")
@@ -47,8 +47,9 @@ def evaluate(cases=None,trials=(candidate933,scope933),*,drafts=None,narrative=F
         question = q["question"][:800]
         a,b = v.span(question,text),v.secondary(question,text)
         gold = {norm(r["text"]) for r in q["answers"]}
+        draft = drafts[q["id"]] if drafts is not None else ""
+        unanimous = bool(norm(draft) and norm(a["span"])==norm(b["span"])==norm(draft))
         for rows,trial in zip(results,trials,strict=True):
-            draft = drafts[q["id"]] if drafts is not None else ""
             d = decide928(v,question,[text],draft,fit,gate,reader=a,second=b,
                           profiles=profiles,strict29=True,strict30=True,trial=trial,source_title=title)
             if narrative and rows is not results[0]:
@@ -59,9 +60,15 @@ def evaluate(cases=None,trials=(candidate933,scope933),*,drafts=None,narrative=F
                 raise ValueError("Untraced answer")
             rows.append(dict(id=q["id"],exact=int(bool(answer) and norm(answer) in gold),
                              attempted=bool(answer and gold),refusal=not answer and not gold,
-                             confidence=d["confidence"],answer=answer))
+                             confidence=d["confidence"],answer=answer,unanimous=unanimous,
+                             document=hashlib.sha256(title.encode()).hexdigest()))
         if i%100==0:
             print(i,flush=True)
+    return results
+
+
+def evaluate(cases=None,trials=(candidate933,scope933),*,drafts=None,narrative=False):
+    results = predict(cases,trials,drafts=drafts,narrative=narrative)
     checks = []
     for trial,rows in zip(trials[1:],results[1:],strict=True):
         print(trial.__name__)

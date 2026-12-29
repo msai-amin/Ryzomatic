@@ -44,9 +44,14 @@ def sample(batch=0):
 
 
 def collect(batch):
+    collect_drafts(list(sample(batch)),cache(batch))
+
+
+def collect_drafts(cases,target):
+    if target.exists():
+        raise FileExistsError(target)
     system = Path("Academic.swift").read_text().split('let system = """',1)[1].split('"""',1)[0]
     system = "\n".join(s.strip() for s in system.strip().splitlines())
-    cases = list(sample(batch))
     drafts = {}
     with local_model("qwen3:8b") as (client,base,model):
         for q,t,_ in cases:
@@ -60,7 +65,7 @@ def collect(batch):
             drafts[q["id"]] = answer if literal else ""
             if len(drafts)%16==0:
                 print(len(drafts),flush=True)
-    with cache(batch).open("x") as out:
+    with target.open("x") as out:
         json.dump(dict(model=model["digest"],drafts=drafts),out)
 
 
@@ -77,7 +82,7 @@ def frozen(batch):
 
 def checkpoint():
     """A passing replay alone must never clear the cross-domain gate."""
-    import guard933,draftgate933,disjoint933,constituent933
+    import guard933,draftgate933,constituent933
     if draftgate933.counts()!=draftgate933.AGREEMENT or constituent933.rates()!=constituent933.RATES:
         raise ValueError("Changed development rates")
     passed = draftgate933.run("transfer",draftgate933)
@@ -86,8 +91,13 @@ def checkpoint():
         cases,drafts = frozen(batch)
         print("Draft-assisted batch",batch,flush=True)
         passed &= holdout933.evaluate(cases,trials,drafts=drafts)
+    return passed & reader_checkpoint(trials)
+
+
+def reader_checkpoint(trials):
+    import disjoint933
     print("Reader only: reference",flush=True)
-    passed &= holdout933.evaluate(holdout933.sample(6),trials)
+    passed = holdout933.evaluate(holdout933.sample(6),trials)
     for name,cases in (("external",disjoint933.sample()),("reserved",list(sample(5)))):
         for narrative in (False,True):
             print("Reader only:",name,"narrative profile:",narrative,flush=True)

@@ -4,6 +4,60 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: document-separated generator calibration
+
+**P1 blocked. No promotion.** The independent fit selected the existing
+fallback in both domains, not a new improvement over it. It passes all
+six previous draft checks against guard but fails both new checks and
+the replay calibration requirement. Keep the previously frozen models.
+
+Collected 668 new Qwen3 8B drafts offline using the existing prompt.
+Reference questions came from [SQuAD 2.0 train](https://rajpurkar.github.io/SQuAD-explorer/dataset/train-v2.0.json),
+one per label per article. Narrative questions use the remaining long
+DuoRC dev windows after the first 340, with at most one per label per
+plot. Excluded four reference articles (eight questions) with title
+collisions in the plot archives before fitting and scoring. No shared
+normalized titles, questions or passages between development (456
+questions, 250 documents) and validation (204 questions, 117 documents).
+These are independent of the calibration fit, not necessarily of model
+pretraining or reader fine-tuning. The SQuAD training set uses single
+answer annotations, unlike the multi-answer replay.
+
+Fit a convex blend of the two frozen final forecasts using five folds
+grouped by document, minimizing Brier score. Compared fallback, a pooled
+weight and separate weights for unanimous and non-unanimous proposals.
+Only 41 reference and eight narrative development answers had differing
+forecasts. All fits selected zero uplift. Only three development answers
+had differing guard and fallback forecasts, insufficient to characterize
+the residual error. No validation labels enter the fit. Do not treat
+these validation documents as fresh again.
+
+| Fresh generator check | ECE guard to fit | Brier guard to fit | Result |
+| --- | --- | --- | --- |
+| Reference 124 | 18.543% to 18.580% | .18468 to .18517 | Fail |
+| Narrative 80 | 25.452% to 25.466% | .21761 to .21780 | Fail |
+
+No answer changes. One incorrect answer received a higher forecast
+from the underlying fallback in each set. The pinned 3,000-row paired
+replay retains every exact ID (1275/1500), 1350 attempts, 1470 correct
+refusals, 30 false accepts, 10 consensus errors and 787/803 high
+precision. Relative to the draft gate, ECE rises from 0.663% to 1.971%
+and Brier from .06280 to .06385. The 1.5% ceiling is unchanged.
+
+Reproduce with the pinned data under .build/933, including train-v2.0.json:
+
+1. On an empty collection cache, run fresh933.py development validation
+   with the installed local model. Run blend933.py development validation
+   0 1 2 3 4 5 to generate paired prediction snapshots. Existing raw
+   drafts and prediction files are never overwritten.
+2. Run blend933.py --fit for development only. Run blend933.py --drafts
+   for the paired replay and all eight generator-assisted comparisons.
+   The nonzero exit is expected. Cached features contain answer digests,
+   not source text. Both endpoints must have identical decisions.
+3. Run blend933.py --checkpoint to also run the five reader-only checks.
+   This round ran the two components separately. Reader-only predictions
+   are identical between endpoints because there is no draft vote.
+
 ## P0: missing drafts and transfer
 
 **Reader-only regression fixed in offline trials. P1 remains blocked.**
