@@ -4,6 +4,81 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: sentence evidence calibration
+
+**Replay passes. P1 remains blocked. No desktop or model promotion.**
+The prior weak-answer cap lost replay calibration. Returning to the draft
+gate accounts for nearly all of the recovery. The new evidence adjustment
+changes only two of 505 eligible replay forecasts. It does not fix the
+draft gate's cross-domain regression.
+
+| Pro replay (1,380 returned) | ECE | Brier |
+| --- | ---: | ---: |
+| Weak-answer cap | 2.101% | .06403 |
+| Fallback | 1.971% | .06385 |
+| Draft gate | .6631% | .062804 |
+| Evidence trial | .6619% | .062797 |
+
+All 1,275 exact IDs retained, 1,350/1,500 attempts, 1,470/1,500 correct
+refusals, 30 false accepts including 10 consensus errors, and 787/803
+high-confidence precision. Independently reran all 505 eligible decisions
+with the saved reader outputs and generator drafts. Literal answer hashes
+and forecasts matched. Standard cached checks and the five reader-only
+comparisons passed. No new scientific model was integrated.
+
+The trial changes only the reported confidence of a returned span with
+a literal generator draft and a score below .9. Group by the number of
+full-passage readers and generator agreeing with the final answer. On a
+distinct relevant evidence sentence, both readers must recover the span
+for positive support. A negative signal needs two competing reader spans
+and both NLI conflict tests. Each document contributes one exact rate
+per group. Use the conservative side of a Wilson-style bound (z=1.96,
+at least five documents), not a statistical confidence guarantee.
+Only three support groups qualified (18, 46, 44 documents); no conflict
+group qualified. Do not infer a refusal improvement.
+
+Fit on 637 development answers from 123 documents, excluding two repeated
+replay questions. Five-fold document-grouped Brier **worsened** from
+.229926 to .230111. All 35 original replay articles are also represented
+in development. Replay was inspected during experimentation, not used
+as an independent test. Broad odds corrections and penalties based on
+weak relevance also failed replay retention. Freeze the trial before
+scoring the separate science sample.
+
+| Held-out generator sample | ECE fallback to trial | Brier fallback to trial |
+| --- | ---: | ---: |
+| Reference 124 | 18.580% to 19.228% | .18517 to .19499 |
+| Narrative 80 | 25.466% to 27.518% | .21780 to .24761 |
+| New SciQ literal 200 | 10.984% to 11.139% | .12409 to .12582 |
+
+All three match the draft gate but regress against fallback and guard.
+The six older generator batches also fail at least one retention gate.
+In batch 1 one adjustment improved ECE but worsened draft-gate Brier
+from .077504 to .077666. Both enriched weak-answer holdouts match
+fallback and pass against guard (only four and three returned answers).
+
+The fresh sample is 200 unique literal-answer questions and passages
+from SciQ validation, using new offline Qwen3 8B drafts, not the official
+multiple-choice benchmark. 165 exact, 196 returned, 142/151 high correct.
+It contains no unanswerable questions. The source audit checks normalized
+titles, passages and questions across development, separate validation
+and science; this does not establish independence from model training.
+Do not tune on these held-out cases. The next P0 issue is the nested-span
+confidence increase inherited from the draft gate.
+
+Reproduce with the existing local frozen inputs for blend933 and weak933:
+
+1. On empty support caches, run `support933.py 925 926 development validation weak-reference weak-narrative 0 1 2 3 4 5`,
+   then `support933.py gate`. Run `support933.py collect` with the original
+   offline generator, then `support933.py science`. Use the original
+   pinned extracts for exact replay; regenerated drafts can differ.
+2. `calibrate933.py --fit` reports development only. `--drafts` evaluates
+   replay and all generator sets. A nonzero exit is required on regression.
+3. `calibrate933.py --checkpoint` also runs `support933.py audit`, the
+   `--verify-replay` literal check and the five reader-only comparisons.
+   This run executed the components separately. Standard uses
+   `candidate933.py std --check`.
+
 ## P0: targeted weak-answer collection
 
 **P1 blocked. No promotion or desktop changes.** The cap restores the

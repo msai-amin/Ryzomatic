@@ -91,11 +91,16 @@ def score(results,cap):
 
 
 def targeted(results,cap):
+    return compare_targeted(results,score(results,cap))
+
+
+def compare_targeted(results,new):
     # The targeted sample can contain no high-tier answers. Check exact
     # decisions and tier IDs directly; do not invent a precision denominator.
     guard,low = results
-    new = score(results,cap)
     for a,b in zip(guard,new,strict=True):
+        if not 0<=b["confidence"]<=1 or (a["confidence"]>=.9)!=(b["confidence"]>=.9):
+            raise ValueError("Changed weak-answer tier")
         if {k:v for k,v in a.items() if k!="confidence"}!={k:v for k,v in b.items() if k!="confidence"}:
             raise ValueError("Targeted decisions changed")
     groups = [[r for r in rows if r["answer"]] for rows in (guard,low,new)]
