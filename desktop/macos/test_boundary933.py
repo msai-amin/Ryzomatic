@@ -36,9 +36,9 @@ class Boundary(unittest.TestCase):
 
     @unittest.skipUnless(Path(".build/926/data/dev-v2.0.json").exists(),"local benchmark")
     def test_unused_questions(self):
-        batches = [{norm(q["question"]) for q,_,_ in sample(i)} for i in range(4)]
-        self.assertEqual([len(b) for b in batches],[64,128,208,200])
-        self.assertEqual(len(set.union(*batches)),600)
+        batches = [{norm(q["question"]) for q,_,_ in sample(i)} for i in range(5)]
+        self.assertEqual([len(b) for b in batches],[64,128,208,200,200])
+        self.assertEqual(len(set.union(*batches)),800)
 
 
 if __name__=="__main__":

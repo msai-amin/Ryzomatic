@@ -4,6 +4,80 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: missing drafts and transfer
+
+**Reader-only regression fixed in offline trials. P1 remains blocked.**
+No desktop changes, label edits, relaxed thresholds or model updates.
+Run reference933.py --checkpoint for the draft-gate replay and all 11
+validation comparisons. This round ran the component checks separately.
+The aggregate exit logic is unit tested. A pass from draftgate933.py
+alone covers the replay only. Use fallback933.py for the ablation.
+
+Both trials preserve all 1,275 exact IDs, 1,350 attempts, 1,470 correct
+refusals, 30 false accepts (10 consensus), 1,380 literal traces and
+787/803 high precision on the 3,000-question replay. The frozen
+constituent CSV is now a mandatory retention comparison.
+
+| Pro replay | ECE | Brier | Result |
+| --- | ---: | ---: | --- |
+| Previous constituent | 1.877% | .06337 | Fail |
+| Missing-draft fallback only | 1.971% | .06385 | Fail |
+| Fallback with draft gate | 0.663% | .06280 | Pass |
+
+The fallback skips the extra pooling step without a usable draft;
+literal answer selection and phrase-specific scoring remain independent.
+The broader trial also requires both readers to have positive margins
+before applying an additional adjustment below .9. The peer must have
+whole-word containment in either direction with each of the draft,
+primary and selected span. It borrows the smoothed likelihood ratio for
+exact three-way agreement on 925 (95 correct, 22 incorrect vs 426/196).
+This is a heuristic chosen after replay diagnostics, not an independent
+estimate for nested spans. It proved too aggressive on other sources.
+
+### Reader only
+
+Against guard, the draft gate restored the same forecasts on all 400
+reference questions, 235 external questions and 142 reserved questions.
+For explicitly narrative collections with generation disabled, also
+tested the existing frozen transfer933 profile after selection. It is
+not used for reference questions or for blank individual drafts in
+generator-assisted runs. No answers, refusals or high-tier IDs changed.
+
+| Sample | Guard ECE / Brier | New ECE / Brier | High precision |
+| --- | --- | --- | --- |
+| Reference 400 | 4.336% / .11048 | 4.336% / .11048 | 70/72 |
+| External 235, narrative | 22.211% / .24566 | 13.644% / .20895 | 27/33 |
+| Reserved 142, narrative | 31.075% / .31081 | 15.135% / .19974 | 8/12 |
+
+The narrative improvements do not establish reliable absolute precision.
+The new set uses the next 120 eligible long DuoRC dev windows after
+the previous 220, excluding earlier titles and questions. 101 documents
+contributed 97 answerable and 45 unanswerable questions. The other
+new batch uses the second 100 questions per label from shared-article
+batch 4. Source selection and offline Qwen3 8B drafts are pinned.
+Neither sample should be counted as fresh again.
+
+### With generator drafts
+
+Each entry is ECE percent / Brier. Run reference933.py --fallback
+with the option shown to compare both trials to guard. No answers
+changed on any set. The fallback alone passes all six against guard,
+but cannot be combined with the broader trial's replay metrics.
+
+| Batch | Guard | Fallback | Draft gate | Gate result |
+| --- | --- | --- | --- | --- |
+| 64 (default) | 17.644 / .16877 | 17.644 / .16877 | 18.227 / .17503 | Fail |
+| 128 --validation | 5.026 / .08552 | 3.127 / .07765 | 3.779 / .07750 | Pass |
+| 208 --final | 3.594 / .06389 | 3.594 / .06389 | 3.071 / .06691 | Fail |
+| 200 --boundary | 6.581 / .10114 | 5.507 / .09884 | 6.231 / .10190 | Fail |
+| 200 --transfer | 3.544 / .07104 | 3.492 / .07067 | 4.185 / .07864 | Fail |
+| 142 --reserved | 29.169 / .29298 | 29.169 / .29298 | 29.957 / .29843 | Fail |
+
+The previous constituent result on --boundary (5.142 / .09450) was
+better than either new trial. Keep that regression visible. The next
+calibration fit needs independent draft-assisted development data,
+not additional tuning on these validation labels.
+
 ## P0: reader alignment and literal phrases
 
 **P1 blocked. Neither candidate promoted.** No desktop, threshold or label

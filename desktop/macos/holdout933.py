@@ -33,7 +33,12 @@ def sample(batch=2):
         raise ValueError("Incomplete holdout")
 
 
-def evaluate(cases=None,trials=(candidate933,scope933),*,drafts=None):
+def evaluate(cases=None,trials=(candidate933,scope933),*,drafts=None,narrative=False):
+    if narrative:
+        if drafts is not None:
+            raise ValueError("Narrative profile requires reader-only inference")
+        import transfer933
+        profile = load(transfer933.FROZEN)
     v = Verifier(".build/922/proModels",".build/ranker92")
     v.models["secondary"] = Verifier(".build/921").models["qa"]
     fit,gate,profiles = map(load,["confidence927-pro.json","verifier928-pro.json","span933-pro.json"])
@@ -46,6 +51,9 @@ def evaluate(cases=None,trials=(candidate933,scope933),*,drafts=None):
             draft = drafts[q["id"]] if drafts is not None else ""
             d = decide928(v,question,[text],draft,fit,gate,reader=a,second=b,
                           profiles=profiles,strict29=True,strict30=True,trial=trial,source_title=title)
+            if narrative and rows is not results[0]:
+                d = transfer933.calibrated_result(d,a,b,profile,domain="narrative",
+                                                  draft=draft,edition="pro")
             answer = d["answer"]
             if answer and answer not in text:
                 raise ValueError("Untraced answer")

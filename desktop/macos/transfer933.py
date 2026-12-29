@@ -44,7 +44,7 @@ def cases(split):
             for q in d["qa"]:
                 items.add(q["id"])
                 questions.add(data.key(q["question"]))
-    if split=="long":
+    if split in ("long","reserved"):
         pool = corpus("dev")
         for d in pool:
             if len(d["plot"])<=1800:
@@ -63,8 +63,19 @@ def cases(split):
             end = d["plot"].rfind(". ",0,1800)
             if end>=1200:
                 available.append(dict(d,plot=d["plot"][:end+1]))
-            if len(available)==220:
+            if len(available)==(340 if split=="reserved" else 220):
                 break
+        if split=="reserved":
+            # Exclude the entire first long-document pool, not only its
+            # selected questions. Preserve the original split unchanged.
+            if len(available)!=340:
+                raise ValueError("Incomplete reserved document pool")
+            prior = available[:220]
+            titles.update(data.key(d["title"]) for d in prior)
+            questions.update(data.key(q["question"]) for d in prior for q in d["qa"])
+            items.update(q["id"] for d in prior for q in d["qa"])
+            windows = {data.key(d["plot"]) for d in prior}
+            available = [d for d in available[220:] if data.key(d["plot"]) not in windows]
     else:
         available = [d for d in corpus(split) if d["id"] not in ids and data.key(d["plot"]) not in plots]
     return [row for row in data.select(available,titles,questions,docs) if row[0]["id"] not in items]

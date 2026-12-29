@@ -84,7 +84,7 @@ def trial_retention(ed,trial,candidate,gate,*,recovered=False):
 def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, conditioned=False,
             recovery=False, scope=False, document=False, anchor=False, consistency=False, guard=False,
             focus=False,boundary=False,revision=None):
-    if revision is not None and (not boundary or revision not in ("aligned","constituent")):
+    if revision is not None and (not boundary or revision not in ("aligned","constituent","transfer","fallback")):
         raise ValueError("Unknown boundary revision")
     if boundary and not focus:
         raise ValueError("Boundary requires focus comparison")
@@ -208,7 +208,8 @@ def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, c
                 (focus,"guard","7bb1faf66cc654d525762249a36292afb801501f3a3839de3c24b832557b94cc"),
                 (boundary,"focus","19d2e556de05179a1414d34dbd01dd25ea21f87a4ce526eeb1b6ed860528f418"),
                 (revision,"boundary","bac9416c3c1fe400db720e845277f704d498eb5c744ad751cd124b2a11528cd6"),
-                (revision=="constituent","aligned","3f9875c97e81eba12b53b054e7c571bd03e05680cc2be8094ca3eeaf4ae32f83"),
+                (revision in ("constituent","transfer","fallback"),"aligned","3f9875c97e81eba12b53b054e7c571bd03e05680cc2be8094ca3eeaf4ae32f83"),
+                (revision in ("transfer","fallback"),"constituent","7d1a6b26132e8b995498e593b3f62bb5f190023595d4a983e886203d403db11b"),
             ]
             for required,label,digest in baselines:
                 if not required:
