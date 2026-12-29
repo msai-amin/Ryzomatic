@@ -11,6 +11,73 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Native-grid drafts and physical punctuation
+
+**Hold integration.** Eight of the 13 incorrect review drafts improved.
+No new primary reading met the unchanged optical threshold. No runtime,
+index, confidence, packaging or model promotion changes.
+[Reproduction](experiments/p1-ocr/README.md#native-grid-pair-review).
+
+| Viscosity Table 24, page 25 | Previous | Current |
+| --- | ---: | ---: |
+| Correct drafts among withheld values | 31/44 | 39/44 |
+| Complete pairs including drafts | 3/11 | 7/11 |
+| Placed pairs | 11/11 | 11/11 |
+| Verified values from the primary scan | 2/46 | 2/46 |
+| Fully verified pairs | 0/11 | 0/11 |
+
+Pairs 1, 2, 3, 5, 8, 9 and 10 match in draft. All 31 earlier
+correct drafts were retained. These are development results on a
+known table. The left group uses similar shapes from other pairs as
+a ranking signal, not independent evidence. Fractions use the target
+crop alone. The four readers are correlated. A separate intact pass
+on 46 crops supplied no text hints. For the 44 withheld values both
+Vision views matched the draft five times; both Tesseract views met
+the optical confidence criterion and matched zero times. The
+archival 44/44 check remains separate from all primary decisions.
+
+| Row | Bottle | Remaining draft | Reference (scoring only) |
+| ---: | ---: | --- | --- |
+| 7 | 3 | 2199.040 | 2199.046 |
+| 12 | 6 | 2291.802 | 2291.302 |
+| 13 | 25 | 2401.166 | 2401.156 |
+| 14 | 6 | 2291,802 | 2291.302 |
+| 21 | 25 | 2401.162 | 2401.163 |
+
+**Physical punctuation.** Four previously unused NIST articles, with
+manually supplied table columns and row bands. Mark labels were
+recorded from the rendered print, not independent human annotations.
+The first three papers informed the projection rule. The fourth
+was scored after the rule was frozen. This is single-scan punctuation
+classification, not a trial of automatic table location, full numeric
+accuracy or real scanner bursts. Different scales are not separate
+acquisitions.
+
+| Paper and PDF page | Points | Commas | Withheld integers |
+| --- | ---: | ---: | ---: |
+| [Aging, p. 6](https://nvlpubs.nist.gov/nistpubs/jres/38/jresv38n5p465_A1b.pdf#page=6) | n/a | 46/50 | n/a |
+| [Infrared spectra, p. 5](https://nvlpubs.nist.gov/nistpubs/jres/14/jresv14n4p487_A1b.pdf#page=5) | 100/100 | n/a | n/a |
+| [Corrosion, p. 14](https://nvlpubs.nist.gov/nistpubs/jres/041/jresv41n1p69_A1b.pdf#page=14) | 18/18 | 59/60 | 12/12 |
+| [Wire ropes, p. 23 (holdout)](https://nvlpubs.nist.gov/nistpubs/jres/17/jresv17n3p401_A1b.pdf#page=23) | 21/21 | 42/42 | n/a |
+
+The previous detector recognized 137 points and 66 commas. The new
+one kept each of those and reached 139/139 points and 147/152 commas,
+with zero swaps. Five tails disappeared at dark contrast. They remain
+unknown, never positive decimals. Strict completion still fails.
+
+**Regression checks.** 174 evaluator and 145 desktop tests passed.
+All 814 verified values remain: 487/585 physical, 281/401 faded,
+46/184 pixelated. All nine prior verified pairs remain. The assisted
+synthetic check retained 228/228 with no negative accepts; single-image
+comparators still fail. Both builds retained 173/173 anchors in each of
+three orders despite a CoreGraphics diagnostic. Book scans: 24/1,483
+word edits. Marker checks: 11/11 and 5/5 (base 4/11 and 4/5). LaTeX:
+84/527 and 10/57. Borderless: 107/111 frozen, 111/111 reviewed.
+All four context checks passed. Placement still fails at 48/52
+endpoints, 25/27 pairs and 22/26 unique references. Structure,
+physical punctuation and paired verification remain incomplete.
+No P0 or full 100-paper rerun.
+
 ### Reference dispute, low-resolution punctuation and paired drafts
 
 **Hold integration.** No runtime, indexing or package changes.

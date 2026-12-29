@@ -1121,3 +1121,60 @@ env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/lattice
   Reranking needs two full group matches and one unchanged group from
   the original decimal line. Compare drafts to labels only after
   inference. No cell literal, box or verification status is changed.
+
+## Native-grid pair review
+
+Use the preceding environment and frozen observations. Stage the four
+public PDFs once. Only the first three were used for detector development.
+The fourth was reserved to check the frozen rule. See
+[physical-marks.json](physical-marks.json) for the pinned PDFs, page
+numbers, supplied bands at a 1,150 pixel long edge, and punctuation labels.
+Each string denotes the marks down one column, or one repeated mark;
+`-` here means an integer control, not a printed minus.
+
+```sh
+NIST=https://nvlpubs.nist.gov/nistpubs/jres
+M="$E/physical-marks"
+curl -fsSL --create-dirs "$NIST/38/jresv38n5p465_A1b.pdf" -o "$M/jresv38n5p465_A1b.pdf"
+curl -fsSL "$NIST/14/jresv14n4p487_A1b.pdf" -o "$M/jresv14n4p487_A1b.pdf"
+curl -fsSL "$NIST/041/jresv41n1p69_A1b.pdf" -o "$M/jresv41n1p69_A1b.pdf"
+curl -fsSL "$NIST/17/jresv17n3p401_A1b.pdf" -o "$M/jresv17n3p401_A1b.pdf"
+```
+
+Run separately. For replay skip training and omit `--run`. The strict
+physical and paired checks currently exit 1. A complete review sheet
+does not authorize indexing.
+
+```sh
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/physical_marks.py" --run --check
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/paired_witness.py" --run
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/lattice_digits.py" --rough
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/paired_refine.py"
+"$PY" -B -m unittest discover -s "$S" -p 'test_*.py'
+```
+
+The physical test segments rows by aggregate ink, then compares the
+entire mark's vertical extent with the two digit groups. A detached
+tail can occupy the same columns as the comma head. Require at least
+two compatible contrast cuts with overlapping positions. A conflicting
+mark or lack of support across both scales is unknown. Inspect
+`physical-marks/checkpoint.json` for all 303 slots, including integers.
+
+The rough reader uses 160,000 random synthetic strips with varying
+tilt, baselines, blur and local ink thresholds. It scored 1,263/2,048
+on its separate synthetic typography probe. It is a review signal only.
+The primary reranker compares integer strips across the same grid.
+Exclude adjacent rows and allow only one vote per other pair. Require
+at least four of the five nearest matches at similarity >= .85, and
+local digit support for any changed prefix. No iteration: all matches
+use the prior drafts. A fraction change needs at least two current
+split readings and four total supports from the same crop. Explicit
+commas and signs are never rewritten. For merged lines require an
+observed point, another decimal line and three agreeing suffixes.
+
+The independent pass interpolates the intact native grid without
+altering spacing or supplying any proposed characters. It checks both
+engines on two views; the original evidence gate never receives
+neighbor or reranked values. See `print-check/native-witness.json`
+and the post-scoring `print-check/paired-review.md` and JSON. Do not
+use scored files or the archival transcript as inputs for a blind read.

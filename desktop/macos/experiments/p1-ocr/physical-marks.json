@@ -1,0 +1,38 @@
+[
+  {
+    "source": "https://nvlpubs.nist.gov/nistpubs/jres/38/jresv38n5p465_A1b.pdf",
+    "sha256": "9d0aadb939ac0d86d6afe29c9631e95b184df13a54f02ad0d43295c54e13d35e",
+    "page": 6, "table": 2,
+    "regions": [
+      {"y": [259,496], "columns": [[209,255],[269,313]], "marks": [",",","], "rows": 16},
+      {"y": [578,703], "columns": [[210,257],[270,314]], "marks": [",",","], "rows": 9}
+    ]
+  },
+  {
+    "source": "https://nvlpubs.nist.gov/nistpubs/jres/14/jresv14n4p487_A1b.pdf",
+    "sha256": "0c46be542610ec68943a8b69d493dfdeee28cbe41bfe9ff7e35230c328c682af",
+    "page": 5, "table": 2,
+    "regions": [
+      {"y": [185,1024], "columns": [[171,254],[284,359]], "marks": [".","."], "rows": 50}
+    ]
+  },
+  {
+    "source": "https://nvlpubs.nist.gov/nistpubs/jres/041/jresv41n1p69_A1b.pdf",
+    "sha256": "7f989c61a0980632ff6de1c36d8ed060710de039763dd54f5843a5d39742d69a",
+    "page": 14, "table": 6,
+    "regions": [
+      {"y": [229,647], "columns": [[443,482],[492,531],[544,580]],
+       "marks": [",",",","....--........----....--..----"], "rows": 30}
+    ]
+  },
+  {
+    "source": "https://nvlpubs.nist.gov/nistpubs/jres/17/jresv17n3p401_A1b.pdf",
+    "sha256": "e10079105dc401701c4602b6fa51906b710d1492d3b869a4073500c0ec2fbb2d",
+    "page": 23, "table": 5, "holdout": true,
+    "regions": [
+      {"y": [315,350], "columns": [[210,241],[488,531],[607,655]], "marks": [".",",",","], "rows": 3},
+      {"y": [490,697], "columns": [[210,241],[488,531],[607,655]], "marks": [".",",",","], "rows": 15},
+      {"y": [749,784], "columns": [[210,241],[488,531],[607,655]], "marks": [".",",",","], "rows": 3}
+    ]
+  }
+]
