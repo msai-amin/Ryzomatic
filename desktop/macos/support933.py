@@ -27,7 +27,7 @@ from score928 import BASE,load,norm
 SCIENCE_MANIFEST = "93c83f3acf6e69f1bb6a3b0af6bec5492dff92b864d15bbaa8a1c1bb7bd8d8e7"
 
 
-def science():
+def science(count=200):
     archive = Path(".build/921/data/sciq.zip")
     if hashlib.sha256(archive.read_bytes()).hexdigest()!="7f3312f6ac6b09970b32942d106a8c44ec0dad46a0369f17d635aff8e348a87c":
         raise ValueError("Changed SciQ archive")
@@ -51,7 +51,7 @@ def science():
         questions.add(key(q))
         docs.add(doc)
         rows.append((dict(id=digest(q),question=q,answers=[dict(text=match[0])]),text,""))
-        if len(rows)==200:
+        if len(rows)==count:
             return rows
     raise ValueError("Insufficient fresh passages")
 

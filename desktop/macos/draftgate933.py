@@ -28,12 +28,16 @@ def nested(a,b):
     return bool(a and b and (" "+a+" " in " "+b+" " or " "+b+" " in " "+a+" "))
 
 
+def eligible(after,primary,peer,draft):
+    if not draft or not peer or min(primary["margin"],peer["margin"])<=0:
+        return False
+    pivot = norm(peer["span"])
+    return all(nested(pivot,norm(s)) for s in (draft,primary["span"],after))
+
+
 def rescore(p,before,after,primary,peer,draft):
     base = prior.rescore(p,before,after,primary,peer,draft)
-    if not draft or base>=.9 or not peer or min(primary["margin"],peer["margin"])<=0:
-        return base
-    pivot = norm(peer["span"])
-    if not all(nested(pivot,norm(s)) for s in (draft,primary["span"],after)):
+    if base>=.9 or not eligible(after,primary,peer,draft):
         return base
     # Trial only: transfer the smoothed exact-agreement likelihood ratio
     # to nested spans. The link cannot promote a lower-tier answer.

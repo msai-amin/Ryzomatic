@@ -4,6 +4,94 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: removing nested draft increases
+
+**Independent gains, failed retention. P1 blocked.** No desktop changes,
+promotion, new scientific model or relaxed gate. All 1,275 exact IDs,
+1,350 attempts, 1,470 correct refusals, 30 false accepts (10 consensus),
+1,380 literal traces and 787/803 high-confidence precision retained.
+
+The interval trial no longer applies an exact-agreement likelihood ratio
+to overlapping phrases. Start at the fallback score. For the eligible
+nested group below .9, reduce only when the score exceeds every source's
+upper estimate. One vote per document within each development source;
+use the largest Wilson-style upper bound (z=1.96, 86.5831% limit).
+This is a heuristic for fractional document votes, not an interval
+guarantee. No source identity, labels or IDs are used when scoring.
+The frozen draft gate is still evaluated as a separate comparator.
+
+| Eligible development | Documents | Exact | Grouped Brier, fallback to interval |
+| --- | ---: | ---: | ---: |
+| General | 35 | 280/377 | .18451 to .18361 |
+| Reference | 46 | 27/46 | .30561 to .30148 |
+| Narrative | 10 | 2/10 | .50019 to .49127 |
+
+Five folds grouped by document. All three grouped ECE checks also
+improved. Development and replay diagnostics informed design. These
+are not independent tests. No reserve labels entered fitting.
+
+### New generator validation
+
+288 local Qwen3 8B drafts on unique questions and passages. Reference:
+96 distinct SQuAD train articles with passages longer than the previous
+weak-answer screen allowed. Narrative: 96 long DuoRC test plots not
+in the earlier short-plot evaluation, using fixed leading windows.
+Both include 48 unanswerable questions. Science: the next 96 SciQ
+validation literal positives, not a multiple-choice or refusal test.
+These sources are held out from this calibration fit, not guaranteed
+unseen during model training. Do not tune on this reserve.
+
+| Reserve | Exact | ECE previous evidence to interval | Brier previous evidence to interval |
+| --- | ---: | ---: | ---: |
+| Reference | 37/48 | 8.988% to 8.046% | .11913 to .11355 |
+| Narrative | 14/48 | 32.369% to 26.968% | .31422 to .29883 |
+| Science | 82/96 | 8.161% to 7.296% | .09494 to .08893 |
+
+Both metrics also beat fallback on each reserve, but only 12/43, 1/23
+and 7/94 returned forecasts changed versus fallback. Paired resampling
+of returned documents (10,000 draws, seed 933) gave 95% Brier-difference
+percentile intervals including zero in all three. Narrative **fails**
+against guard (26.794%, .29722). Do not interpret point improvements
+as general calibration or accuracy gains.
+
+The previous 124 reference, 80 narrative and 200 literal science checks
+now pass against guard, fallback, transfer and the previous evidence
+trial. Both targeted weak sets pass against guard and fallback. Four of
+six older generator batches (0 through 3) fail at least one comparison.
+
+### Replay blocker
+
+Removed all 363 extra draft-gate increases. Of these, 180 scores also
+decreased versus fallback. The same pattern has 319/363 exact on replay
+(87.9%) but only 280/377 on general development (74.3%), despite similar
+fallback means (83.7% and 84.0%). More clipping cannot correct this.
+
+| Pro replay | ECE | Brier |
+| --- | ---: | ---: |
+| Previous evidence trial | .662% | .062797 |
+| Fallback | 1.971% | .063847 |
+| Interval | 2.288% | .063963 |
+
+The fallback sum of predicted probabilities is 27.205 below actual
+exact hits on 1,380 returns. ECE is at least the absolute mean residual,
+so **no decrease-only change from fallback can pass 1.5%**. To match
+the previous evidence ECE requires at least 18.07 additional expected
+hits over fallback. Seek independently validated positive evidence of
+correct boundaries; do not use the replay deficit to set a bonus.
+
+### Reproduction
+
+Use the local pinned caches described below. On a fresh reserve cache
+run `reserve933.py collect` then `reserve933.py paired`. Run
+`interval933.py --fit` for grouped development, `--drafts` for all
+generator comparisons and replay, or `--checkpoint` for the full check.
+This run tested components separately: `--verify-replay` matched all
+505 eligible literal answers and forecasts, and the direct reserve
+rerun matched all 288 predictions (`--verify-reserve`). All five
+reader-only checks passed with the unchanged missing-draft fallback.
+Standard `candidate933.py std --check` passed. The combined gate and
+replay command must exit nonzero for the reported regressions.
+
 ## P0: sentence evidence calibration
 
 **Replay passes. P1 remains blocked. No desktop or model promotion.**

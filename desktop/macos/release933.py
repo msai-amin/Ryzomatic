@@ -84,7 +84,7 @@ def trial_retention(ed,trial,candidate,gate,*,recovered=False):
 def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, conditioned=False,
             recovery=False, scope=False, document=False, anchor=False, consistency=False, guard=False,
             focus=False,boundary=False,revision=None):
-    if revision is not None and (not boundary or revision not in ("aligned","constituent","transfer","fallback","blend","ceiling","support")):
+    if revision is not None and (not boundary or revision not in ("aligned","constituent","transfer","fallback","blend","ceiling","support","interval")):
         raise ValueError("Unknown boundary revision")
     if boundary and not focus:
         raise ValueError("Boundary requires focus comparison")
@@ -199,6 +199,8 @@ def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, c
     if review:
         if recovery:
             trial_retention(ed,rows(root/f"review-{ed}.csv"),new,gate)
+            # Both evidence trials inherit the complete support checkpoint.
+            evidence = revision in ("support","interval")
             baselines = [
                 (scope,"recovery","6685779896b427e0f7a08ea284ea827c51f5c3c7cbe81f77fb1fb220ed15b6d7"),
                 (document,"scope","a3376e5302494ead6fde7693b35bef5dc3114067eb60d177ba3a7bb74b4eb979"),
@@ -208,12 +210,13 @@ def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, c
                 (focus,"guard","7bb1faf66cc654d525762249a36292afb801501f3a3839de3c24b832557b94cc"),
                 (boundary,"focus","19d2e556de05179a1414d34dbd01dd25ea21f87a4ce526eeb1b6ed860528f418"),
                 (revision,"boundary","bac9416c3c1fe400db720e845277f704d498eb5c744ad751cd124b2a11528cd6"),
-                (revision in ("constituent","transfer","fallback","blend","ceiling","support"),"aligned","3f9875c97e81eba12b53b054e7c571bd03e05680cc2be8094ca3eeaf4ae32f83"),
-                (revision in ("transfer","fallback","blend","ceiling","support"),"constituent","7d1a6b26132e8b995498e593b3f62bb5f190023595d4a983e886203d403db11b"),
-                (revision in ("blend","ceiling","support"),"transfer","31d6fa15a904b3d645960f8b99667c49bed15e3ef758d9455f711f8fec681e7c"),
-                (revision in ("ceiling","support"),"fallback","0e25b8ea06252df956fb22bb729019db4b5268cc16c1b902315a8de348865076"),
-                (revision=="support","blend","1d7966038103e267d42f26fffa3c6aa179768b5e3bd5aa4ccfac30a59e651f50"),
-                (revision=="support","ceiling","82662e00967397c5e101f8286080ad2a67b3b2a02f41d55c97c55eb6015f98da"),
+                (evidence or revision in ("constituent","transfer","fallback","blend","ceiling"),"aligned","3f9875c97e81eba12b53b054e7c571bd03e05680cc2be8094ca3eeaf4ae32f83"),
+                (evidence or revision in ("transfer","fallback","blend","ceiling"),"constituent","7d1a6b26132e8b995498e593b3f62bb5f190023595d4a983e886203d403db11b"),
+                (evidence or revision in ("blend","ceiling"),"transfer","31d6fa15a904b3d645960f8b99667c49bed15e3ef758d9455f711f8fec681e7c"),
+                (evidence or revision=="ceiling","fallback","0e25b8ea06252df956fb22bb729019db4b5268cc16c1b902315a8de348865076"),
+                (evidence,"blend","1d7966038103e267d42f26fffa3c6aa179768b5e3bd5aa4ccfac30a59e651f50"),
+                (evidence,"ceiling","82662e00967397c5e101f8286080ad2a67b3b2a02f41d55c97c55eb6015f98da"),
+                (revision=="interval","support","6f4624f0f5f61f8f22c2d4a0b54b3e179121a83518aff5739f0a7c4855817f43"),
             ]
             for required,label,digest in baselines:
                 if not required:

@@ -170,7 +170,11 @@ def train():
     return fit(rows),candidate<=baseline
 
 
-def adjusted(results,features,model):
+def paired_score(p,q,x,model):
+    return forecast(q,x,model)
+
+
+def adjusted(results,features,model,score=paired_score):
     new = []
     for guard,low,high in zip(*results,strict=True):
         if guard["id"]!=low["id"]:
@@ -181,11 +185,13 @@ def adjusted(results,features,model):
             raise ValueError("Missing evidence for draft-gate lift")
         if x is not None and (not low["answer"] or p>=.9):
             raise ValueError("Unexpected evidence for protected decision")
-        new.append(dict(high,confidence=forecast(q,x,model)))
+        new.append(dict(high,confidence=score(p,q,x,model)))
     return new
 
 
-def replay(model):
+def replay(model,*,revision="support",score=paired_score):
+    if revision not in ("support","interval"):
+        raise ValueError("Unknown evidence trial")
     inputs = []
     for name,pin in (
         ("fallback","0e25b8ea06252df956fb22bb729019db4b5268cc16c1b902315a8de348865076"),
@@ -195,7 +201,7 @@ def replay(model):
             raise ValueError("Changed replay forecasts")
         inputs.append(release933.rows(source))
     evidence = cache("926")
-    out = ROOT/"support-pro.csv"
+    out = ROOT/f"{revision}-pro.csv"
     changes = 0
     with out.with_suffix(".tmp").open("w",newline="") as f:
         writer = csv.DictWriter(f,fieldnames=list(inputs[0][0]),lineterminator="\n")
@@ -207,7 +213,7 @@ def replay(model):
                 raise ValueError("Missing replay evidence")
             if row and (low["refused"]!="0" or not math.isclose(p,row["p"],abs_tol=1e-9)):
                 raise ValueError("Mismatched replay evidence")
-            value = forecast(q,row["x"] if row else None,model)
+            value = score(p,q,row["x"] if row else None,model)
             changes += value!=q
             writer.writerow(dict(high,confidence=value))
         if evidence:
@@ -216,19 +222,23 @@ def replay(model):
     print("Replay forecasts changed from draft gate",changes)
     return release933.compare("pro","933","933",p0=True,review=True,recovery=True,
                               scope=True,document=True,anchor=True,consistency=True,guard=True,
-                              focus=True,boundary=True,revision="support")
+                              focus=True,boundary=True,revision=revision)
 
 
-def verify_replay(model):
+def verify_replay(model,*,trial=None):
     # The replay CSV has outcome flags but no literal spans. Independently
     # check the trial reader path against the frozen answer fingerprints.
     v,predict = weak933.engine()
     evidence = cache("926")
-    scores = {r["id"]:float(r["confidence"]) for r in release933.rows(ROOT/"support-pro.csv")}
+    file = "support-pro.csv" if trial is None else "interval-pro.csv"
+    scores = {r["id"]:float(r["confidence"]) for r in release933.rows(ROOT/file)}
     count = 0
     for k,q,text,title,draft,a,b,_,_ in frozen("926"):
         old = predict(q,text,title,a,b,draft,draftgate933)
-        new = calibrated(old,v,q,text,draft,a,b,model)
+        if trial is None:
+            new = calibrated(old,v,q,text,draft,a,b,model)
+        else:
+            new = predict(q,text,title,a,b,draft,trial)
         if (digest(new["answer"])!=evidence.pop(k)["answer"]
                 or new!=dict(old,confidence=scores[k])):
             raise ValueError("Live Pro result does not match paired replay")
@@ -264,13 +274,17 @@ def check(model):
         ok = ceiling933.compare_targeted(results[:2],new)
         print("result targeted",domain,ok)
         passed &= ok
+    passed &= evaluate("science",*science_results(),model)
+    return passed
+
+
+def science_results():
     results,rows = blend933.checked(ROOT/"support-science-results.json",
         "28eaeb98bef3b6c4d998910d865f19f9c6ae52f37c7f69b3e7d87d57da88451e")
     features = {r["id"]:r for r in rows}
     if len(features)!=len(rows) or len({r["id"] for r in results[0]})!=200:
         raise ValueError("Incomplete or duplicate science data")
-    passed &= evaluate("science",results,features,model)
-    return passed
+    return results,features
 
 
 if __name__=="__main__":
