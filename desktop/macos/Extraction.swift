@@ -32,7 +32,8 @@ struct PaperTableSeries: Encodable {
         guard let left = centers.first, let right = centers.last, right > left else { return false }
         for part in parts {
             guard let grid = part.grid, grid.header == first.header,
-                  grid.merged == nil, grid.rows.dropFirst().allSatisfy({ $0[0] != nil }) else { return false }
+                  grid.numericOnly != true, grid.merged == nil,
+                  grid.rows.dropFirst().allSatisfy({ $0[0] != nil }) else { return false }
             let positions = grid.rows[0].compactMap { $0?.rect.midX }
             guard let start = positions.first, let end = positions.last, end > start,
                   centers.count == positions.count,
@@ -85,6 +86,32 @@ struct PaperTableSeries: Encodable {
 }
 
 enum Extraction {
+    struct Anchor: Codable {
+        let id, kind: String
+        let start, length: Int
+        let box: CitationOrigin.Box
+    }
+
+    static func anchors(_ sheet: PaperPage, book: UUID) -> [Anchor] {
+        var output: [Anchor] = []
+        func add(_ span: PaperSpan, _ kind: String) {
+            guard let id = span.evidence(book:book,page:sheet,section:kind).anchorID else { return }
+            output.append(Anchor(id:id,kind:kind,start:span.start,length:span.range.length,box:span.box))
+        }
+        for span in sheet.blocks { add(span,"passage") }
+        for table in sheet.tables {
+            for group in table.groups ?? [] { add(group.title,"group") }
+            for span in table.rows.joined().compactMap({$0}) { add(span,"cell") }
+        }
+        for item in sheet.figures { add(item.caption,"figure") }
+        for label in sheet.axisLabels ?? [] { add(label,"axis") }
+        for eq in sheet.equations ?? [] {
+            add(eq.source,eq.imageOnly ? "number" : "equation")
+            if let tag = eq.marker { add(tag,"number") }
+        }
+        return output
+    }
+
     static func classify(_ text: String) -> String {
         let sample = text.prefix(6000).lowercased()
         if sample.contains("systematic review") || sample.contains("meta-analysis") { return "Evidence synthesis" }
@@ -108,7 +135,7 @@ enum Extraction {
             return "\"" + prefix + value.replacingOccurrences(of: "\"", with: "\"\"") + "\""
         }.joined(separator: ",")
     }
-    static func process(_ book: Book, library: Library, output: URL) throws -> String {
+    static func process(_ book: Book, library: Library, output: URL, restored: Bool = false) async throws -> String {
         let doc = try library.read(book)
         let digest = try Maintenance.hash(library.file(book))
         let folder = output.appendingPathComponent(book.id.uuidString)
@@ -118,10 +145,11 @@ enum Extraction {
         var section = "Body"
         var markdown = "# " + book.title + "\n"
         for n in 0..<doc.pageCount {
+            guard let page = doc.page(at:n) else { throw LocalError("Unreadable page \(n+1).") }
+            let hints = await TableGeometry.hints(page)
             try autoreleasepool {
-                guard let page = doc.page(at:n) else { throw LocalError("Unreadable page \(n+1).") }
                 let base = folder.appendingPathComponent("page-\(n+1)")
-                let sheet = try PaperPage.read(page,number:n,digest:digest,section:&section)
+                let sheet = try PaperPage.read(page,number:n,digest:digest,section:&section,hints:hints)
                 let part = PaperTableSeries.Part(sheet)
                 let appended = part.map { series?.append($0,digest:digest) == true } ?? false
                 if !appended {
@@ -132,6 +160,8 @@ enum Extraction {
                 else { try (page.string ?? "").write(to:base.appendingPathExtension("original.txt"),atomically:true,encoding:.utf8) }
                 if kind == "Unclassified" { kind = classify(sheet.markdown) }
                 try JSONEncoder().encode(sheet).write(to:base.appendingPathExtension("json"),options:.atomic)
+                try JSONEncoder().encode(anchors(sheet,book:book.id))
+                    .write(to:base.appendingPathExtension("anchors.json"),options:.atomic)
                 markdown += "\n\n" + sheet.markdown
                 var csv = sheet.tables.map(\.csv)
                 var body = sheet.blocks.map(\.text)
@@ -145,6 +175,10 @@ enum Extraction {
                     try Task.checkCancellation()
                     let path = folder.appendingPathComponent("page-\(n+1)-equation-\(i+1).png")
                     try equation.crop.png(page).write(to:path,options:.atomic)
+                    if !sheet.scanned && !restored, let draft = equation.latex {
+                        try draft.write(to:path.deletingPathExtension().appendingPathExtension("tex"),
+                                        atomically:true,encoding:.utf8)
+                    }
                     equations += 1
                 }
                 for fig in sheet.figures {
@@ -166,7 +200,7 @@ enum Extraction {
 }
 
 extension Research {
-    func extract(_ book: Book, library: Library, output: URL) throws -> String {
-        try Extraction.process(book, library: library, output: output)
+    func extract(_ book: Book, library: Library, output: URL) async throws -> String {
+        try await Extraction.process(book, library: library, output: output)
     }
 }

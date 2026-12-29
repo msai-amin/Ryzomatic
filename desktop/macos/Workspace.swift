@@ -1,4 +1,5 @@
 import PDFKit
+import CryptoKit
 
 // Each folded UTF-16 unit points back to its complete original grapheme.
 struct CitationText {
@@ -102,9 +103,57 @@ struct Evidence: Codable, Hashable {
         return CitationText(text).unique(quote)
     }
 
+    // Offsets vary with PDFKit's reading order. Keep the page, exact quote
+    // and physical position in the identity, not the current stream offset.
+    var anchorID: String? {
+        guard let origin, !origin.digest.isEmpty, !origin.boxes.isEmpty, !quote.isEmpty else { return nil }
+        var coordinates: [Int64] = []
+        for box in origin.boxes {
+            for value in [box.x,box.y,box.width,box.height] {
+                guard let rounded = Int64(exactly:(value*100).rounded()) else { return nil }
+                coordinates.append(rounded)
+            }
+        }
+        guard let input = try? JSONEncoder().encode([origin.digest,String(page),origin.method,
+            coordinates.map(String.init).joined(separator:","),Data(quote.utf8).base64EncodedString()]) else { return nil }
+        return SHA256.hash(data:input).map { String(format:"%02x",$0) }.joined()
+    }
+
+    func locate(on pdf: PDFPage) -> NSRange? {
+        guard !scanned, let text = pdf.string, !quote.isEmpty else { return nil }
+        let initial = locate(in:text)
+        guard let origin, origin.method == "PDFKit", origin.boxes.count == 1,
+              let box = origin.boxes.first?.rect, !box.isEmpty else { return initial }
+        let raw = text as NSString
+        func matches(_ range: NSRange) -> Bool {
+            guard let selection = pdf.selection(for:range) else { return false }
+            let area = selection.bounds(for:pdf)
+            let common = area.intersection(box)
+            return !area.isEmpty && !common.isEmpty &&
+                common.width*common.height >= area.width*area.height*0.75
+        }
+        // A stale offset may still hit a different copy of the same value.
+        // Even then, accept only one literal occurrence inside this box.
+        var hit: NSRange?
+        var pos = 0, count = 0
+        while pos < raw.length {
+            let range = raw.range(of:quote,options:.literal,range:NSRange(location:pos,length:raw.length-pos))
+            if range.location == NSNotFound { break }
+            count += 1
+            guard count <= 512 else { return nil }
+            if matches(range) {
+                guard hit == nil else { return nil }
+                hit = range
+            }
+            pos = range.location+1
+        }
+        if count == 0, let initial, matches(initial) { return initial }
+        return hit
+    }
+
     func selection(on page: PDFPage, range: NSRange) -> PDFSelection? {
         guard let raw = page.string as NSString?, range.location >= 0, range.length > 0,
-              range.location <= raw.length - range.length, locate(in: raw as String) == range else { return nil }
+              range.location <= raw.length - range.length, locate(on:page) == range else { return nil }
         let excerpt = raw.substring(with:range)
         if let offset, offset != range.location, let boxes = origin?.boxes, !boxes.isEmpty {
             // A changed extraction order may move the UTF-16 range. Verify
@@ -366,7 +415,7 @@ struct Highlight: Identifiable, Codable, Hashable {
     }
     func draw(in doc: PDFDocument) -> [PDFAnnotation] {
         guard !source.scanned, let page = doc.page(at: source.page),
-              let range = source.locate(in: page.string ?? ""), let selection = source.selection(on:page,range:range) else { return [] }
+              let range = source.locate(on:page), let selection = source.selection(on:page,range:range) else { return [] }
         return selection.selectionsByLine().map { line in
             let mark = PDFAnnotation(bounds: line.bounds(for: page), forType: .highlight, withProperties: nil)
             mark.color = ink.color.withAlphaComponent(0.45)

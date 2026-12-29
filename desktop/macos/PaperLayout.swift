@@ -26,6 +26,7 @@ struct PaperGrid: Codable, Hashable, Sendable {
     let rows: [[PaperSpan?]]
     var merged: [Int:Int]? = nil // Source offset to column span
     var groups: [ColumnGroup]? = nil
+    var numericOnly: Bool? = nil
     func visibleColumns(in row: Int) -> [Int] {
         var next = 0
         return rows[row].indices.filter { i in
@@ -35,6 +36,7 @@ struct PaperGrid: Codable, Hashable, Sendable {
         }
     }
     var header: [String] {
+        if numericOnly == true { return rows[0].indices.map { "Column \($0+1)" } }
         var names = rows[0].map { $0?.text ?? "" }
         for group in groups ?? [] {
             for i in names.indices where i >= group.first && i - group.first < group.count {
@@ -58,7 +60,7 @@ struct PaperGrid: Codable, Hashable, Sendable {
         return lines.joined(separator: "\n")
     }
     func label(for cell: PaperSpan) -> String? {
-        guard merged?[cell.start] == nil else { return nil }
+        guard numericOnly != true, merged?[cell.start] == nil else { return nil }
         let names = header
         for row in rows.dropFirst() {
             guard let i = row.firstIndex(of: cell), i > 0, let name = row.first ?? nil,
@@ -68,7 +70,8 @@ struct PaperGrid: Codable, Hashable, Sendable {
         return nil
     }
     var indexedCells: [CitationOrigin.Cell] {
-        rows.dropFirst().flatMap { row in
+        guard numericOnly != true else { return [] }
+        return rows.dropFirst().flatMap { row in
             row.compactMap { item -> CitationOrigin.Cell? in
                 guard let item, let label = label(for:item) else { return nil }
                 return CitationOrigin.Cell(span:item,label:label)
@@ -99,6 +102,104 @@ struct PaperGrid: Codable, Hashable, Sendable {
 }
 
 enum TableGeometry {
+    struct Hint: Sendable {
+        let row, column: Int
+        let text: String
+        let rect: CGRect
+    }
+
+    // Use newer Vision table topology only as a hint. Do not replace the
+    // original OCR text with the result of a different recognition request.
+    static func hints(_ page: PDFPage, forceOCR: Bool = false) async -> [[Hint]] {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0,*), !Task.isCancelled, page.rotation == 0,
+           forceOCR || (page.string ?? "").trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
+            let frame = page.bounds(for:.cropBox)
+            let scale = 2600/max(1,frame.width,frame.height)
+            let thumb = page.thumbnail(of:CGSize(width:frame.width*scale,height:frame.height*scale),for:.cropBox)
+            guard let image = thumb.cgImage(forProposedRect:nil,context:nil,hints:nil),
+                  let observations = try? await RecognizeDocumentsRequest().perform(on:image) else { return [] }
+            var output: [[Hint]] = []
+            for table in observations.flatMap({ $0.document.tables }) {
+                guard (3...300).contains(table.rows.count), (2...32).contains(table.columns.count) else { continue }
+                var cells: [Hint] = []
+                for row in table.rows {
+                    for cell in row where cell.rowRange.count == 1 && cell.columnRange.count == 1 {
+                        let text = cell.content.text.transcript.trimmingCharacters(in:.whitespacesAndNewlines)
+                        guard !text.isEmpty, text.count <= 80 else { continue }
+                        let rect = cell.content.boundingRegion.boundingBox.cgRect
+                            .applying(CGAffineTransform(scaleX:frame.width,y:frame.height))
+                            .offsetBy(dx:frame.minX,dy:frame.minY)
+                        guard !rect.isEmpty else { continue }
+                        cells.append(Hint(row:cell.rowRange.lowerBound,column:cell.columnRange.lowerBound,
+                                          text:text,rect:rect))
+                    }
+                }
+                if !cells.isEmpty { output.append(cells) }
+            }
+            return output
+        }
+        #endif
+        return []
+    }
+
+    static func verified(_ hints: [[Hint]], scan: Research.Scan, excluding grids: [PaperGrid]) -> [PaperGrid] {
+        let raw = scan.text as NSString
+        var occupied = IndexSet()
+        for grid in grids {
+            for span in grid.rows.joined().compactMap({ $0 }) {
+                occupied.insert(integersIn:span.start..<span.end)
+            }
+        }
+        var result: [PaperGrid] = []
+        for table in hints {
+            guard let lastRow = table.map(\.row).max(), let lastCol = table.map(\.column).max(),
+                  (2..<300).contains(lastRow), (1..<32).contains(lastCol) else { continue }
+            var rows = Array(repeating:Array<PaperSpan?>(repeating:nil,count:lastCol+1),count:lastRow+1)
+            var claimed = IndexSet(), matches = 0
+            var duplicates = Set<Int>()
+            for cell in table {
+                var hits = scan.tokens.filter { span in
+                    guard span.text.utf16.elementsEqual(cell.text.utf16) else { return false }
+                    let overlap = cell.rect.intersection(span.rect)
+                    return !overlap.isEmpty && overlap.width*overlap.height >= span.rect.width*span.rect.height*0.5
+                }
+                if hits.isEmpty {
+                    // A single OCR observation may span an entire row. Match
+                    // only unique, complete tokens in the same physical line.
+                    for (range,box,_) in scan.lines where box.rect.contains(CGPoint(x:cell.rect.midX,y:cell.rect.midY)) {
+                        let line = raw.substring(with:range)
+                        let units = line.matches(of:#/\S+/#).filter { $0.output == cell.text }
+                        if units.count == 1, let unit = units.first {
+                            let offset = NSRange(unit.range,in:line).location+range.location
+                            hits.append(PaperSpan(text:cell.text,start:offset,box:.init(cell.rect)))
+                        } else if line == cell.text {
+                            hits.append(PaperSpan(text:line,start:range.location,box:box))
+                        }
+                    }
+                }
+                guard hits.count == 1, let span = hits.first,
+                      raw.substring(with:span.range).utf16.elementsEqual(cell.text.utf16) else { continue }
+                let extent = span.start..<span.end
+                guard !claimed.intersects(integersIn:extent) else { continue }
+                claimed.insert(integersIn:extent)
+                matches += 1
+                if occupied.intersects(integersIn:extent) { duplicates.insert(cell.row) }
+                rows[cell.row][cell.column] = span
+            }
+            guard matches*2 >= table.count else { continue }
+            for segment in rows.indices.split(whereSeparator:duplicates.contains) {
+                var panel = segment.map { rows[$0] }
+                guard panel.filter({ $0.compactMap({$0}).count >= 2 }).count >= 3,
+                      panel.joined().filter({ $0?.text.contains(where:\.isNumber) == true }).count >= 4 else { continue }
+                for span in panel.joined().compactMap({ $0 }) { occupied.insert(integersIn:span.start..<span.end) }
+                panel.insert(Array(repeating:nil,count:lastCol+1),at:0)
+                result.append(PaperGrid(rows:panel,numericOnly:true))
+            }
+        }
+        return result
+    }
+
     // Vision produces boxes in page coordinates. PDFKit may combine a row into one
     // line or return each cell as its own line. Regroup words by physical baseline.
     static func ocrTokens(_ line: PaperSpan, bounds: (Range<String.Index>) -> CGRect?) -> [PaperSpan] {
@@ -164,6 +265,75 @@ enum TableGeometry {
             } else { tables.append(grid) }
         }
         return (tables,axes,rows)
+    }
+
+    // Recover numeric observations without assuming that a line above them
+    // is a verified header. Column positions must recur on distinct baselines.
+    static func numericPanels(_ bands: [[PaperSpan]], excluding tables: [PaperGrid]) -> [PaperGrid] {
+        let taken = Set(tables.flatMap { $0.rows.joined().compactMap { $0?.start } })
+        var result: [PaperGrid] = [], run: [[PaperSpan]] = []
+        func flush() {
+            defer { run.removeAll(keepingCapacity:true) }
+            guard run.count >= 3 else { return }
+            // Infer column gutters from the union of all rows, not just
+            // the longest one. Some panels have no fully populated row.
+            var columns: [CGRect] = []
+            for item in run.joined().sorted(by:{ $0.rect.minX < $1.rect.minX }) {
+                if let last = columns.last, last.maxX >= item.rect.minX {
+                    columns[columns.count-1] = last.union(item.rect)
+                } else { columns.append(item.rect) }
+            }
+            guard (3...32).contains(columns.count) else { return }
+            var rows: [[PaperSpan?]] = []
+            var hits = Array(repeating:0,count:columns.count)
+            for band in run {
+                var row = [PaperSpan?](repeating:nil,count:columns.count)
+                for span in band {
+                    guard let col = columns.firstIndex(where:{ $0.contains(span.rect) }), row[col] == nil else { return }
+                    row[col] = span
+                    hits[col] += 1
+                }
+                rows.append(row)
+            }
+            guard hits.reduce(0,+)*10 >= rows.count*columns.count*6 else { return }
+            let sparse = hits.indices.filter { hits[$0] < 2 }
+            if let i = sparse.first {
+                guard columns.count >= 6, sparse.count == 1, i > 0, i+1 < hits.count,
+                      hits[i-1] >= 3, hits[i+1] >= 3 else { return }
+            }
+            rows.insert(Array(repeating:nil,count:columns.count),at:0)
+            result.append(PaperGrid(rows:rows,numericOnly:true))
+        }
+        var pending: [PaperSpan] = []
+        func accept(_ numeric: [PaperSpan]) {
+            guard numeric.count >= 2 else { flush(); return }
+            if let prior = run.last?.first, let current = numeric.first,
+               prior.rect.midY-current.rect.midY > max(prior.rect.height,current.rect.height)*2.5 { flush() }
+            run.append(numeric)
+        }
+        for band in bands {
+            let numeric = band.filter { span in
+                !taken.contains(span.start) && span.text.count <= 24 &&
+                    span.text.wholeMatch(of:#/[+−-]?(?:\d+(?:[.,] ?\d+)*|[.,]\d+)(?:%|_?\.?|−|-)?/#) != nil
+            }
+            guard !numeric.isEmpty, numeric.count*2 >= band.count,
+                  zip(numeric,numeric.dropFirst()).allSatisfy({ $0.rect.maxX < $1.rect.minX }) else {
+                if !pending.isEmpty { accept(pending); pending = [] }
+                flush()
+                continue
+            }
+            // A slightly tilted line can cross multiple baseline bands.
+            if let last = pending.last?.rect, let next = numeric.first?.rect,
+               last.maxX < next.minX, abs(last.midY-next.midY) < max(last.height,next.height)*0.6 {
+                pending += numeric
+            } else {
+                if !pending.isEmpty { accept(pending) }
+                pending = numeric
+            }
+        }
+        if !pending.isEmpty { accept(pending) }
+        flush()
+        return result
     }
 
     // A repeated first metric anchors groups of potentially different widths.
@@ -296,6 +466,94 @@ struct PaperFigure: Codable, Sendable {
     }
 }
 
+// Emit only known mathematical tokens. Never pass through TeX commands,
+// comments, delimiters or file-supplied control sequences.
+enum PaperMath {
+    private static let symbols: [Character:String] = [
+        "α":"alpha","β":"beta","γ":"gamma","δ":"delta","ε":"epsilon","ζ":"zeta",
+        "η":"eta","θ":"theta","ι":"iota","κ":"kappa","λ":"lambda","μ":"mu",
+        "ν":"nu","ξ":"xi","π":"pi","ρ":"rho","σ":"sigma","τ":"tau","υ":"upsilon",
+        "φ":"phi","χ":"chi","ψ":"psi","ω":"omega","Γ":"Gamma","Δ":"Delta",
+        "Θ":"Theta","Λ":"Lambda","Ξ":"Xi","Π":"Pi","Σ":"Sigma","Φ":"Phi",
+        "Ψ":"Psi","Ω":"Omega","∑":"sum","∏":"prod","∫":"int","∂":"partial",
+        "∇":"nabla","∞":"infty","±":"pm","∓":"mp","×":"times","·":"cdot",
+        "≤":"leq","≥":"geq","≠":"neq","≃":"simeq","≈":"approx","∝":"propto",
+        "≡":"equiv","→":"to","∈":"in","∮":"oint","∼":"sim"
+    ]
+    private static let upper = Array("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ")
+    private static let lower = Array("₀₁₂₃₄₅₆₇₈₉₊₋")
+    private static let digits = Array("0123456789+-n")
+
+    static func latex(_ text: String) -> String? {
+        let value = text.trimmingCharacters(in:.whitespaces)
+        guard PaperEquation.relation(value), !value.contains(where:{ "\\{}$%#&~".contains($0) }),
+              !"+−-*/=^_".contains(value.last ?? "=") else { return nil }
+        var chars = value[...], stack: [Character] = [], result = ""
+        let functions = ["sin","cos","tan","log","ln","exp","sinh","cosh","tanh","lim","max","min"]
+        while let c = chars.popFirst() {
+            if c.isWhitespace { continue }
+            if let name = symbols[c] {
+                result += "\\"+name+" "
+            } else if upper.contains(c) || lower.contains(c) {
+                guard !result.isEmpty else { return nil }
+                let set = upper.contains(c) ? upper : lower
+                var part = String(digits[set.firstIndex(of:c)!])
+                while let next = chars.first, let index = set.firstIndex(of:next) {
+                    part.append(digits[index])
+                    chars.removeFirst()
+                }
+                result += (set == upper ? "^{" : "_{") + part + "}"
+            } else if c == "^" || c == "_" {
+                guard let next = chars.first, !result.isEmpty else { return nil }
+                if next == "(" {
+                    chars.removeFirst()
+                    stack.append("}")
+                    result += String(c)+"{"
+                } else if next.isASCII && (next.isLetter || next.isNumber) {
+                    let arg = next.isNumber ? chars.prefix(while:\.isNumber) : chars.prefix(1)
+                    guard arg.allSatisfy(\.isASCII) else { return nil }
+                    result += String(c)+"{"+arg+"}"
+                    chars.removeFirst(arg.count)
+                } else { return nil }
+            } else if c == "√" {
+                if chars.first == "(" {
+                    chars.removeFirst()
+                    stack.append("}")
+                    result += "\\sqrt{"
+                } else if let next = chars.popFirst(), next.isASCII && (next.isLetter || next.isNumber) {
+                    guard chars.first?.isNumber != true else { return nil }
+                    result += "\\sqrt{"+String(next)+"}"
+                } else { return nil }
+            } else if c == "(" || c == "[" {
+                stack.append(c == "(" ? ")" : "]")
+                result.append(c)
+            } else if c == ")" || c == "]" {
+                guard let close = stack.popLast(), close == c || (close == "}" && c == ")") else { return nil }
+                result.append(close)
+            } else if c.isASCII && c.isLetter {
+                let word = chars.prefix { $0.isASCII && $0.isLetter }
+                let name = String(c)+word
+                if functions.contains(name) {
+                    result += "\\"+name+" "
+                    chars.removeFirst(word.count)
+                } else { result.append(c) }
+            } else if (c.isASCII && c.isNumber) || "=<>!+-*/,.:|'".contains(c) {
+                result.append(c)
+            } else if c == "−" { result.append("-") }
+            else if c == "′" { result.append("'") }
+            else { return nil }
+        }
+        guard stack.isEmpty else { return nil }
+        // A single quotient with explicit grouping is unambiguous. Keep
+        // other slashes inline rather than inventing a denominator.
+        let formula = result.trimmingCharacters(in:.whitespaces)
+        if let ratio = formula.wholeMatch(of:#/([^=]+)=\(([^()/=]+)\)\/\(([^()/=]+)\)/#) {
+            return "\(ratio.1)=\\frac{\(ratio.2)}{\(ratio.3)}"
+        }
+        return formula
+    }
+}
+
 struct PaperEquation: Codable, Sendable {
     let source: PaperSpan
     let number: String?
@@ -303,6 +561,14 @@ struct PaperEquation: Codable, Sendable {
     let region: CitationOrigin.Box
     let imageOnly: Bool
     var alternate: String?
+    var latex: String?
+    var expression: String {
+        guard !imageOnly else { return "" }
+        if number != nil, marker == nil {
+            return source.text.replacing(#/\s+\(\s*[0-9]+(?:\.[0-9]+)?[a-z]?\s*\)$/#,with:"")
+        }
+        return source.text
+    }
     var crop: PaperFigure { PaperFigure(caption:source,region:region) }
 
     // Independent character recognition can disagree about case or signs.
@@ -367,7 +633,8 @@ struct PaperEquation: Codable, Sendable {
             let rect = marker.map { line.rect.union($0.rect) } ?? line.rect
             let region = rect.insetBy(dx:-6,dy:-max(6,line.rect.height*0.85)).intersection(frame)
             guard !region.isEmpty else { continue }
-            results.append(PaperEquation(source:line,number:number,marker:marker,region:.init(region),imageOnly:false))
+            results.append(PaperEquation(source:line,number:number,marker:marker,region:.init(region),
+                                         imageOnly:false,latex:PaperMath.latex(expression)))
         }
         // Fraction bars and stacked scripts sometimes disappear entirely
         // from OCR. Keep only a source-image lead near a confirmed sequence,
@@ -437,7 +704,7 @@ struct PaperPage: Codable, Sendable {
     var tableCaptions: [PaperTableCaption]? = nil
 
     static func read(_ page: PDFPage, number: Int, digest: String, section: inout String,
-                     forceOCR: Bool = false) throws -> PaperPage {
+                     forceOCR: Bool = false, hints: [[TableGeometry.Hint]] = []) throws -> PaperPage {
         try Task.checkCancellation()
         let raw = page.string ?? ""
         let scan = forceOCR || raw.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
@@ -446,7 +713,12 @@ struct PaperPage: Codable, Sendable {
         let source = text as NSString
         let frame = page.bounds(for:.cropBox)
         let tokens = TableGeometry.tokens(page,text:text,ocr:ocr?.tokens)
-        let (tables,axes,bands) = TableGeometry.layout(tokens,source:text)
+        let (structured,axes,bands) = TableGeometry.layout(tokens,source:text)
+        var tables = structured
+        if let ocr {
+            tables += TableGeometry.numericPanels(bands,excluding:tables)
+            tables += TableGeometry.verified(hints,scan:ocr,excluding:tables)
+        }
         var occupied: [Int:Int] = [:]
         for (index, grid) in tables.enumerated() {
             for group in grid.groups ?? [] { occupied[group.title.start] = index }
@@ -485,7 +757,9 @@ struct PaperPage: Codable, Sendable {
                 if let grid = occupied[span.start] {
                     if emitted.insert(grid).inserted { lines.append("\n"+tables[grid].markdown+"\n") }
                     merge = false
-                    continue
+                    // A partial numeric panel must not swallow adjacent text.
+                    if tables[grid].numericOnly != true ||
+                       tables[grid].rows.joined().contains(where:{ $0?.range == span.range }) { continue }
                 }
                 if !isFigure && !rect.isEmpty { displayLines.append(span) }
                 if isFigure, !rect.isEmpty, page.rotation == 0 {
@@ -534,6 +808,7 @@ struct PaperPage: Codable, Sendable {
             for i in equations.indices.prefix(16) {
                 try Task.checkCancellation()
                 equations[i].alternate = try? equations[i].secondReading(page)
+                if equations[i].alternate != nil { equations[i].latex = nil }
             }
         }
         let captions = PaperTableCaption.find(displayLines)

@@ -1131,8 +1131,8 @@ struct Reader: View {
     }
     private func showSource(_ source: Evidence, in doc: PDFDocument) {
         guard let p = doc.page(at: source.page) else { problem = "Source page unavailable."; return }
-        let raw = source.scanned ? scans[source.book]?[source.page] : p.string
-        guard let raw, let range = source.locate(in: raw) else {
+        let resolved = source.scanned ? scans[source.book]?[source.page].flatMap { source.locate(in:$0) } : source.locate(on:p)
+        guard let range = resolved else {
             problem = "The saved excerpt could not be verified against this page. Check indexing or OCR."
             return
         }

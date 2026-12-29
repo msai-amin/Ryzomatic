@@ -196,8 +196,9 @@ actor PaperTools {
         let doc = try library.read(book)
         guard let p = doc.page(at:page) else { throw LocalError("Page unavailable.") }
         var section = "Body"
-        let sheet = try PaperPage.read(p,number:page,digest:Maintenance.hash(library.file(book)),section:&section)
-        if !sheet.tables.isEmpty {
+        let hints = await TableGeometry.hints(p)
+        let sheet = try PaperPage.read(p,number:page,digest:Maintenance.hash(library.file(book)),section:&section,hints:hints)
+        if sheet.tables.contains(where:{ $0.numericOnly != true }) {
             try await research.refreshTableLabels(sheet,source:sheet.ocrText ?? p.string ?? "",book:book,library:library)
         }
         return sheet
@@ -279,7 +280,7 @@ actor PaperTools {
         try FileManager.default.moveItem(at:result,to:destination)
     }
 
-    func prepare(_ book: Book, library: Library, recipe: PaperRecipe, output: URL) throws -> URL {
+    func prepare(_ book: Book, library: Library, recipe: PaperRecipe, output: URL) async throws -> URL {
         guard book.ext == "pdf" else { throw LocalError("Select a PDF for preparation.") }
         guard recipe.valid else { throw LocalError("Choose a preparation step.") }
         let file = FileManager.default
@@ -297,7 +298,7 @@ actor PaperTools {
         }
         let folder = stage.appendingPathComponent(book.id.uuidString)
         if recipe.extract || recipe.epub {
-            _ = try Extraction.process(book,library:input,output:stage)
+            _ = try await Extraction.process(book,library:input,output:stage,restored:recipe.restore)
         } else { try file.createDirectory(at:folder,withIntermediateDirectories:false) }
         if recipe.epub {
             try worker(["kind":"epub","title":book.title,"folder":folder.path,"output":folder.appendingPathComponent("Reading.epub").path])

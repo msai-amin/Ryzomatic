@@ -143,16 +143,11 @@ import AVFoundation
     // Some PDFKit text streams change with page access order. Check physical
     // identity independently of the stricter raw-offset corpus checkpoint.
     static func orderCheck(_ url: URL) throws {
-        struct Anchor: Hashable {
-            let page: Int
-            let quote: [UInt16]
-            let box: [Int]
-        }
         let digest = try Maintenance.hash(url)
-        var reference: [Anchor:Int]?
+        var reference: [String:Int]?
         for order in ["sequential","reverse","direct"] {
             guard let doc = PDFDocument(url:url) else { throw LocalError("Missing PDF") }
-            var anchors: [Anchor:Int] = [:]
+            var anchors: [String:Int] = [:]
             var section = "Body"
             let pages = Array(0..<doc.pageCount)
             for n in order == "reverse" ? pages.reversed() : pages {
@@ -171,9 +166,11 @@ import AVFoundation
                         try check(raw.substring(with:span.range).utf16.elementsEqual(span.text.utf16) &&
                                   page.selection(for:span.range)?.bounds(for:page).intersects(span.rect)==true,
                                   "Invalid source after reopening")
-                        let b = span.rect
-                        let box = [b.minX,b.minY,b.width,b.height].map { Int(($0*100).rounded()) }
-                        anchors[Anchor(page:n,quote:Array(span.text.utf16),box:box),default:0] += 1
+                        var evidence = span.evidence(book:UUID(),page:sheet,section:"Order check")
+                        guard let key = evidence.anchorID else { throw LocalError("Missing stable ID") }
+                        anchors[key,default:0] += 1
+                        evidence.offset = nil
+                        try check(evidence.locate(on:page) == span.range,"Unable to relocate \(span.start) on page \(n+1)")
                     }
                 }
             }
@@ -275,9 +272,96 @@ import AVFoundation
         c.closePDF()
     }
 
+    // Separate, offline diagnostic against the verified olmOCR-Bench labels.
+    // Compare case-sensitive full expressions, not substrings or image locations.
+    static func independentChecks() async throws {
+        struct Reference: Decodable {
+            let pdf, checked, type: String
+            let math, cell, up, down, left, right: String?
+        }
+        let base = URL(fileURLWithPath:".build/930/independent")
+        func references(_ name: String) throws -> [Reference] {
+            let data = try Data(contentsOf:base.appendingPathComponent(name+".jsonl"))
+            return try data.split(separator:10).map { try JSONDecoder().decode(Reference.self,from:Data($0)) }
+                .filter { $0.checked == "verified" }
+        }
+        let math = try references("old_scans_math").filter { $0.type=="math" && $0.math != nil }
+        let numeric = try references("table_tests").filter { r in
+            r.cell?.wholeMatch(of:#/[+-]?[0-9]+(?:\.[0-9]+)?/#) != nil &&
+                [r.up,r.down,r.left,r.right].contains(where:{ $0 != nil })
+        }
+        let groups = Dictionary(grouping:numeric,by:\.pdf)
+        let reserve = CommandLine.arguments.contains("--reserve")
+        let selected = groups.keys.sorted {
+            (-(groups[$0]?.count ?? 0),$0) < (-(groups[$1]?.count ?? 0),$1)
+        }.dropFirst(reserve ? 12 : 0).prefix(12)
+        let tableRefs = selected.flatMap { groups[$0] ?? [] }
+        let samples = Dictionary(grouping:reserve ? tableRefs : math+tableRefs,by:\.pdf)
+        try check(math.count==458 && tableRefs.count==(reserve ? 40 : 60) &&
+                  samples.count==(reserve ? 12 : 48),"Unexpected reference revision")
+        var drafts = 0, exact = 0, adjacent = 0, cells = 0, found = 0, grids = 0, scanned = 0
+        func norm(_ s: String) -> String { s.filter { !$0.isWhitespace } }
+        for path in samples.keys.sorted() {
+            let url = base.appendingPathComponent(path)
+            guard url.standardizedFileURL.path.hasPrefix(base.standardizedFileURL.path+"/"),
+                  url.pathExtension=="pdf", let doc = PDFDocument(url:url), doc.pageCount == 1,
+                  let page = doc.page(at:0) else { throw LocalError("Missing reference page: \(path)") }
+            let hints = await TableGeometry.hints(page,forceOCR:true)
+            try autoreleasepool {
+                var section = "Body"
+                let sheet = try PaperPage.read(page,number:0,digest:Maintenance.hash(url),section:&section,forceOCR:true,hints:hints)
+                guard let raw = sheet.ocrText as NSString? else { throw LocalError("Missing OCR") }
+                var latex = (sheet.equations ?? []).compactMap(\.latex).map(norm)
+                if path.hasPrefix("old_scans_math/") { drafts += latex.count }
+                else {
+                    grids += sheet.tables.count
+                    if sheet.tables.contains(where:{ $0.numericOnly == true }) { scanned += 1 }
+                }
+                for grid in sheet.tables {
+                    for span in grid.rows.joined().compactMap({$0}) {
+                        try check(raw.substring(with:span.range).utf16.elementsEqual(span.text.utf16) &&
+                                  !span.rect.isEmpty,"Invalid independent table evidence")
+                    }
+                }
+                for ref in samples[path] ?? [] {
+                    if let expected = ref.math {
+                        if let i = latex.firstIndex(of:norm(expected)) {
+                            exact += 1
+                            latex.remove(at:i)
+                        }
+                        continue
+                    }
+                    guard let cell = ref.cell else { throw LocalError("Missing table reference") }
+                    if (raw as String).matches(of:#/[+−-]?\d+(?:\.\d+)?/#).contains(where:{ $0.output==cell }) { found += 1 }
+                    var hit = false, pair = false
+                    for grid in sheet.tables {
+                        let rows = grid.rows
+                        for (r,row) in rows.enumerated() {
+                            for c in row.indices where row[c]?.text == cell {
+                                hit = true
+                                let neighbors = [(r-1,c,ref.up),(r+1,c,ref.down),(r,c-1,ref.left),(r,c+1,ref.right)]
+                                if neighbors.allSatisfy({ y,x,value in
+                                    value == nil || (rows.indices.contains(y) && rows[y].indices.contains(x) &&
+                                                     rows[y][x]?.text == value)
+                                }) { pair = true }
+                            }
+                        }
+                    }
+                    if hit { cells += 1 }
+                    if pair { adjacent += 1 }
+                }
+            }
+            print("INDEPENDENT",path,"exact",exact,"pairs",adjacent)
+            fflush(stdout)
+        }
+        if !reserve { print("METRIC math",exact,"of",math.count,"drafts",drafts) }
+        print("METRIC table raw",found,"grid cells",cells,
+              "verified pairs",adjacent,"of",tableRefs.count,"grids",grids,"dense pages",scanned)
+    }
+
     // Visually transcribed before running Vision. Y coordinates are measured
     // down from the top on a 940-point preview, not from the hidden PDF text.
-    static func scienceChecks(_ root: URL, development: Bool) throws {
+    static func scienceChecks(_ root: URL, development: Bool) async throws {
         struct Sample {
             let page: Int
             let anchors: [String]
@@ -326,8 +410,10 @@ import AVFoundation
             var section = "Body"
             var previous: PaperTableSeries?
             for (i,sample) in samples.enumerated() {
+                guard let page = scan.page(at:i) else { throw LocalError("Missing page") }
+                let hints = await TableGeometry.hints(page)
                 try autoreleasepool {
-                    guard let page = scan.page(at:i), (page.string ?? "").isEmpty,
+                    guard (page.string ?? "").isEmpty,
                           let restored = result.page(at:i), let text = restored.string, !text.isEmpty
                     else { throw LocalError("Invalid scan or empty restored page") }
                     let words = " " + PageLayout.searchText(text).lowercased()
@@ -335,7 +421,7 @@ import AVFoundation
                     let missing = sample.anchors.filter { !words.contains(" "+$0+" ") }
                     anchors += sample.anchors.count-missing.count
                     pages += 1
-                    let sheet = try PaperPage.read(page,number:i,digest:inputHash,section:&section)
+                    let sheet = try PaperPage.read(page,number:i,digest:inputHash,section:&section,hints:hints)
                     guard sheet.scanned, let raw = sheet.ocrText as NSString? else { throw LocalError("No Vision transcript") }
                     let frame = page.bounds(for:.cropBox)
                     var found = Set<Int>()
@@ -360,6 +446,18 @@ import AVFoundation
                           "captions",sheet.tableCaptions?.map { $0.key + ($0.continuation == nil ? "" : "+") } ?? [])
                     if let part = PaperTableSeries.Part(sheet) {
                         if development && sample.page==10 {
+                            guard let dense = sheet.tables.first(where:{ $0.numericOnly == true }) else {
+                                throw LocalError("Missed dense scan")
+                            }
+                            try check(dense.header.count == 8 && dense.rows.count == 6 &&
+                                      dense.rows[1][1]?.text=="206,400" && dense.rows[1][2]==nil &&
+                                      dense.rows[1][3]?.text=="206,360" && dense.rows[1][7]?.text=="50.10" &&
+                                      dense.rows[2][6]==nil && dense.rows[2][7]?.text=="21.69" &&
+                                      dense.indexedCells.isEmpty,"Dense scan alignment")
+                            for span in dense.rows.joined().compactMap({$0}) {
+                                try check(raw.substring(with:span.range).utf16.elementsEqual(span.text.utf16) &&
+                                          frame.intersects(span.rect),"Missing dense evidence")
+                            }
                             try check(previous?.append(part,digest:inputHash)==true && previous?.canCombine==false,
                                       "Changed columns on continued scan must not combine")
                         }
@@ -379,7 +477,16 @@ import AVFoundation
                   "Scientific page anchors, number location or precision below gate")
     }
 
-    static func continuedChecks(_ library: Library) throws -> Book {
+    static func continuedChecks(_ library: Library) async throws -> Book {
+        for (input,expected) in [("E = mc²","E=mc^{2}"),("x₁ = √(a²+b²)","x_{1}=\\sqrt{a^{2}+b^{2}}"),
+                                 ("ΔG = ΔH − TΔS","\\Delta G=\\Delta H-T\\Delta S"),
+                                 ("y=(a+b)/(c-d)","y=\\frac{a+b}{c-d}"),
+                                 ("f(t) = sin(t) + t^12","f(t)=\\sin (t)+t^{12}")] {
+            try check(PaperMath.latex(input)==expected,"Unexpected conversion: \(input) -> \(PaperMath.latex(input) ?? "none")")
+        }
+        for value in ["a = x + \\input{file}","y = x + (8","y = x% + b","E = x^","x = a & b"] {
+            try check(PaperMath.latex(value)==nil,"Invalid formula accepted")
+        }
         let book = Book(name:"Measurements.pdf",ext:"pdf")
         let url = library.file(book)
         var frame = CGRect(x:0,y:0,width:600,height:760)
@@ -413,12 +520,13 @@ import AVFoundation
         let digest = try Maintenance.hash(url)
         guard let doc = PDFDocument(url:url) else { throw LocalError("Read series") }
         let folder = library.root.appendingPathComponent(book.id.uuidString)
-        _ = try Extraction.process(book,library:library,output:library.root)
+        _ = try await Extraction.process(book,library:library,output:library.root)
         func text(_ name: String) throws -> String {
             try String(contentsOf:folder.appendingPathComponent(name),encoding:.utf8)
         }
         let csv = try text("table-pages-1-3.csv").components(separatedBy:"\r\n")
         let markdown = try text("table-pages-1-3.md")
+        try check(try text("page-2-equation-1.tex")=="E=mc^{2}","Native superscript draft export")
         try check(csv.count == 7 && csv[0]==Extraction.csvFields(["File page","UTF-16 offset","Sample","Mean","SD"]) &&
                   markdown.components(separatedBy:"| Sample |").count==2 &&
                   markdown.contains("Blank 3 |  | 0.7") && (try text("Document.md")).contains("table-pages-1-3.md"),
@@ -440,6 +548,10 @@ import AVFoundation
                       NSImage(contentsOf:folder.appendingPathComponent("page-\(i+1)-equation-1.png")) != nil,
                       "Untraceable equation")
             items.append(part)
+            let anchor = eq.source.evidence(book:book.id,page:sheet,section:"Equation")
+            let anchors = try JSONDecoder().decode([Extraction.Anchor].self,from:Data(contentsOf:folder.appendingPathComponent("page-\(i+1).anchors.json")))
+            try check(anchors.contains { $0.id == anchor.anchorID && $0.start == eq.source.start &&
+                $0.kind=="equation" },"Missing equation anchor")
             for (r,row) in grid.rows.dropFirst().enumerated() {
                 let fields = [String(i+1),String(row[0]!.start)] + row.map { $0?.text ?? "" }
                 try check(csv[1+2*i+r]==Extraction.csvFields(fields) &&
@@ -456,6 +568,7 @@ import AVFoundation
               [detected.source.text,detected.alternate].compactMap({ $0?.filter { !$0.isWhitespace } }).contains("y=x+5")
         else { throw LocalError("Simple OCR equation: \(ocr.equations ?? [])") }
         print("OCR case check",detected.source.text,"alternate",detected.alternate ?? "none")
+        try check(detected.alternate == nil || detected.latex == nil,"Disagreement auto-transcribed")
         try check(try Maintenance.hash(url)==digest,"Mutated scientific source")
         print("PASS P1 three-page series and refusals, native equations, OCR, image and source spans")
         return book
@@ -667,6 +780,10 @@ import AVFoundation
 
     @MainActor static func main() async throws {
         _ = NSApplication.shared
+        if CommandLine.arguments.contains("--independent") {
+            try await independentChecks()
+            return
+        }
         if let i = CommandLine.arguments.firstIndex(of:"--order-check"), i+1 < CommandLine.arguments.count {
             try orderCheck(URL(fileURLWithPath:CommandLine.arguments[i+1]))
             return
@@ -685,7 +802,7 @@ import AVFoundation
         _ = try library.load()
         defer { try? FileManager.default.removeItem(at:root) }
         if CommandLine.arguments.contains("--science") {
-            try scienceChecks(root,development:CommandLine.arguments.contains("--dev"))
+            try await scienceChecks(root,development:CommandLine.arguments.contains("--dev"))
             return
         }
         if CommandLine.arguments.contains("--scans") {
@@ -694,7 +811,7 @@ import AVFoundation
         }
         try restorationChecks()
         try complexTableChecks(root)
-        let measurements = try continuedChecks(library)
+        let measurements = try await continuedChecks(library)
         let grouped = try await groupedChecks(library)
         if CommandLine.arguments.contains("--p1") { return }
         let book = Book(name:"Trial.pdf",ext:"pdf")
@@ -722,6 +839,15 @@ import AVFoundation
                   "Merged column was inferred or sparse columns hidden")
         let ref = cell.evidence(book:book.id,page:sheet,section:"Table")
         let raw = doc.page(at:0)!.string!
+        var moved = ref
+        moved.offset = (raw as NSString).range(of:"14").location
+        try check(ref.anchorID != nil && moved.anchorID == ref.anchorID &&
+                  moved.locate(on:doc.page(at:0)!) == cell.range &&
+                  moved.selection(on:doc.page(at:0)!,range:cell.range)?.string == "14",
+                  "Stale offset selected a different 14")
+        moved.origin?.boxes = [.init(doc.page(at:0)!.bounds(for:.cropBox))]
+        try check(moved.anchorID != ref.anchorID && moved.locate(on:doc.page(at:0)!) == nil,
+                  "Ambiguous geometry accepted")
         var duplicateHeader = grid.rows
         duplicateHeader[0][1] = duplicateHeader[0][2]
         try check(PaperGrid(rows:duplicateHeader).label(for:cell) == nil,"Duplicate header treated as unique")

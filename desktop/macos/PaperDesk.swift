@@ -2,6 +2,68 @@ import SwiftUI
 import PDFKit
 import UniformTypeIdentifiers
 
+private struct EquationReview: View {
+    struct Input: Identifiable {
+        let id = UUID()
+        let equation: PaperEquation
+        let image: Data
+        let page, index: Int
+    }
+    let input: Input
+    @State private var transcript: String
+    @State private var error = ""
+    @Environment(\.dismiss) private var dismiss
+
+    init(input: Input) {
+        self.input = input
+        _transcript = State(initialValue:input.equation.expression)
+    }
+
+    var body: some View {
+        let latex = PaperMath.latex(transcript)
+        VStack(alignment:.leading,spacing:14) {
+            HStack {
+                Text("Equation review").font(.title2.bold())
+                Spacer()
+                Text("Page \(input.page)").foregroundStyle(.secondary)
+            }
+            if let image = NSImage(data:input.image) {
+                Image(nsImage:image).resizable().scaledToFit().frame(maxWidth:.infinity,maxHeight:152)
+            }
+            if !input.equation.imageOnly {
+                Text(verbatim:input.equation.source.text).textSelection(.enabled).foregroundStyle(.secondary)
+            }
+            if let alternate = input.equation.alternate {
+                Button("Use other OCR reading: \(alternate)") { transcript = alternate }
+            }
+            TextField("Transcription",text:$transcript,axis:.vertical)
+                .font(.body.monospaced()).lineLimit(1...4)
+            Text("LaTeX draft").font(.headline)
+            Text(verbatim:latex ?? "No supported transcription")
+                .font(.body.monospaced()).textSelection(.enabled)
+            if !error.isEmpty { Text(error).foregroundStyle(.red) }
+            HStack {
+                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
+                Spacer()
+                Button {
+                    guard let latex else { return }
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(latex,forType:.string)
+                } label: { Image(systemName:"doc.on.doc") }
+                    .disabled(latex==nil).help("Copy LaTeX draft").accessibilityLabel("Copy LaTeX draft")
+                Button("Export LaTeX") {
+                    guard let latex else { return }
+                    let panel = NSSavePanel()
+                    panel.nameFieldStringValue = "Page-\(input.page)-Equation-\(input.index).tex"
+                    guard panel.runModal() == .OK, let url = panel.url else { return }
+                    do { try latex.write(to:url,atomically:true,encoding:.utf8); dismiss() }
+                    catch { self.error = error.localizedDescription }
+                }.disabled(latex==nil).buttonStyle(.borderedProminent)
+            }
+        }.padding(20).frame(width:620)
+    }
+}
+
 @MainActor struct PaperDesk: View {
     enum Tab: String, CaseIterable {
         case inspect = "Page evidence", chapters = "Chapters", compare = "Compare versions"
@@ -51,6 +113,7 @@ import UniformTypeIdentifiers
     @State private var append: UUID?
     @State private var strip = false
     @State private var previews: [Data] = []
+    @State private var review: EquationReview.Input?
 
     private var pdfs: [Book] { books.filter { $0.ext == "pdf" } }
     private var active: PaperChapter? { chapters.first { $0.id == chapter } }
@@ -119,6 +182,7 @@ import UniformTypeIdentifiers
             }
         }
         .onDisappear { busy?.cancel() }
+        .sheet(item:$review) { EquationReview(input:$0) }
     }
 
     private func run(_ message: String, _ work: @escaping @MainActor () async throws -> Void) {
@@ -189,6 +253,11 @@ import UniformTypeIdentifiers
                                         Spacer()
                                         if previews.indices.contains(index) {
                                             Button {
+                                                review = .init(equation:item,image:previews[index],page:page+1,index:i+1)
+                                            } label: { Image(systemName:"square.and.pencil") }
+                                                .help("Review transcription and export LaTeX")
+                                                .accessibilityLabel("Review transcription")
+                                            Button {
                                                 guard let url = destination("Page-\(page+1)-Equation-\(i+1).png",.png) else { return }
                                                 let data = previews[index]
                                                 run("Exporting equation") { try data.write(to:url,options:.atomic); output = url }
@@ -199,6 +268,18 @@ import UniformTypeIdentifiers
                                     if let alternate = item.alternate {
                                         Label("Other OCR reading: \(alternate)",systemImage:"exclamationmark.triangle")
                                             .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                                    }
+                                    if let draft = item.latex, !sheet.scanned {
+                                        HStack {
+                                            Text("LaTeX draft").font(.caption).foregroundStyle(.secondary)
+                                            Text(verbatim:draft).font(.body.monospaced()).textSelection(.enabled)
+                                            Spacer()
+                                            Button {
+                                                NSPasteboard.general.clearContents()
+                                                NSPasteboard.general.setString(draft,forType:.string)
+                                            } label: { Image(systemName:"doc.on.doc") }
+                                                .help("Copy LaTeX draft").accessibilityLabel("Copy LaTeX draft")
+                                        }
                                     }
                                     if previews.indices.contains(index), let image = NSImage(data:previews[index]) {
                                         Image(nsImage:image).resizable().scaledToFit().frame(maxWidth:.infinity,maxHeight:104)
@@ -235,6 +316,7 @@ import UniformTypeIdentifiers
         return VStack(alignment:.leading) {
             HStack {
                 Text("Table \(caption?.key ?? String(i+1))").font(.headline)
+                if grid.numericOnly == true { Text("Unverified headers").foregroundStyle(.secondary) }
                 if caption?.continuation != nil { Text("Continued").foregroundStyle(.secondary) }
                 Spacer()
                 Button("Export CSV") {
@@ -278,6 +360,8 @@ import UniformTypeIdentifiers
                                     }.buttonStyle(.plain).gridCellColumns(width)
                                         .help(width > 1 ? "Merged value across \(width) columns" : label ?? "Locate table source")
                                         .accessibilityLabel(Text(verbatim:label.map { $0 + ": " + span.text } ?? span.text))
+                                } else if r == 0 && grid.numericOnly == true {
+                                    Text(grid.header[c]).font(.callout).foregroundStyle(.secondary)
                                 } else {
                                     Text("–").frame(minWidth:100,alignment:grid.groups != nil && c > 0 ? .center : .leading)
                                         .foregroundStyle(.secondary).accessibilityLabel("Empty cell")

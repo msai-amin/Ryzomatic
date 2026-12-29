@@ -11,6 +11,89 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Transcription and dense scans
+
+**Partial P1 result. Existing regression checks passed. Complex scan
+transcription is not validated for automatic use.** The controlled
+converter emits math fragments, not full documents. It maps Greek
+symbols, powers, subscripts, square roots, a small function vocabulary
+and explicitly grouped fractions. It never executes TeX. Five focused
+conversion cases passed, as did malformed input and command rejection.
+These checks are not a substitute for reading complex scanned formulas.
+
+Native equation drafts are available in page JSON and separate
+`page-N-equation-I.tex` files. Direct OCR and restoration batches do not
+automatically write TeX files. A PDF with an existing text layer may
+itself be OCR-derived; verify against the image. Equation review
+keeps manual edits separate from the literal quotation, accepts the
+alternate reading when explicitly selected, and supports copying or
+exporting the draft. An OCR disagreement suppresses the initial draft.
+Image-only leads start with a blank transcript.
+
+Numeric scan panels use recurring column positions and split baseline
+recovery. On macOS 26 with a compatible SDK, Vision table hints can
+also recover non-overlapping rows with matching local OCR evidence.
+Unknown headings are positional; they cannot label an indexed answer
+or authorize a cross-page merge. The NIST vapor scan now recovers an
+eight-column, five-row panel. Selected printed values, empty positions,
+offsets and bounds were checked. OCR artifacts such as trailing marks
+remain visible. This is not an audit of every numeric value.
+
+### Stable anchors
+
+Structured export includes `page-N.anchors.json`. IDs use the source
+digest, zero-based file page, extraction method, literal text and boxes
+rounded to 0.01 point. They exclude changing stream offsets. Offsets and
+lengths remain UTF-16. For single-box native PDF citations, lookup checks
+literal occurrences against the recorded position even when the old
+offset still points to the same number. Ambiguous matches are rejected.
+The reader, project view and annotation export use the page-aware path.
+This does not make changed OCR text or a modified PDF interchangeable.
+
+The native corpus retained 24,468/24,468 raw anchors on this run,
+713/713 table exports, zero placement warnings and 3,883 traceable
+equation/marker spans. The order test now clears offsets and checks
+stable IDs and recovery of the 173 anchors in all three access orders.
+Raw PDFKit offset variability remains a separate risk.
+
+### Independent diagnostic
+
+Used externally verified labels from
+[olmOCR-Bench, pinned revision](https://huggingface.co/datasets/allenai/olmOCR-bench/tree/54a96a6fb6a2bd3b297e59869491db4d3625b711/bench_data).
+This is a local diagnostic, **not** the official benchmark scoring
+protocol. All pages went through forced Vision OCR, including tables
+that may have native text. References are only used for selection
+and scoring, not passed to extraction. Keep test data outside the app.
+
+| Sample | Result |
+| --- | --- |
+| 36 historical math pages | 48 drafts, **0/458** case-sensitive full-expression matches ignoring whitespace |
+| First 12 table pages | 53/60 target numbers present in OCR, 23/60 in grids, **16/60** exact neighbors |
+| Next 12 table pages, held out | 38/40 target numbers present in OCR, 31/40 in grids, **28/40** exact neighbors |
+
+An equation draft can match once per page. No partial credit or
+algebraic equivalence scoring. The full denominator includes unsupported
+expressions and missed detections. The first table set informed fallback
+development (15 to 16 correct pairs). The second set was not used for
+tuning. Each test requires an exact cell and its labeled, immediately
+adjacent neighbor, with no inferred headers. A CoreGraphics JBIG2
+warning occurred in the first set; the page was not excluded.
+
+For reproduction, place `old_scans_math.jsonl` and `table_tests.jsonl`
+from the pinned `bench_data` in `.build/930/independent/`. Put PDFs
+from `bench_data/pdfs/` under that same local directory, preserving
+the relative `pdf` paths in the label files. Use all verified math pages.
+For tables, group verified signed decimal/integer targets with a directional
+neighbor by PDF; sort by descending count, then ascending path. Use
+the first 12 and next 12. Run `.build/930/paper --independent`, then
+`.build/930/paper --independent --reserve`. These commands report scores;
+successful execution does not certify accuracy.
+
+The existing scientific development and holdout gates below reproduced
+their prior results. Historical holdout errors remained 47/4,281 by
+default and 46/4,281 with shadow correction. The ARM64 build, native
+suite and 145 Python 933 tests passed. No change to P0 or release gates.
+
 ### Continued tables and scientific equations
 
 Structured preparation links adjacent pages of the same document with
