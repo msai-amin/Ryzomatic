@@ -1,3 +1,4 @@
+import CryptoKit
 import PDFKit
 
 // Test-only experiment. A historical position is a reason to inspect a fresh
@@ -117,6 +118,106 @@ struct VerifiedStream {
             throw LocalError("Use a populated PDF archive with a read-only anchor check")
         }
         return source
+    }
+
+    // Use an ordinary PDFDocument. Never transfer strings between documents
+    // or adjust an offset. A retry is eligible only as a whole document.
+    struct Opening {
+        private let bytes: Data
+        private let source: VerifiedStream
+
+        init(_ url: URL, source: VerifiedStream) throws {
+            bytes = try Data(contentsOf:url)
+            self.source = source
+            guard SHA256.hash(data:bytes).map({String(format:"%02x",$0)}).joined() == source.digest
+            else { throw LocalError("PDF changed before viewer preflight") }
+        }
+
+        func read(only target: Int?, alternate: Bool = false) throws -> PDFDocument? {
+            var order = source.pages.keys.filter { target == nil || $0 == target }.sorted()
+            var retained = [PDFDocument]()
+            for attempt in 0..<6 {
+                try Task.checkCancellation()
+                let verified: PDFDocument? = try {
+                    guard let doc = PDFDocument(data:bytes) else { throw LocalError("Unreadable PDF") }
+                    switch attempt {
+                    case 1: _ = doc.page(at:0)?.string
+                    case 2: for n in order.reversed() { _ = doc.page(at:n)?.string }
+                    case 3: for n in order { _ = doc.page(at:n)?.pageRef }
+                    case 4: for n in 0..<doc.pageCount { _ = doc.page(at:n)?.string }
+                    case 5: for n in order { _ = doc.page(at:n)?.numberOfCharacters }
+                    default: break
+                    }
+                    for n in order {
+                        guard n >= 0, n < doc.pageCount, let page = doc.page(at:n), let pins = source.pages[n]
+                        else { throw LocalError("Missing archived page") }
+                        if alternate { _ = page.attributedString }
+                        guard let raw = page.string as NSString? else { throw LocalError("Missing native text") }
+                        guard pins.allSatisfy({ pin in
+                            let range = NSRange(location:pin.start,length:pin.text.utf16.count)
+                            return NSMaxRange(range) <= raw.length &&
+                                raw.substring(with:range).utf16.elementsEqual(pin.text.utf16)
+                        }) else {
+                            order = [n] + order.filter { $0 != n }
+                            if CommandLine.arguments.contains("--trace-streams") {
+                                print("PREFLIGHT",alternate,attempt,n)
+                            }
+                            if retained.count == 3 { retained.removeFirst() }
+                            retained.append(doc)
+                            return nil
+                        }
+                    }
+                    return doc
+                }()
+                if let verified { return verified }
+            }
+            return nil
+        }
+    }
+
+    // Synchronous test harness only. One producer owns text extraction;
+    // after the handoff only the main thread can access the document.
+    final class ViewerReader: @unchecked Sendable {
+        private let opening: Opening
+        private let submit = DispatchSemaphore(value:0)
+        private let ready = DispatchSemaphore(value:0)
+        private var target: Int?
+        private var result: Result<PDFDocument?,Error>?
+        private let stopped = NSLock()
+        private var closing = false
+
+        @MainActor init(_ url: URL, source: VerifiedStream) throws {
+            opening = try Opening(url,source:source)
+            Thread.detachNewThread { self.run() }
+        }
+
+        private func run() {
+            while true {
+                submit.wait()
+                if stopped.withLock({ closing }) { return }
+                result = autoreleasepool { Result { try opening.read(only:target) } }
+                ready.signal()
+            }
+        }
+
+        @MainActor func close() {
+            stopped.withLock { closing = true }
+            submit.signal()
+        }
+
+        @MainActor func document(only page: Int? = nil) throws -> PDFDocument {
+            target = page
+            submit.signal()
+            guard ready.wait(timeout:.now()+60) == .success, let response = result
+            else { throw LocalError("Viewer preflight timed out") }
+            result = nil
+            if let verified = try response.get() { return verified }
+            // A different initialization path on the main thread can produce
+            // a valid native stream. The archive checks remain identical.
+            guard let fresh = try opening.read(only:page,alternate:true)
+            else { throw LocalError("Unable to open a consistent native PDF stream") }
+            return fresh
+        }
     }
 
     // Retain the replacement document until the caller finishes with its page.

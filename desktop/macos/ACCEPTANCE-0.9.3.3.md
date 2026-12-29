@@ -11,6 +11,95 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Ordinary viewer, full cells and fresh scans
+
+**Hold integration.** Native PDFView preflight passed on the affected
+archived paper, but four table references are still unsafe and the new
+scan test exposed an automatic grid failure. No shipping reader, index,
+model, reference, P0 or package change.
+[Reproduction](experiments/p1-ocr/README.md#ordinary-viewer-full-cells-and-fresh-scans).
+
+**Ordinary PDFView.** The candidate opens the original PDF bytes in the
+viewer process. It verifies archived single-line literals at their raw
+UTF-16 positions on a native PDFDocument before display. It rejects
+inconsistent documents, without patching text, transferring ranges from
+another process, or substituting saved offsets for observed ones. The
+first opening precedes AppKit initialization. The reverse and individual
+page opens are fresh documents after initialization. A cold direct open
+checks the requested page; a full open checks all pinned pages.
+
+| Test on 1807.06212.pdf | Traversals | Raw keys per traversal | Live adjustments |
+| --- | ---: | ---: | ---: |
+| Debug, fresh | 9 | 173/173 | 0 |
+| Optimized, fresh | 9 | 173/173 | 0 |
+| Debug, same session | 6 | 173/173 | 0 |
+| Optimized, same session | 6 | 173/173 | 0 |
+
+Two harness builds per configuration, including the rebuild for the
+fresh scans. All 5,190 selections matched. No isolated raw-reader
+process in these viewer runs. Earlier prototypes failed and were
+discarded. Without preflight the debug control returned 171, 169 and
+172 raw matches. The preflight is synchronous test code requiring the
+matching archive. Do not put it on a shipping UI thread or assume every
+document can be opened consistently.
+
+The paired 100-paper regression before the scan-only rebuild retained
+**24,468/24,468** on the isolated path in both builds. The unchanged
+headless control still failed (four debug and five optimized misses on
+the same paper); it does not use the new viewer path. The library
+retained 200/200 raw. The 10 positive and 40 negative reader controls
+passed. No expected keys were regenerated.
+
+**Full-cell review.** The original 161/293 neighbor matches remain
+review-only. Replayed the optical evidence and checked all newly matched
+locations against [wider source regions](experiments/p1-ocr/placement-review.json),
+including row and column context, ink outside the proposed literal on
+both rasters, shared boundaries and repeated values. These are manually
+reviewed coordinates, not an automatic grid reconstruction.
+
+- 48/52 endpoints and 25/27 physical pairs passed full-cell checks.
+- 22/26 reference IDs have a single verified placement (21 distinct
+  pairs because two IDs describe one pair). No index promotion.
+- Two references have two plausible placements each. One reported-EPS
+  table lacks period headings on the supplied page. One pair contains
+  only parts of two stacked yield/ratio cells. All four IDs stay held.
+
+**Fresh physical scans.** The first unused TIFF per book from the
+[pinned old-books set](https://github.com/PedroBarcha/old-books-dataset/tree/9a0378e1188741ac6061d51adac5a9eef1c59d20)
+was scored against its published Project Gutenberg transcript after
+reopening each searchable PDF. These are unseen pages from known books.
+Debug: 22 edits / 1,483 words (1.48%); optimized: 24/1,483 (1.62%).
+Both passed the aggregate <10% gate. On the earlier 18-page holdout,
+debug varied from 49 to 46 edits / 4,281 words, optimized scored 46,
+and shadow correction 45. Earlier default: 47. Exact stability of the
+word error count is not established.
+
+For a document-disjoint table challenge, froze 96 numeric readings
+before inference from NIST scans of [thermal expansion, p. 4](https://nvlpubs.nist.gov/nistpubs/jres/7/jresv7n6p1133_A2b.pdf#page=4)
+and [heat of vaporization, p. 60](https://nvlpubs.nist.gov/nistpubs/jres/23/jresv23n2p197_a1b.pdf#page=60).
+These visual transcriptions are separate from model output, not a
+second human annotation. Only image-only copies reached recognition.
+
+| Method | Correct | Wrong | Missing |
+| --- | ---: | ---: | ---: |
+| Page OCR, whitespace joined in each reference slot | 73 | 23 | 0 |
+| Automatic table proposal, same slot scoring | 6 | 1 | 89 |
+| Supplied cells, literal Vision output | 30 | 66 | 0 |
+| Supplied cells, decimal spacing diagnostic | 95 | 1 | 0 |
+| Supplied cells, literal two-engine consensus | 6 | 10 | 80 |
+| Same consensus, decimal spacing diagnostic | 16 | 0 | 80 |
+
+Removing only spaces immediately after the decimal point explains
+65 errors on supplied crops. One dot was read as a bullet and remains
+wrong. The diagnostic is not an automatic result or a change to the
+recognizer. Slot scoring measures literal coverage, not header identity.
+
+**Other regressions.** 96 evaluator tests, 145 desktop tests and native
+PDF Studio checks passed. Earlier borderless OCR stayed 107/111 frozen
+and 111/111 reviewed. LaTeX retained 84/527 and 10/57. Standalone
+markers: 11/11 and 5/5; page anchors: 15/16 and 16/16. The full
+structure, placement and physical-table checks still exit nonzero.
+
 ### Isolated raw reads and optical table evidence
 
 **Hold integration.** The isolated indexing candidate passed on both

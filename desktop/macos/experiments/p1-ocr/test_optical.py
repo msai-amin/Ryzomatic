@@ -10,11 +10,28 @@ from PIL import Image
 
 from neighbor_bands import check_text, corridor, links, measure, pixels
 from neighbor_gate import matches
+from physical_scans import boxes, decimal_space, readings
+from placement_gate import address, adjacent, complete
 from raster_review import apostrophe, final_marks, line_text
 from stage_rasters import independent
 
 
 class OpticalEvidence(unittest.TestCase):
+    def test_decimal_diagnostic_preserves_punctuation_and_digits(self):
+        self.assertEqual(decimal_space(". 0030"), ".0030")
+        self.assertEqual(decimal_space("40. 01"), "40.01")
+        for literal in ("3 4", "4.1 2", "4, 25", "\u2022 015", "3. 1.", None):
+            self.assertEqual(decimal_space(literal), literal)
+
+    def test_physical_slots_follow_scan_slope_without_reference_text(self):
+        layout = dict(columns=[0,20,40], rows=[0,20], scale=40, slope=.1)
+        slots = list(boxes(layout, (40,30)))
+        self.assertEqual(slots, [[0,1,20,21], [20,3,40,23]])
+        word = dict(text="10", box=[3,5,17,20])
+        self.assertEqual(readings([word], slots[0]), "10")
+        self.assertIsNone(readings([word], slots[1]))
+        self.assertIsNone(readings([dict(word, box=[0,3,30,17])], slots[0]))
+
     def test_apostrophe_is_not_a_prime(self):
         self.assertTrue(apostrophe("isn't", ["isn\u2019t"]*2))
         self.assertFalse(apostrophe("3'4", ["3\u20194"]*2))
@@ -53,6 +70,31 @@ class OpticalEvidence(unittest.TestCase):
 
 
 class NeighborEvidence(unittest.TestCase):
+    def test_complete_cell_rejects_unread_second_line_and_crossings(self):
+        ink = np.zeros((70,80), dtype=np.uint8)
+        ink[12:20,15:23] = 1
+        mark = [15,12,23,20]
+        self.assertTrue(complete(ink, [0,0,40,50], mark))
+        self.assertFalse(complete(ink, [0,0,21,50], mark))
+        ink[30:33,15:18] = 1
+        self.assertFalse(complete(ink, [0,0,40,50], mark))
+
+    def test_no_ambiguous_or_crossing_review_regions(self):
+        region = dict(x=[0,20,40], y=[0,20,50])
+        self.assertEqual(address([region], [21,21,36,36])[1:3], (1,1))
+        with self.assertRaises(ValueError):
+            address([region,region], [21,21,36,36])
+        with self.assertRaises(ValueError):
+            address([region], [18,21,36,36])
+
+    def test_full_neighbor_requires_same_axis_and_shared_edge(self):
+        left = dict(row="r1", column="c1", box=[0,0,40,20])
+        right = dict(row="r1", column="c2", box=[40,0,80,20])
+        self.assertTrue(adjacent(left, "right", right))
+        self.assertFalse(adjacent(left, "right", dict(right, row="r2")))
+        self.assertFalse(adjacent(left, "right", dict(right, box=[42,0,80,20])))
+        self.assertFalse(adjacent(left, "down", right))
+
     def setUp(self):
         self.layers = tuple(np.zeros((100, 100), dtype=np.uint8) for _ in range(3))
         self.left = [6, 10, 16, 26]

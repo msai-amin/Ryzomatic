@@ -2,6 +2,7 @@ import SwiftUI
 import PDFKit
 import AVFoundation
 import Vision
+import CryptoKit
 
 @main struct PaperCheck {
     static func check(_ ok: Bool, _ reason: String) throws {
@@ -172,12 +173,23 @@ import Vision
     @MainActor static func orderCheck(_ url: URL) throws {
         let digest = try Maintenance.hash(url)
         let source = try VerifiedStream.requested()
+        let prepare = CommandLine.arguments.contains("--prepare-viewer")
+        let opening = prepare ? try source.map { try VerifiedStream.ViewerReader(url,source:$0) } : nil
+        defer { opening?.close() }
+        let first = try opening?.document()
+        if prepare { _ = NSApplication.shared }
         let viewer = CommandLine.arguments.contains("--viewer") ? PDFView(frame:NSRect(x:0,y:0,width:768,height:900)) : nil
         let isolated = CommandLine.arguments.contains("--raw-reader")
         try check(!isolated || viewer != nil,"Use --viewer for paired raw checks")
         let reuse = CommandLine.arguments.contains("--reuse-document")
         try check(!reuse || viewer != nil,"Document reuse requires PDFView")
-        let session = reuse ? PDFDocument(url:url) : nil
+        try check(!prepare || (viewer != nil && source != nil && !isolated),
+                  "Viewer preflight requires the ordinary viewer and archive")
+        func open(_ index: Int? = nil) throws -> PDFDocument? {
+            if let opening { return try opening.document(only:index) }
+            return PDFDocument(url:url)
+        }
+        let session = reuse ? try first ?? open() : nil
         try check(!reuse || session != nil,"Failed to open viewer document")
         try check(viewer == nil || source != nil,"Viewer test requires the saved archive")
         try check(source == nil || source?.digest == digest,"Mismatched source archive")
@@ -197,7 +209,9 @@ import Vision
         var rawFailures = [String]()
         var bindingFailures = [String]()
         for order in ["sequential","reverse","direct"] {
-            guard let doc = session ?? PDFDocument(url:url) else { throw LocalError("Missing PDF") }
+            let initial = order == "sequential" ? first : nil
+            guard let doc = try session ?? initial ?? (order == "direct" ? PDFDocument(url:url) : open())
+            else { throw LocalError("Missing PDF") }
             var anchors: [String:Int] = [:]
             var rawHits = 0, moved = 0
             var bindings = Set<String>()
@@ -207,11 +221,11 @@ import Vision
             let pages = Array(0..<doc.pageCount)
             for n in order == "reverse" ? pages.reversed() : pages {
                 try autoreleasepool {
-                    guard let input = order == "direct" && !reuse ? PDFDocument(url:url) : doc,
+                    guard let input = order == "direct" && !reuse ? try open(n) : doc,
                           let originalPage = input.page(at:n) else {
                         throw LocalError("Missing native page")
                     }
-                    let replacement = reuse || CommandLine.arguments.contains("--no-stream-retry") ? nil :
+                    let replacement = prepare || reuse || CommandLine.arguments.contains("--no-stream-retry") ? nil :
                         try source?.recover(originalPage,digest:digest,url:url)
                     defer { withExtendedLifetime(replacement) {} }
                     let page = replacement?.page(at:n) ?? originalPage
@@ -287,6 +301,7 @@ import Vision
             if viewer != nil {
                 print("METRIC PDFView",order,displayed,"verified selections",redirected,"live changes")
                 try check(displayed == baseline.count,"Unverified viewer selections")
+                if prepare { try check(redirected == 0 && moved == 0,"Prepared viewer changed raw ranges") }
                 if reuse { try check(moved == 0 && viewer?.document === session,"In-session viewer drift") }
             }
             if audit {
@@ -319,10 +334,23 @@ import Vision
     // Compare the reopened PDF text, not Vision's internal transcript. The
     // references are never passed to the recognizer or the cleanup filters.
     static func scanChecks(_ root: URL, development: Bool) throws {
-        let dir = URL(fileURLWithPath:".build/930/scans")
-        let ids = development
+        let fresh = CommandLine.arguments.contains("--fresh-scans")
+        try check(!fresh || !development,"Fresh and development scans must be scored separately")
+        let dir = URL(fileURLWithPath:fresh ? ".build/930/p1-eval/unseen-books" : ".build/930/scans")
+        let ids = fresh ? "a006 b013 c015 d011 e009 f012 g006 h011 i012 j006" : development
             ? "a014 a018 a087 b017 b028 b030 c017 c020 c053 d015 d018 d054"
             : "e011 e022 e066 f014 f021 f055 g008 g017 g041 h017 h020 h050 i014 i020 i037 j008 j012 j074"
+        if fresh {
+            var hash = SHA256()
+            for id in ids.split(separator:" ") {
+                for ext in [".tiff",".txt"] {
+                    hash.update(data:try Data(contentsOf:dir.appendingPathComponent(String(id)+ext)))
+                }
+            }
+            let key = hash.finalize().map { String(format:"%02x",$0) }.joined()
+            try check(key == "3176a2237000495359d0ecc73950c5cdffae59f5c72368d98eca1cabfbbc1d64",
+                      "Changed fresh scan cohort")
+        }
         func words(_ text: String) -> [String] {
             PageLayout.searchText(text).lowercased().precomposedStringWithCompatibilityMapping
                 .split(whereSeparator:{ !$0.isLetter && !$0.isNumber }).map(String.init)
@@ -1035,7 +1063,8 @@ import Vision
     @MainActor static func main() async throws {
         // AppKit initialization itself affects native text order on some PDFs.
         // Keep the isolated archive reader headless, not the UI or Vision tests.
-        if !CommandLine.arguments.contains("--source-archive") || CommandLine.arguments.contains("--viewer") {
+        if !CommandLine.arguments.contains("--source-archive") ||
+            (CommandLine.arguments.contains("--viewer") && !CommandLine.arguments.contains("--prepare-viewer")) {
             _ = NSApplication.shared
         }
         if CommandLine.arguments.contains("--independent") {
@@ -1063,7 +1092,7 @@ import Vision
             try await scienceChecks(root,development:CommandLine.arguments.contains("--dev"))
             return
         }
-        if CommandLine.arguments.contains("--scans") {
+        if CommandLine.arguments.contains("--scans") || CommandLine.arguments.contains("--fresh-scans") {
             try scanChecks(root,development:CommandLine.arguments.contains("--dev"))
             return
         }

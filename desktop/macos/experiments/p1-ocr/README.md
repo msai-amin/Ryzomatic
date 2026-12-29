@@ -680,3 +680,71 @@ matches per ID in `$E/neighbor-checkpoint.json`, including earlier cell
 warnings and alternate positions. A matching pair is evidence for
 local adjacency only. The final strict structure check is still expected
 to fail; its whole-grid requirements are unchanged.
+
+## Ordinary viewer, full cells and fresh scans
+
+Use the sample build and variables above. For the optimized control,
+repeat the build script's paper compile with `-O` and another output
+path. Run both binaries as separate processes. Do not enable
+`--raw-reader` in the following viewer tests.
+
+```sh
+"$P" --order-check "$F" --verify-anchors --source-archive "$A" --viewer --prepare-viewer
+"$P" --order-check "$F" --verify-anchors --source-archive "$A" --viewer --prepare-viewer --reuse-document
+"$P" --order-check "$F" --verify-anchors --source-archive "$A" --viewer --no-stream-retry
+```
+
+The last command is the unprepared control; expect raw misses. Inspect
+raw, saved, live changes and moved counters separately. The new path
+prepares a document before starting AppKit and hands the actual native
+document to PDFView. Subsequent opens use the same immutable file bytes,
+not the same PDFDocument unless reuse is explicit. A serial reader tries
+at most six native initialization orders, then up to six more with
+attributed text primed on the main thread. No page splicing. Every
+candidate must independently match all applicable archived pins. The
+test also checks live selections, geometry and the unchanged historical
+key set. This is a blocking experiment, not the shipping reader.
+
+Run `placement_gate.py` after the neighbor trial. It pins the complete
+witness set, not just its count. [Reviewed regions](placement-review.json)
+are subgrids in the original exported raster coordinates, in pixels
+from the top left; rows and columns are identified by labels, not by
+the earlier model's indices. Inspect the original table with both axes
+before revising any region. The two locations for a repeated pair are
+not interchangeable. Never use this review file as an inference input.
+
+For the two new [scientific scans](physical-scans.json), repeat the
+exporter compile under Reproduce, changing the output to
+`"$E/export-scans"`. Ghostscript renders one page per source to an
+image-only PDF in a separate working tree. The exporter runs forced
+Vision OCR. Automatic proposals see neither the reference values nor
+the row/column cuts. Supplied bounds and decimal spacing are diagnostic
+only. Scoring uses the center of a token and rejects excessive column
+overrun. Run the two strict checks separately; both currently fail.
+
+```sh
+NIST=https://nvlpubs.nist.gov/nistpubs/jres
+curl -fsSL "$NIST/7/jresv7n6p1133_A2b.pdf" -o "$E/jresv7n6p1133_A2b.pdf"
+curl -fsSL "$NIST/23/jresv23n2p197_a1b.pdf" -o "$E/jresv23n2p197_a1b.pdf"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/placement_gate.py" --check
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/physical_scans.py" --check
+```
+
+See `$E/placement-checkpoint.json` and `$E/physical-checkpoint.json`.
+For the independent book transcripts, use the first sorted reference ID
+per book at the pinned revision. These are not new titles. The harness
+verifies a combined digest of the 20 files before processing any scan.
+
+```sh
+B=https://raw.githubusercontent.com/PedroBarcha/old-books-dataset/9a0378e1188741ac6061d51adac5a9eef1c59d20
+IDS='{a006,b013,c015,d011,e009,f012,g006,h011,i012,j006}'
+curl -fsSL --create-dirs "$B/300dpi/tiff/$IDS.tiff" -o "$E/unseen-books/#1.tiff"
+curl -fsSL --create-dirs "$B/groundtruth/$IDS.txt" -o "$E/unseen-books/#1.txt"
+"$P" --fresh-scans
+"$P" --scans
+"$P" --scans --shadows
+```
+
+Require every restored PDF to reopen with selectable text, unchanged
+source bytes and aggregate normalized word error below 10%. Do not
+infer numerical accuracy from this book-text score.
