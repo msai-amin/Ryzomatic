@@ -11,6 +11,85 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Multiline equations and pre-index verification
+
+**Hold integration.** No lost prior exact equation IDs, but one arXiv
+split still has no exact hits. The preview rejects all observed table
+errors at a substantial coverage cost. Both extended checks returned
+nonzero. No production model, index, dependency, confidence or bundle
+changes. [Reproduction](experiments/p1-ocr/README.md#multiline-equations-and-cell-verification)
+and [visual judgments](experiments/p1-ocr/review.json).
+
+**Scope.** Reused the previous 120 PDFs, then added 12 ranked arXiv
+pages and 12 table pages from the same pinned olmOCR-Bench revision.
+The new table split emitted no supplementary grid, so also evaluated
+all 15 remaining eligible table pages separately. All 159 PDF digests
+were distinct. New source URLs did not overlap the earlier sets. This
+does not prove paper-level or pretraining independence. Model inference
+and cell OCR ran with networking denied. Extraction never reads labels.
+
+**Math.** Compare the previous reconstruction with the new drafts on
+the same 72 pages. Case-sensitive full expressions, whitespace ignored,
+each hypothesis consumed at most once. No partial or visual credit.
+
+| Split | Prior | New | References | Prior IDs lost |
+| --- | ---: | ---: | ---: | ---: |
+| Historical scans | 49 | 59 | 458 | 0 |
+| First arXiv | 0 | 4 | 26 | 0 |
+| Previous arXiv holdout | 0 | 0 | 19 | 0 |
+| Additional arXiv | 2 | 4 | 12 | 0 |
+| Total | 51 | 67 | 515 | 0 |
+
+Added 142 non-overlapping wide crops. Of 30 token-limit retries, 23
+produced structurally accepted drafts, including one three-line and
+one five-line system. The latter matched the printed arrows and indices
+on visual inspection of `2503.04116` page 9, not a benchmark match.
+Draft completion is not accuracy. Reject incomplete rows, unpaired
+environment markers and ragged simple arrays. Preserve grouped limits.
+An interim cleanup changed a previously exact integral; the comparison
+caught it and the control-word boundary was fixed before retesting.
+These are development results, not a blinded final evaluation.
+
+**Tables.** Native grids are always retained. The preview independently
+checks proposed cells against ruling lines and a second full-cell OCR
+reading, then requires verified row and column context for numeric data.
+No positions are collapsed or written to the library.
+
+| All 87 pages | Native | Unfiltered review | Index preview |
+| --- | ---: | ---: | ---: |
+| Numeric targets / 215 | 128 | 146 | 131 |
+| Correct neighbors / 215 | 108 | 119 | 111 |
+| Lost native target or neighbor IDs | 0 | 0 | 0 |
+
+The original four-split fallback check still passes (92/161 neighbors).
+On the additional 12 and remaining 15 pages, neighbor counts were
+9/9/9 and 6/7/6 respectively (native/review/preview, each out of 15).
+The one apparent new gain was a shifted grid: six printed columns
+became seven. All ten emitted tokens had the wrong column even though
+one relative neighbor check passed. All ten were withheld.
+
+Across ten proposed grids, the separate Poppler visual audit found
+143/209 correct cells, 12 typographic differences, 17 wrong readings,
+22 fragments, 13 misplaced and two unresolved. This is assistant
+review, not human annotation or a measure of missing-cell recall.
+58 passed pixel corroboration. Only **18** (10 values and eight labels
+in one grid) passed context checks. Neither stage admitted any of the
+66 flagged cells, but the preview withheld 125 visually correct cells
+and lost 15 target and eight neighbor IDs relative to unfiltered review.
+Do not promote until coverage recovers without accepting unverified
+cells and exact math improves across splits.
+
+**Regression checks.** 24 evaluator tests, 145 Python 933 tests and
+the native PDF Studio suite passed. Clean math controls: 18/20.
+The 100-paper run retained 24,468/24,468 raw anchors without relocation,
+713/713 Markdown tables, 22,784/22,784 cells and 1,666/1,666 captions
+over 2,751 pages, zero placement warnings and 3,883 equation spans.
+Saved-library probe: 200/200 raw. Separate order stress test: 173/173
+physical anchors in each order (167, 167, 168 raw). On 18 scans, 47
+word errors in 4,281 words, 46 with shadow correction. NIST development
+and holdout: 15/16 and 16/16 anchors, 11/11 and 4/5 numbered equations.
+P0 replay and DMG tests were not rerun.
+
 ### Equation segmentation and table audit
 
 **Hold integration.** The historical gain did not transfer to the new

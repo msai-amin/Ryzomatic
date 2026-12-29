@@ -207,3 +207,59 @@ original table-only comparison excludes the new holdout.
   `$E/cell-audit.json` for per-cell outcomes and `$E/source-tables/` for
   printed regions keyed by fingerprint. Exact label hits alone do not
   authorize indexing or publication.
+
+## Multiline equations and cell verification
+
+Continue with the same frozen inputs, models and pinned dataset. Stage
+arXiv pages 25-36 and table pages 61-72, then all remaining eligible
+tables (73-87, reported separately). Install Tesseract with English data
+locally before disabling network access (tested with 5.5.3). No changes
+to either desktop bundle are required. Preserve the previous predictions.
+
+```sh
+"$PY" -B "$S/score.py" --extended --list | while IFS= read -r pdf; do
+  test -f "$D/$pdf" || curl -fsSL --retry 2 --create-dirs "$BASE/pdfs/$pdf" -o "$D/$pdf" || exit 1
+done
+"$E/export" --only-new
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/predict.py" tables --only-new
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/formula_net.py" detected --only-new
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/segments.py" --only-new
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/reconstruct.py" --only-new
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/extend.py"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/scientific.py"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/verify_cells.py"
+"$PY" -B -m unittest discover -s "$S" -p 'test_*.py'
+"$PY" -B "$S/score.py" --extended --check
+"$PY" -B "$S/audit.py" --extended --check
+```
+
+Run the last two checks separately. **Both currently exit nonzero.**
+Inspect `$E/scores-extended.json` for lost IDs and
+`$E/cell-audit-extended.json` for the source review and pixel decisions.
+Use `--render` on the audit to regenerate independent Poppler crops.
+
+- The second pass retries only capped regions without completed child
+  lines. Look for 2-12 distinct horizontal bands with at least 12 ink
+  rows each. On a failed line decode or incomplete relation, retry the
+  whole crop once (512 tokens). Emit one aligned draft only if every
+  row has a top-level relation. Never score the prefix or individual
+  lines as alternative guesses. Add up to four separate wide inline
+  detections per page, ranked by width times confidence (minimum 0.55,
+  width at least 8% of page and three times height). No overlap with
+  previous crops. See `$E/extended` for raw attempts and `$E/scientific`
+  for review-only strings. Structural checks are not a TeX parser or
+  sanitizer. Never execute the drafts.
+- Only supplementary tables enter `$E/checked`. Require the original
+  Vision token, UTF-16 range and box, independent ruling-line support
+  for each internal boundary, no entirely missing row or column and at
+  least 80% of the token box in the proposed cell. Read the full inset
+  crop separately with Tesseract (English, PSM 6, no text hints). One
+  exact word at confidence 80 or higher is necessary, not sufficient.
+  The preview keeps simple numeric values only with unique corroborated
+  alphabetic row and column labels. Preserve blank positions, including
+  withheld cells. Neither the audit nor benchmark labels select cells.
+- The score gate compares exact expression IDs to the prior drafts,
+  and preview target and neighbor IDs to the complete review proposal.
+  The audit gate requires zero unverified admissions and no lost verified
+  cells. A pass in the original unfiltered table trial is insufficient.
+  These scripts do not write to the app's index.

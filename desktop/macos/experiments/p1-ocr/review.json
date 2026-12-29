@@ -52,5 +52,12 @@
     "fingerprint": "e00052c8f5aefb36e40d838859c4ad3fe4fa9e89f7468924fead4baa77f07993",
     "rows": ["...E........EE.EEE",".EXE.P..........X.","...............E.E","X..............E.E","X............EEE.E","...............E.E","...............E.E",".E.E..........EE.E","..................","..................","..................","...E.PP.....EXEE.E"],
     "note": "Table B-3: R2C3 Fringe; R2C6 belongs at C7 (Publications); R2C17 Costs. Two row IDs corrupted. Totals 328 and 2,500 belong at C7 and C9. R12C14 = 8,247,666."
+  },
+  {
+    "pdf": "tables/bfbadac12e1f83721b97b9787c5613fb4665_pg1_pg1.pdf",
+    "fingerprint": "2b31a3cdabbdaa7c185321cd847bf84c08ae0904fc7396996f89880cb5751e9f",
+    "extended": true,
+    "rows": ["..PPPPP","...PP..",".....P.","...PP.."],
+    "note": "Six printed columns, not seven. The model's extra blank column shifts all ten visible tokens one column to the right. Relative weekday adjacency alone cannot certify absolute placement."
   }
 ]

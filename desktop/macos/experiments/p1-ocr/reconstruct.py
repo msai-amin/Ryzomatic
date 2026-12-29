@@ -1,5 +1,6 @@
 """Lexical cleanup for review drafts only. Never render model output."""
 
+import argparse
 import json
 import re
 
@@ -54,6 +55,9 @@ def review_drafts(result):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--only-new", action="store_true")
+    args = parser.parse_args()
     # Keep the original hypothesis and source crop for review. No annotations
     # are available to the reconstruction step, and no TeX is executed.
     for group in ("old_scans_math", "arxiv_math"):
@@ -68,6 +72,10 @@ def main():
             if result["fingerprint"] != fingerprint or result["digest"] != page["digest"]:
                 raise ValueError(f"Wrong input: {path}")
             review = dict(result, latex=review_drafts(result), review_only=True)
+            if args.only_new and (target / path.name).exists():
+                if json.loads((target / path.name).read_bytes()) != review:
+                    raise ValueError(f"Prior drafts changed: {path}")
+                continue
             (target / path.name).write_text(json.dumps(review, indent=2, allow_nan=False) + "\n")
         print(group, len(files), "pages")
 

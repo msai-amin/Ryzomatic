@@ -12,6 +12,7 @@ from PIL import Image
 from artifacts import ROOT, load_page
 from fallback import additions
 from score import DATA, evidence, splits
+from verify_cells import checked_tables
 
 STATUS = {
     "E": "verified", "D": "typography", "X": "wrong_text", "P": "wrong_column",
@@ -55,14 +56,18 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true", help="Block automatic promotion on any unverified cell")
     parser.add_argument("--render", action="store_true", help="Render source tables with pdftoppm")
+    parser.add_argument("--extended", action="store_true", help="Include cell verification and all table pages")
     args = parser.parse_args()
     reviews = json.loads(Path(__file__).with_name("review.json").read_bytes())
+    if not args.extended:
+        reviews = [r for r in reviews if not r.get("extended")]
     by_id = {r["fingerprint"]: r for r in reviews}
     if len(by_id) != len(reviews):
         raise ValueError("Duplicate audit record")
     results = []
     totals = {"prior": Counter(), "holdout": Counter()}
-    for name, pages in splits(True, True).items():
+    filtered = {"corroborated": Counter(), "index_preview": Counter(), "withheld": Counter()}
+    for name, pages in splits(True, True, args.extended).items():
         if not name.startswith("tables-"):
             continue
         for pdf, _ in pages:
@@ -73,7 +78,9 @@ def main():
             digest = hashlib.sha256((DATA / pdf).read_bytes()).hexdigest()
             if key != pred["fingerprint"] or any(p["digest"] != digest for p in (baseline, pred, page)):
                 raise ValueError(f"Changed input: {pdf}")
-            for grid in additions(baseline["grids"], pred["grids"], pred["detections"]):
+            proposals = additions(baseline["grids"], pred["grids"], pred["detections"])
+            checks = checked_tables(pdf, key, digest, proposals) if args.extended else None
+            for index, grid in enumerate(proposals):
                 evidence(page, [grid], True)
                 ident = fingerprint(digest, grid)
                 if args.render:
@@ -83,13 +90,37 @@ def main():
                 if not record or record["pdf"] != pdf:
                     raise ValueError(f"Unreviewed proposal: {pdf}")
                 cells = list(judgments(grid, record["rows"]))
-                totals["holdout" if name == "tables-holdout" else "prior"].update(c["status"] for c in cells)
+                if checks is not None:
+                    table = checks[index]
+                    for cell in cells:
+                        i, j = cell["row"]-1, cell["column"]-1
+                        decision = table["checks"][i][j]
+                        cell["decision"] = decision
+                        cell["index_preview"] = table["masked"][i][j] is not None
+                        if decision["reason"] == "corroborated":
+                            filtered["corroborated"][cell["status"]] += 1
+                        tier = "index_preview" if cell["index_preview"] else "withheld"
+                        filtered[tier][cell["status"]] += 1
+                cohort = {"tables-holdout": "holdout", "tables-validation": "additional",
+                          "tables-remaining": "additional"}.get(name, "prior")
+                totals.setdefault(cohort, Counter()).update(c["status"] for c in cells)
                 results.append(dict(record, split=name, cells=cells))
     if by_id or not results:
         raise ValueError("Not all reviewed grids are present")
     report = dict(totals=totals, grids=results)
-    (ROOT / "cell-audit.json").write_text(json.dumps(report, indent=2) + "\n")
+    if args.extended:
+        report["filtered"] = filtered
+        print(json.dumps(filtered, indent=2))
+    destination = "cell-audit-extended.json" if args.extended else "cell-audit.json"
+    (ROOT / destination).write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(totals, indent=2))
+    if args.check and args.extended:
+        for tier in ("corroborated", "index_preview"):
+            if not filtered[tier] or filtered[tier].total() != filtered[tier]["verified"]:
+                raise SystemExit(f"Unvalidated {tier}")
+        if filtered["withheld"]["verified"]:
+            raise SystemExit("Verified cells withheld: review coverage before promotion")
+        return
     if args.check and any(s.total() != s["verified"] for s in totals.values()):
         raise SystemExit("Unverified cells remain: review only")
 

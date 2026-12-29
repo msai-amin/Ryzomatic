@@ -6,7 +6,7 @@ import json
 import re
 from collections import Counter, defaultdict
 
-from artifacts import ROOT, load_page
+from artifacts import ROOT, evidence, load_page
 from fallback import additions
 from reconstruct import review_drafts
 
@@ -39,7 +39,7 @@ def select(name):
     return [(key, pages[key]) for key in sorted(pages, key=lambda k: (-len(pages[k]), k))]
 
 
-def splits(fallback=False, holdout=False):
+def splits(fallback=False, holdout=False, extended=False):
     tables = select("table_tests")
     groups = {
         "tables-dev": tables[:12],
@@ -52,10 +52,14 @@ def splits(fallback=False, holdout=False):
         groups["tables-fresh"] = tables[36:48]
     if holdout:
         known = {ref["url"] for pages in groups.values() for _, refs in pages for ref in refs}
-        groups["tables-holdout"] = tables[48:60]
-        groups["math-holdout"] = select("arxiv_math")[12:24]
-        prior_paths = {p for key, pages in groups.items() if not key.endswith("-holdout") for p, _ in pages}
-        for path, refs in groups["tables-holdout"] + groups["math-holdout"]:
+        prior_paths = {p for pages in groups.values() for p, _ in pages}
+        math = select("arxiv_math")
+        added = {"tables-holdout": tables[48:60], "math-holdout": math[12:24]}
+        if extended:
+            added.update({"math-validation": math[24:36], "tables-validation": tables[60:72],
+                          "tables-remaining": tables[72:]})
+        groups.update(added)
+        for path, refs in (item for pages in added.values() for item in pages):
             urls = {ref["url"] for ref in refs}
             if path in prior_paths or len(urls) != 1 or urls & known:
                 raise ValueError(f"Overlapping or ambiguous source: {path}")
@@ -97,25 +101,6 @@ def table_hits(refs, grids):
     return targets, pairs
 
 
-def evidence(page, grids, candidate):
-    raw = page["text"].encode("utf-16-le")
-    tokens = {t["start"]: t for t in page["tokens"]}
-    count = 0
-    for grid in grids:
-        for row in grid:
-            for token in row:
-                if token is None:
-                    continue
-                left, top, right, bottom = token["box"]
-                a, b = 2*token["start"], 2*token["end"]
-                if not (0 <= a < b <= len(raw) and left < right and top < bottom
-                        and raw[a:b] == token["text"].encode("utf-16-le")
-                        and (not candidate or tokens.get(token["start"]) == token)):
-                    raise ValueError("Untraceable cell")
-                count += 1
-    return count
-
-
 def compare(native, predicted):
     return {"native": len(native), "candidate": len(predicted),
             "lost": sorted(native - predicted), "gained": sorted(predicted - native)}
@@ -134,14 +119,30 @@ def blockers(name, report):
         reasons.append(f"{name}: lost a previously exact display")
     if report.get("vs_segmented", {}).get("lost"):
         reasons.append(f"{name}: reconstruction lost a segmented exact match")
+    for metric in ("vs_prior", "filtered_targets", "filtered_pairs"):
+        lost = report.get(metric, {}).get("lost", [])
+        if lost:
+            reasons.append(f"{name}: lost {len(lost)} {metric} IDs")
+    if "vs_prior" in report:
+        floor = {"math-historical": 49, "math-validation": 2}.get(name, 0)
+        if report["vs_prior"]["native"] < floor:
+            reasons.append(f"{name}: previous reconstruction below frozen floor")
+    if "filtered_pairs" in report:
+        floors = {"tables-dev": (29, 20), "tables-reserve": (37, 32), "tables-extra": (31, 24),
+                  "tables-fresh": (17, 16), "tables-holdout": (14, 11), "tables-validation": (11, 9),
+                  "tables-remaining": (7, 7)}
+        targets, pairs = floors[name]
+        if report["targets"]["candidate"] < targets or report["adjacent"]["candidate"] < pairs:
+            reasons.append(f"{name}: fallback below frozen floor")
     return reasons
 
 
-def score(name, pages, decoder="predictions", fallback=False):
+def score(name, pages, decoder="predictions", fallback=False, extended=False):
     math = name.startswith("math")
     result = Counter(pages=len(pages))
     hits, targets = [set(), set()], [set(), set()]
     displays, segmented = set(), set()
+    prior, filtered_targets, filtered_pairs = set(), set(), set()
     ids = set()
     for pdf, refs in pages:
         path = ROOT / "input" / (pdf + ".json")
@@ -175,7 +176,29 @@ def score(name, pages, decoder="predictions", fallback=False):
                 review = json.loads((ROOT / "drafts" / (pdf + ".json")).read_bytes())
                 if review != dict(predicted, latex=review_drafts(predicted), review_only=True):
                     raise ValueError(f"Stale or modified drafts: {pdf}")
-                predicted["math"] = review["latex"]
+                drafts = review["latex"]
+                if extended:
+                    from scientific import assemble
+
+                    prior.update(math_hits(refs, review["latex"]))
+                    extra = json.loads((ROOT / "extended" / (pdf + ".json")).read_bytes())
+                    output = json.loads((ROOT / "scientific" / (pdf + ".json")).read_bytes())
+                    if output != assemble(predicted, extra):
+                        raise ValueError(f"Stale scientific drafts: {pdf}")
+                    drafts = output["latex"]
+                    result["seconds"] += extra["seconds"]
+                    result["wide"] += len(extra["wide"])
+                    result["inline_skipped"] -= len(extra["wide"])
+                    result["regions"] += len(extra["wide"])
+                    regions = regions + extra["wide"]
+                    for item in extra["recovered"]:
+                        result["retries"] += 1
+                        if drafts[item["index"]]:
+                            result["recovered"] += 1
+                            if item["method"] == "lines":
+                                result["systems"] += 1
+                                result["system_rows"] += len(item["lines"])
+                predicted["math"] = drafts
             result["region_ceiling"] += min(len(refs), len(regions))
             if decoder != "predictions":
                 result["inline_skipped"] += predicted["inline"]
@@ -192,6 +215,15 @@ def score(name, pages, decoder="predictions", fallback=False):
                     result["added_spans"] += evidence(page, extra, True)
                     result["added_grids"] += len(extra)
                     grids = native["grids"] + extra
+                    if extended:
+                        from verify_cells import checked_tables
+
+                        records = checked_tables(pdf, fingerprint, digest, extra)
+                        masked = [r["masked"] for r in records]
+                        result["filtered_spans"] += evidence(page, masked, True)
+                        left, right = table_hits(refs, native["grids"] + masked)
+                        filtered_targets.update(left)
+                        filtered_pairs.update(right)
                 result[key+"_spans"] += evidence(page, grids, i == 1 and not fallback)
                 result[key+"_grids"] += len(grids)
                 cells, pairs = table_hits(refs, grids)
@@ -204,8 +236,13 @@ def score(name, pages, decoder="predictions", fallback=False):
     if math and decoder == "segmented":
         report["vs_display"] = compare(displays, hits[1])
         report["vs_segmented"] = compare(segmented, hits[1])
+        if extended:
+            report["vs_prior"] = compare(prior, hits[1])
     if not math:
         report["targets"] = compare(*targets)
+        if extended:
+            report["filtered_targets"] = compare(targets[1], filtered_targets)
+            report["filtered_pairs"] = compare(hits[1], filtered_pairs)
     return report
 
 
@@ -217,12 +254,17 @@ def main():
     parser.add_argument("--tables-only", action="store_true", help="Report only the independent table gate")
     parser.add_argument("--decoder", choices=["predictions", "native", "detected", "segmented"], default="predictions")
     parser.add_argument("--holdout", action="store_true", help="Include 24 additional document-disjoint sources")
+    parser.add_argument("--extended", action="store_true", help="Scientific drafts, cell checks and new splits")
     args = parser.parse_args()
+    if args.extended:
+        args.fallback = args.holdout = True
+        if not args.tables_only:
+            args.decoder = "segmented"
     if args.tables_only and args.decoder != "predictions":
         parser.error("Cannot select a math decoder for a tables-only trial")
     if args.holdout and not args.fallback:
         parser.error("--holdout requires --fallback")
-    groups = splits(args.fallback, args.holdout)
+    groups = splits(args.fallback, args.holdout, args.extended)
     if args.tables_only:
         groups = {k: v for k, v in groups.items() if k.startswith("tables-")}
     if args.list:
@@ -235,7 +277,7 @@ def main():
                   for pages in groups.values() for p, _ in pages]
         if len(set(hashes)) != len(hashes):
             raise ValueError("Repeated PDF in evaluation sets")
-    reports = {name: score(name, pages, args.decoder, args.fallback) for name, pages in groups.items()}
+    reports = {name: score(name, pages, args.decoder, args.fallback, args.extended) for name, pages in groups.items()}
     failures = [reason for k, v in reports.items() for reason in blockers(k, v)]
     floors = {
         "tables-dev": (12, 60, 23, 16), "tables-reserve": (12, 40, 31, 28),
@@ -247,6 +289,10 @@ def main():
     if args.holdout:
         floors["tables-holdout"] = (12, 24, 13, 11)
         floors["math-holdout"] = (12, 19, 0, 0)
+    if args.extended:
+        floors["math-validation"] = (12, 12, 0, 0)
+        floors["tables-validation"] = (12, 15, 11, 9)
+        floors["tables-remaining"] = (15, 15, 6, 6)
     if args.tables_only:
         floors = {k: v for k, v in floors.items() if k.startswith("tables-")}
     if floors.keys() != reports.keys():
@@ -265,6 +311,8 @@ def main():
         suffix += "-tables"
     if args.decoder != "predictions":
         suffix += "-" + args.decoder
+    if args.extended:
+        suffix = "-extended-tables" if args.tables_only else "-extended"
     (ROOT / ("scores" + suffix + ".json")).write_text(output + "\n")
     print(output)
     if args.check and failures:

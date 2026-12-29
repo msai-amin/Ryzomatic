@@ -74,7 +74,7 @@ class FormulaNet:
         self.tokenizer = Tokenizer.from_file(str(weights("PP/tokenizer.json")))
         self.cache = [item.name for item in self.decoder.get_inputs()[2:]]
 
-    def decode(self, crop):
+    def decode(self, crop, *, max_tokens=256):
         pixels = preprocess(crop)
         if pixels is None:
             return "", "blank"
@@ -82,7 +82,7 @@ class FormulaNet:
         feed = {"enc": enc, "ids": np.array([[2]], dtype=np.int64)}
         feed.update({k: np.empty((1, 16, 0, 32), dtype=np.float32) for k in self.cache})
         tokens = []
-        for _ in range(256):
+        for _ in range(max_tokens):
             token, *state = self.decoder.run(None, feed)
             value = token.item()
             if value == 2:
