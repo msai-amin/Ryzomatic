@@ -37,22 +37,26 @@ def model(run):
         return reader()
 
 
-def main():
-    cli = argparse.ArgumentParser()
-    cli.add_argument("--run",action="store_true")
-    cli.add_argument("--check",action="store_true")
-    args = cli.parse_args()
-    RESULTS.mkdir(exist_ok=True)
-    reader = model(args.run)
+def coarse_trials(reader=None):
     weights = {n:digest(OUT/(n+".pt")) for n in ("groups","lines")}
     new = {n:digest(OUT/("figure-"+n+".pt")) for n in weights}
-    reports = []
     for paper,mode,png,size,_,base,path,prior in trials(weights):
         image = Image.open(png).convert("L")
         inputs = dict(raster=digest(png),baseline=digest(path),models=new,review_only=True)
         previous = REPORTS/path.name
         before = evidence(previous,inputs,image,base,prior,None)
         cells = evaluate(RESULTS/path.name,inputs,image,before,prior,previous,reader)
+        yield paper,mode,png,size,before,cells
+
+
+def main():
+    cli = argparse.ArgumentParser()
+    cli.add_argument("--run",action="store_true")
+    cli.add_argument("--check",action="store_true")
+    args = cli.parse_args()
+    RESULTS.mkdir(exist_ok=True)
+    reports = []
+    for paper,mode,png,size,before,cells in coarse_trials(model(args.run)):
         report = score(paper,size,before,cells)
         verify_retained(score(paper,size,base,before),report)
         report["blocked"] |= report["regions"]!=report["values"]

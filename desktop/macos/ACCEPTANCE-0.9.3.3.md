@@ -11,6 +11,80 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Source reread and punctuation
+
+**Hold integration.** One more real pair is complete with access to
+the original PDF. All 11 missing real pairs are now on the degraded
+viscosity scan. No reference-archive number was used to fill a primary
+cell. The comma fix requires access to the original print. No runtime,
+indexing, model promotion or package changes.
+[Reproduction](experiments/p1-ocr/README.md#source-reread-and-punctuation).
+
+| Block | Prior exact | Source reread | Complete pairs |
+| --- | ---: | ---: | ---: |
+| First seven physical pages | 304/401 | 304/401 | 0/11 |
+| Copper | 22/22 | 22/22 | 3/3 |
+| Bearing bronzes | 160/162 | 161/162 | 6/6 |
+| **Nine physical pages** | **486/585** | **487/585** | **9/20** |
+| Simulated fades | 281/401 | 281/401 | 0/11 |
+| Pixelated copies | 46/184 | 46/184 | 0/9 |
+
+**Primary scans.** A 7,800-pixel render of the same bronze PDF confirmed
+10.5 at block row 7, column 6. Its crop registered at 0.973 correlation.
+Both intact views from both engines read 10.5; the earlier 10,6 and its
+reason remain in the record. The upright 5 matched specimens from three
+other rows. The remaining bronze value is outside the scored pairs.
+On viscosity, 35 of 44 withheld crops registered, 17 had clear points
+and none met the complete verification rule. The original remains
+2/46. Across 1,406 slots all 813 previously verified values retained
+their boxes and literals. The only changed outcome was the correct
+bronze recovery. No wrong or unscored values were accepted inside the
+reviewed blocks.
+
+**Eight reference disputes.** Visual inspection of the enlarged
+archival print on page 25 agrees with the following values. This
+review was not blind or by an independent human. Each had supporting
+split, shape, punctuation, Vision and Tesseract evidence. Seven had
+no contradictory reading in the two additional whole-cell views.
+
+| Row | Bottle | Reading (mg) |
+| ---: | ---: | ---: |
+| 3 | 25 | 2401.135 |
+| 7 | 6 | 2291.289 |
+| 11 | 25 | 2401.151 |
+| 12 | 6 | 2291.302 |
+| 14 | 6 | 2291.302 |
+| 15 | 25 | 2401.153 |
+| 16 | 6 | 2291.301 |
+| 20 | 6 | 2291.299 |
+
+Row 12, bottle 6 has an open 3 rather than an 8. One Tesseract
+view still reads 2291.802. Its strict automatic check remains blocked.
+The reference-only paired sheet explicitly marks this discrepancy.
+It contains all 46 printed values and 20 dash positions, not 11 new
+primary-scan successes.
+
+**Punctuation.** When pre-sampling ink is retained, a measured tail
+rejected all three DIN Alternate Bold comma errors, retaining 94/94
+previous exact readings (94/352 coverage; 0/1,408 negative accepts).
+On three new seeds for DIN, Gill Sans and Times New Roman Italic the
+same check rejected three further errors and retained 27/27 correct
+readings (27/96 coverage; 0/384 negative accepts). These are synthetic
+two-resolution tests. The original low-resolution-only suite still
+fails. A byte-identical period/comma collision cannot be disambiguated
+from the reduced raster alone.
+
+**Retest.** 154 evaluator and 145 desktop tests passed. Both native
+builds retained 173/173 offsets in all three opening orders, despite
+a CoreGraphics diagnostic in debug. Standalone markers were 11/11
+and 5/5; the native base alone returned 4/11 and 4/5. LaTeX remained
+84/527 and 10/57, borderless cells 107/111 frozen and 111/111 reviewed,
+and four context checks passed. Book scans returned 24/1,483 edits,
+two more than last time and within the earlier range. Placement still
+fails at 48/52 endpoints, 25/27 pairs and 22/26 unique references.
+Strict structure, placement, reduced-only controls, reference recheck
+and paired source reread still exit 1. No P0 or full 100-paper rerun.
+
 ### Degraded print and reference audit
 
 **Hold integration.** The new verifier completed one of the 13

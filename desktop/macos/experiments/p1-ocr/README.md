@@ -1028,3 +1028,50 @@ the two-row weighing being checked. Only after OCR and shape matching
 are complete does scoring read the held labels. See
 `$E/edition-check/review.md` and `audit.json`. The latter is for
 review only, not a training set or a source of missing primary values.
+
+## Source reread and punctuation
+
+Retain all previous artifacts. Run from the macOS directory with
+Poppler, Tesseract and the previous local Vision helper. No new model
+weights are needed. Run these commands separately:
+
+```sh
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/edition_recheck.py" --run --check
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/source_reread.py" --run --check
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/print_controls.py"
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/print_controls.py" --fresh --run
+"$PY" -B -m unittest discover -s "$S" -p 'test_*.py'
+```
+
+Omit `--run` for replay. Both `--check` commands currently exit 1.
+Both source-available control runs pass. The reduced-only comparator
+(`coarse_controls.py` without `--run`) still exits 1.
+
+The reference-only experiment uses the fixed Table 24 body on a new
+9,600-pixel rendering and the earlier unthresholded raster. It requires
+a compact observed point, the earlier split and leave-pair-out evidence,
+two agreeing Vision views and a whole Tesseract match. An opposing
+Tesseract view still blocks automatic acceptance. The paired transcript
+in `$E/edition-check/pairs.md` is derived from the readings, not filled
+from the labels. Review it together with `enlarged.png`, `recheck.json`
+and the earlier `review.md`. Never use it for primary OCR.
+
+The primary experiment uses only the hash-checked original paired PDFs.
+It registers a 7,800-pixel render to the prior raster by page dimensions
+and requires crop correlation >= .85. It checks previous supported
+decimals for new tail evidence. On withheld cells, a new reading needs
+an observed point, prior probe and split support, intact OCR agreement
+and four matching new whole readings. An earlier competing fraction
+also requires three separate same-grid shape donors. This is a distinct
+source acquisition, not an edit to the old observations. Only real
+paired pages can use the new render; simulated fades and pixelated
+inputs never see the unmodified originals. Results and evidence:
+`$E/print-check/checkpoint.json` and per-page audits.
+
+For the synthetic two-resolution experiment the renderer retains the
+ink immediately before reduction without additional random draws.
+The test compares every reduced image with the original byte-for-byte.
+Only the two images enter punctuation analysis. A tall component extending
+below both digit groups at all three contrast cuts vetoes the reading.
+Missing or inconclusive evidence is not a new verification. This does
+not repair a period/comma collision when only the reduced image survives.

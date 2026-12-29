@@ -41,7 +41,7 @@ def normalize(ink, width):
     return cv2.resize(ink[y:y+h,x:x+w],(width,20),interpolation=cv2.INTER_LINEAR)
 
 
-def print_scan(chars, rng, name, line=False):
+def print_scan(chars, rng, name, line=False, originals=None):
     atlas = glyphs(name)
     ink = np.zeros((68,44*(len(chars)+1)),np.uint8)
     x = 0
@@ -60,6 +60,10 @@ def print_scan(chars, rng, name, line=False):
         ink = cv2.dilate(ink,np.ones((spread+1,spread+1),np.uint8))
     # Sample ink at independent subpixel phases and scan resolutions.
     ink = ink[rng.randrange(7):,rng.randrange(6):]
+    if originals is not None:
+        # Preserve the actual ink before sampling, without consuming an
+        # additional random draw or re-typesetting a proposed reading.
+        originals.append(255-ink)
     height = rng.choice((8,9,9,10,10,11,11,12,13,15,18,25))
     width = max(5,round(height*ink.shape[1]/ink.shape[0]*rng.uniform(.88,1.09)))
     tiny = cv2.resize(ink,(width,height),interpolation=cv2.INTER_AREA)
