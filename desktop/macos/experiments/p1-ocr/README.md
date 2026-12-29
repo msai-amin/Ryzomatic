@@ -334,3 +334,52 @@ older OCR model runtime. With the local Research Pro install:
 APP_SITE=".build/927/installed/Ryzomatic Research Pro.app/Contents/Resources/Offline/Piper/runtime/lib/python3.12/site-packages"
 PYTHONPATH="$APP_SITE" "$PY" -B -m unittest discover -p 'test*933.py'
 ```
+
+## Display structure and cell rereads
+
+Reuse the frozen artifacts above, including `$E/context`, the same
+PP and MFR weights, Poppler (`pdftoppm`) and English Tesseract. No
+new model downloads. Run from `desktop/macos`:
+
+```sh
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/display_structure.py"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/ruled_headers.py"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/independent_cells.py"
+"$PY" -B -m unittest discover -s "$S" -p 'test_*.py'
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/structure_gate.py" --check
+```
+
+The last command **currently returns nonzero**. It reruns the preceding
+checkpoint, inherits its blockers, verifies all original exact hits and
+requires additional exact modern math. It also re-renders the original
+PDFs to check stored geometry. See `$E/structure-checkpoint.json`:
+
+- `math` has previous (key `native`) and new counts, lost and gained IDs.
+  `displays` gives one string per previously unresolved display. Treat all
+  strings as inert untrusted drafts. The files in `$E/structure-math`
+  include the crops' source boxes, method, raw outputs and stop reasons.
+  Only retry empty displays without existing children. Require complete
+  rows on both sides of a recognized connector, square determinant grids
+  and balanced fences on joined continuations. Never count parts as
+  separate equations or choose a reading from the answer labels.
+- `tables.headers` records parent/child paths. The structure model must
+  first reproduce the frozen grid. A spanning region must overlap a
+  detected heading and cover adjacent columns with a second heading tier.
+  Check both the predicted and measured parent and child areas against
+  literal Vision tokens and separate full-region OCR. Require a closed
+  junction with at least 92% coverage on each rule and no divider inside
+  the parent. Ignore only short strokes inside a corroborated word that
+  crosses the projected divider. Keep ambiguous spans out of the index.
+  `header-review.json` records the independent visual judgments.
+- Filter `tables.cells` by `group == "withheld"` for the 130 positions.
+  Row and column numbers are one-based; tokens retain their literal
+  UTF-16 ranges and boxes. Each entry includes the separate crop reading,
+  measured boundaries and full-cell reading when available. `closed`
+  requires matching grid dimensions, four supported borders, a unique
+  token at least 80% inside, and one exact whole-cell word at confidence
+  80 or higher. `literal_only` is not positional evidence. `unresolved`
+  is an abstention, not a relabeling. Keep the original evidence and
+  row/column-label requirements even for `closed` cells. The rereader
+  never reads reference answers or visual judgments; the gate joins
+  them after inference. It rejects stale proposals, duplicated or missing
+  positions, changed measured bounds and conflicts with prior judgments.

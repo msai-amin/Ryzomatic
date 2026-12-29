@@ -1,0 +1,31 @@
+[
+  {
+    "pdf": "tables/6767787c7d1b64b777ddab83e3e88569ae24_pg1.pdf",
+    "box": [1361, 1482, 1823, 1519],
+    "paths": [],
+    "reason": "Spring Semester is a section title over a course and its credit count, not a parent and child header."
+  },
+  {
+    "pdf": "tables/77e68e1cab1e705f27b6d4562c2d293ca665_pg5.pdf",
+    "box": [1492, 437, 1847, 484],
+    "paths": [],
+    "reason": "Total correctly groups N and % (SE), but the columns have no vertical divider. Withhold."
+  },
+  {
+    "pdf": "tables/f850354fd0eac39b7382ae1fc12c6ede18aa_pg5.pdf",
+    "box": [150, 449, 1040, 527],
+    "paths": [
+      ["Occurrence localities reported in previous work", "Occurrence locality"],
+      ["Occurrence localities reported in previous work", "Authors"]
+    ]
+  },
+  {
+    "pdf": "tables/fa18a15c1dbbfcb71b1f1ea1b8f116e24b8a_pg2_pg1.pdf",
+    "box": [991, 1234, 1219, 1290],
+    "paths": [
+      ["Temperature past week", "High"],
+      ["Temperature past week", "Low"]
+    ],
+    "reason": "Both columns also have a units tier. Do not treat the reconstructed paths as complete data labels."
+  }
+]

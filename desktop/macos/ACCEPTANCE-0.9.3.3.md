@@ -11,6 +11,76 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Display structure and independent cell review
+
+**Hold integration.** One additional exact determinant identity. No
+additional exact arXiv expression. Re-reading all 130 previously withheld
+correct cells confirmed 33 complete cell readings with closed boundaries,
+but did not establish the necessary row and column context for indexing.
+The combined gate returned nonzero. No app source, index, dependency,
+model distribution, confidence or bundle changes.
+[Reproduction and evidence](experiments/p1-ocr/README.md#display-structure-and-cell-rereads).
+
+**Math.** Same 84 pages and 527 verified full-expression references.
+No replacement of completed drafts, alternative scoring or partial
+credit. Exact IDs on historical pages increased from **63 to 64/458**
+(`4_pg433_equation_00`). The four arXiv splits remained 7/26, 1/19,
+4/12 and 5/12. Overall **80 to 81/527**, zero lost IDs.
+
+Of nine previously unresolved display regions, four produced review
+drafts: a pair of systems separated by a printed connective, a chain
+of three 3-by-3 determinants, a two-line mapping and a two-line derivative.
+Both decoders missed the printed equals sign in the determinant chain.
+Two distinct horizontal strokes supported it; both recognized the
+plus-minus sign. The other three drafts are not additional benchmark
+matches. Five unresolved displays include expressions ending in an
+equals sign, an oversized region and incomplete or inconsistent lines.
+No display is automatically admitted to the evidence index.
+
+**Merged headers.** On 99 table pages, 113 detections produced 55
+span candidates on 23 pages. Four had exact full-word agreement for
+the parent and all children. Independent source inspection and local
+line checks supported two groups, four paths: Temperature past week
+over High and Low; Occurrence localities reported in previous work over
+Occurrence locality and Authors. These are partial paths, not complete
+column assignments. Temperature also has a units tier. A correct Total
+heading had no vertical divider; Spring Semester was followed by data
+rather than child headings. Both were withheld.
+[Four source judgments](experiments/p1-ocr/header-review.json).
+
+**Independent reread.** A separate Poppler render of the original PDFs
+at twice the export resolution and a new Tesseract pass examined all
+252 occupied original proposals before joining the prior audit labels.
+The previous verifier also used Tesseract. This is independent of the
+original Vision extraction, not a third engine or human annotation.
+Cell text and position checks do not establish the meaning of its axes.
+
+| Frozen cohort | Closed-cell match | Literal only | Neither | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Prior preview, original positions | 28 | 0 | 0 | 28 |
+| Correct but withheld | 33 | 55 | 42 | 130 |
+| Flagged or uncertain | 0 | 48 | 46 | 94 |
+
+The 33 closed matches came from one numbered-column table (18) and
+two assessment schedules (8 and 7). Fifteen matched both the isolated
+token and full-cell readings; 18 matched only the full-cell reading.
+Do not infer acceptance from a literal match: even 48 flagged tokens
+passed that check. All four additional multiline axis labels from the
+prior checkpoint are retained and excluded from the 252 denominator.
+No new values indexed. Preview neighbor counts stayed at 111/215
+numeric and 24/78 mixed-format; no prior matches lost. The numeric
+preview remains eight neighbor IDs below the unfiltered proposals.
+
+**Retests.** 48 evaluator tests, 145 Python 933 tests with the desktop
+dependencies, original table-only check and native PDF Studio suite
+passed. 100 papers, 2,751 pages, 713/713 Markdown tables, 22,784/22,784
+located cells, zero placement warnings, 1,666/1,666 captions, 3,883
+equation spans and 24,468/24,468 raw anchors. Saved library: 200/200
+raw. Reading-order test: 173/173 physical anchors in each order.
+NIST development and holdout: 15/16 and 16/16 anchors, 11/11 and
+4/5 numbered equations. These are repeat checks on existing inputs,
+not a new blind validation set. P0 replay and packaging were not rerun.
+
 ### Specialist math and contextual verification
 
 **Hold integration.** More exact math and ten more verified numeric

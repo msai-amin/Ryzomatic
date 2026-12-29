@@ -158,17 +158,8 @@ def blockers(reports):
     return failures
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--list", action="store_true")
-    parser.add_argument("--check", action="store_true")
-    parser.add_argument("--render", action="store_true", help="Render new full-expression hits with Poppler")
-    args = parser.parse_args()
-    groups = cohorts()
+def evaluate(groups, render_hits=False):
     paths = [pdf for pages in groups.values() for pdf, _ in pages]
-    if args.list:
-        print("\n".join(paths))
-        return
     if len({hashlib.sha256((DATA/p).read_bytes()).digest() for p in paths}) != len(paths):
         raise ValueError("Repeated PDF bytes")
     records = [r for file in ("review.json", "context-review.json")
@@ -179,7 +170,7 @@ def main():
     results, audit = {}, []
     for name, pages in groups.items():
         if name.startswith("math-"):
-            result = math_trial(name, pages, args.render)
+            result = math_trial(name, pages, render_hits)
             print(name, result["exact"]["native"], result["exact"]["candidate"], "/", result["references"])
         else:
             result = table_trial(name, pages, reviews, audit)
@@ -188,11 +179,23 @@ def main():
     if reviews:
         raise ValueError("Not all proposals evaluated")
     validate_baselines(results)
-    failures = blockers(results)
-    report = dict(splits=results, grids=audit, blockers=failures)
+    return dict(splits=results, grids=audit, blockers=blockers(results))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--list", action="store_true")
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--render", action="store_true", help="Render new full-expression hits with Poppler")
+    args = parser.parse_args()
+    groups = cohorts()
+    if args.list:
+        print("\n".join(pdf for pages in groups.values() for pdf, _ in pages))
+        return
+    report = evaluate(groups, args.render)
     (ROOT/"checkpoint.json").write_text(json.dumps(report, indent=2) + "\n")
-    if args.check and failures:
-        raise SystemExit("\n".join(failures))
+    if args.check and report["blockers"]:
+        raise SystemExit("\n".join(report["blockers"]))
 
 
 if __name__ == "__main__":
