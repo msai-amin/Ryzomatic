@@ -149,10 +149,12 @@ import UniformTypeIdentifiers
     private func loadPage() {
         sheet = nil; previews = []
         run("Reading page \(page+1)") {
-            let result = try await tools.inspect(book,library:library,page:page)
+            let result = try await tools.inspect(book,library:library,page:page,research:research)
             previews = try await tools.images(result,book:book,library:library)
             sheet = result
-            status = "\(result.scanned ? "Vision OCR" : "PDFKit")  ·  \(result.tables.count) tables  ·  \(result.figures.count) figure candidates"
+            let tables = result.tables.count == 1 ? "1 table" : "\(result.tables.count) tables"
+            let figures = result.figures.count == 1 ? "1 figure candidate" : "\(result.figures.count) figure candidates"
+            status = "\(result.scanned ? "Vision OCR" : "PDFKit")  ·  \(tables)  ·  \(figures)"
         }
     }
 
@@ -211,20 +213,44 @@ import UniformTypeIdentifiers
             }
             ScrollView(.horizontal) {
                 Grid(alignment:.leading,horizontalSpacing:14,verticalSpacing:8) {
+                    if let groups = grid.groups {
+                        GridRow {
+                            Color.clear.gridCellUnsizedAxes([.horizontal,.vertical])
+                            ForEach(groups,id:\.first) { group in
+                                Button {
+                                    dismiss()
+                                    open(group.title.evidence(book:book.id,page:sheet,section:"Table"))
+                                } label: {
+                                    Text(verbatim:group.title.text).fontWeight(.semibold)
+                                        .frame(maxWidth:.infinity).padding(.bottom,5)
+                                        .overlay(alignment:.bottom) {
+                                            Rectangle().fill(Color.secondary.opacity(0.25)).frame(height:1)
+                                        }
+                                }.buttonStyle(.plain).gridCellColumns(group.count).help("Locate group heading")
+                            }
+                        }
+                    }
                     ForEach(grid.rows.indices,id:\.self) { r in
                         GridRow {
                             ForEach(grid.header.indices,id:\.self) { c in
                                 if let span = grid.rows[r][c] {
                                     let width = grid.merged?[span.start] ?? 1
+                                    let label = grid.label(for:span)
+                                    let alignment: Alignment = grid.groups != nil && c > 0 ? .center : .leading
                                     Button {
                                         dismiss()
-                                        open(span.evidence(book:book.id,page:sheet,section:"Table",caption:grid.label(for:span)))
+                                        open(span.evidence(book:book.id,page:sheet,section:"Table",caption:label))
                                     } label: {
                                         Text(verbatim:span.text).fontWeight(r == 0 ? .semibold : .regular)
-                                            .frame(minWidth:100,alignment:.leading)
+                                            .frame(minWidth:100,alignment:alignment)
                                             .foregroundStyle(r == 0 ? Color.primary : Color.accentColor)
-                                    }.buttonStyle(.plain).help(width > 1 ? "Merged value across \(width) columns" : grid.label(for:span) ?? "Locate table source")
-                                } else { Text("–").frame(minWidth:100,alignment:.leading).foregroundStyle(.secondary).accessibilityLabel("Empty cell") }
+                                    }.buttonStyle(.plain)
+                                        .help(width > 1 ? "Merged value across \(width) columns" : label ?? "Locate table source")
+                                        .accessibilityLabel(Text(verbatim:label.map { $0 + ": " + span.text } ?? span.text))
+                                } else {
+                                    Text("–").frame(minWidth:100,alignment:grid.groups != nil && c > 0 ? .center : .leading)
+                                        .foregroundStyle(.secondary).accessibilityLabel("Empty cell")
+                                }
                             }
                         }
                     }

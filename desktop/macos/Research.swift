@@ -62,12 +62,18 @@ actor Research {
         let digest: String
         let revision: Int
         var modified: Date?
-        let passages: [Passage]
+        var passages: [Passage]
         var extractionVersion: String?
         var unstablePages: [Int]?
     }
-    static func recognize(_ page: PDFPage) throws -> String { try scan(page).0 }
-    static func scan(_ page: PDFPage) throws -> (String, Float, [(NSRange,CitationOrigin.Box,Float)]) {
+    struct Scan {
+        let text: String
+        let confidence: Float
+        let lines: [(NSRange,CitationOrigin.Box,Float)]
+        let tokens: [PaperSpan]
+    }
+    static func recognize(_ page: PDFPage) throws -> String { try scan(page,wordBoxes:false).text }
+    static func scan(_ page: PDFPage, wordBoxes: Bool = true) throws -> Scan {
         let box = page.bounds(for: .cropBox)
         let factor = 2600 / max(1, box.width, box.height)
         let image = page.thumbnail(of: CGSize(width: box.width * factor, height: box.height * factor), for: .cropBox)
@@ -79,18 +85,36 @@ actor Research {
         request.automaticallyDetectsLanguage = true
         request.usesLanguageCorrection = true
         try VNImageRequestHandler(cgImage: pixels).perform([request])
+        try Task.checkCancellation()
         let observed = (request.results ?? []).compactMap { observation in
             observation.topCandidates(1).first.map { ($0,observation.boundingBox) }
         }
         let rows = observed.map { $0.0 }
-        var start=0
-        let lines=observed.map { row,bounds -> (NSRange,CitationOrigin.Box,Float) in
-            let range=NSRange(location:start,length:row.string.utf16.count)
-            start=NSMaxRange(range)+1
-            let rect=VNImageRectForNormalizedRect(bounds,Int(box.width),Int(box.height))
-            return (range,CitationOrigin.Box(rect.offsetBy(dx:box.minX,dy:box.minY)),row.confidence)
+        let text = rows.map(\.string).joined(separator:"\n")
+        let needsGeometry = wordBoxes && text.contains(where:\.isNumber)
+        func pageRect(_ normalized: CGRect) -> CGRect {
+            normalized.applying(CGAffineTransform(scaleX:box.width,y:box.height))
+                .offsetBy(dx:box.minX,dy:box.minY)
         }
-        return (rows.map(\.string).joined(separator: "\n"), rows.reduce(0) { $0 + $1.confidence } / Float(max(1, rows.count)),lines)
+        var start=0, tokens: [PaperSpan] = []
+        let lines = try observed.map { row,bounds -> (NSRange,CitationOrigin.Box,Float) in
+            try Task.checkCancellation()
+            let range = NSRange(location:start,length:row.string.utf16.count)
+            let rect = CitationOrigin.Box(pageRect(bounds))
+            let line = PaperSpan(text:row.string,start:start,box:rect)
+            start=NSMaxRange(range)+1
+            if needsGeometry {
+                tokens += TableGeometry.ocrTokens(line) { indices in
+                    guard let word = try? row.boundingBox(for:indices) else { return nil }
+                    return pageRect(word.boundingBox)
+                }
+            } else if wordBoxes {
+                tokens.append(line)
+            }
+            return (range,rect,row.confidence)
+        }
+        return Scan(text:text,confidence:rows.reduce(0) { $0 + $1.confidence } / Float(max(1,rows.count)),
+                    lines:lines,tokens:tokens)
     }
     private func chunks(_ text: String) -> [String] {
         var result: [String] = []
@@ -123,10 +147,14 @@ actor Research {
         data[id] = rows
         passageTerms[id] = rows.map { words($0.text) }
     }
+    private func indexRevision(_ book: Book) -> Int {
+        (embedding?.revision ?? -1) + (book.ext.lowercased()=="pdf" ? 31000 : 26000)
+    }
+
     func index(_ book: Book, in library: Library, rescan: Int? = nil) throws -> [Int:String] {
         try Task.checkCancellation()
         let file = cache(library, book.id)
-        let revision = (embedding?.revision ?? -1) + (book.ext.lowercased()=="pdf" ? 31000 : 26000)
+        let revision = indexRevision(book)
         let modified = try library.file(book).resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         let digest = try Maintenance.hash(library.file(book))
         let changed = digests[book.id] != digest
@@ -171,19 +199,12 @@ actor Research {
                     let raw = page.string ?? ""
                     let scan = raw.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || n == rescan
                     let ocr = scan ? try Self.scan(page) : nil
-                    let text = ocr?.0 ?? raw
+                    let text = ocr?.text ?? raw
                     if n == rescan && text.isEmpty { throw LocalError("No text recognized on page \(n+1).") }
                     let pdf = book.ext.lowercased()=="pdf"
                     let grids = pdf && text.contains(where:\.isNumber) ?
-                        TableGeometry.grids(TableGeometry.tokens(page,text:text,ocr:ocr?.2),source:text) : []
-                    let cells = grids.flatMap { grid in
-                        grid.rows.dropFirst().flatMap { row in
-                            row.compactMap { item -> CitationOrigin.Cell? in
-                                guard let item, let label = grid.label(for:item) else { return nil }
-                                return CitationOrigin.Cell(span:item,label:label)
-                            }
-                        }
-                    }
+                        TableGeometry.grids(TableGeometry.tokens(page,text:text,ocr:ocr?.tokens),source:text) : []
+                    let cells = grids.flatMap(\.indexedCells)
                     let blocks = pdf && !scan ? PageLayout.blocks(page,text:text,section:&section)
                         : [PageLayout.Block(range:NSRange(location:0,length:text.utf16.count),section:section)]
                     for block in blocks {
@@ -200,9 +221,9 @@ actor Research {
                             try Task.checkCancellation()
                             let range = NSRange(location:offset,length:chunk.utf16.count)
                             let selections = pdf && !scan ? page.selection(for:range)?.selectionsByLine() ?? [] : []
-                            let lines = ocr?.2.filter { NSIntersectionRange($0.0,range).length > 0 } ?? []
+                            let lines = ocr?.lines.filter { NSIntersectionRange($0.0,range).length > 0 } ?? []
                             let boxes = lines.isEmpty ? selections.map { CitationOrigin.Box($0.bounds(for:page)) } : lines.map { $0.1 }
-                            let quality = lines.map { $0.2 }.min() ?? ocr?.1
+                            let quality = lines.map { $0.2 }.min() ?? ocr?.confidence
                             var origin = CitationOrigin(digest:digest,label:page.label ?? String(n+1),section:block.section,
                                 method:scan ? "OCR" : (pdf ? "PDFKit" : "Text"),confidence:quality,boxes:boxes,caption:caption,column:block.column)
                             let matches = cells.filter { NSLocationInRange($0.span.start,range) }
@@ -247,6 +268,42 @@ actor Research {
         var scans: [Int:String] = [:]
         for row in passages where row.scanned { scans[row.page, default: ""] += row.text }
         return scans
+    }
+
+    // Repair only table metadata on an inspected page. Do not re-embed the
+    // library or substitute a new OCR transcription for an existing one.
+    func refreshTableLabels(_ sheet: PaperPage, source: String, book: Book, library: Library) throws {
+        let file = cache(library,book.id)
+        guard !sheet.tables.isEmpty, !source.isEmpty,
+              sheet.scanned || sheet.tables.contains(where:{ $0.groups != nil }),
+              let bytes = try? Data(contentsOf:file),
+              var archive = try? PropertyListDecoder().decode(Archive.self,from:bytes),
+              archive.digest == sheet.digest,
+              archive.revision == indexRevision(book) else { return }
+        let raw = source as NSString
+        let cells = sheet.tables.flatMap(\.indexedCells)
+        func matches(_ value: String, at start: Int) -> Bool {
+            let length = value.utf16.count
+            return start >= 0 && start <= raw.length-length &&
+                raw.substring(with:NSRange(location:start,length:length)).utf16.elementsEqual(value.utf16)
+        }
+        guard cells.allSatisfy({ matches($0.span.text,at:$0.span.start) }) else { return }
+        var changed = false
+        for i in archive.passages.indices where archive.passages[i].page == sheet.number {
+            let row = archive.passages[i]
+            guard row.scanned == sheet.scanned, row.origin?.digest == sheet.digest,
+                  let start = row.start, matches(row.text,at:start) else { return }
+            let range = NSRange(location:start,length:row.text.utf16.count)
+            let labels = cells.filter { NSLocationInRange($0.span.start,range) }
+            if labels != (row.origin?.cells ?? []) {
+                archive.passages[i].origin?.cells = labels.isEmpty ? nil : labels
+                changed = true
+            }
+        }
+        guard changed else { return }
+        try Task.checkCancellation()
+        try PropertyListEncoder().encode(archive).write(to:file,options:.atomic)
+        if digests[book.id] == sheet.digest { data[book.id] = archive.passages }
     }
     func remove(_ id: UUID, in library: Library) throws {
         recent.removeAll()

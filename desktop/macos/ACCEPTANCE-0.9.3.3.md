@@ -4,6 +4,45 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P1: PDF Studio document processing (in progress)
+
+P1 development was authorized in parallel with the unresolved P0 replay
+calibration issue. Earlier P1 holds below record the decision at each
+checkpoint. The model and release gates remain closed. This is a source
+change only: no new scientific model, confidence changes or DMG rebuild.
+
+- M1: PDF Studio recognizes two-tier headers when distinct, centered
+  group names cover identical sequences of metrics. It keeps sparse cells
+  empty. Ambiguous groupings do not qualify duplicate columns for citation.
+- M2: Markdown, CSV and indexed citations distinguish, for example,
+  "Control / Mean" from "Exposed / Mean". Group titles have their own
+  source anchors. Inspecting a matching cached page can refresh labels
+  without changing passage text or embeddings.
+- M3: Vision uses word boxes for numeric pages and preserves the OCR
+  transcript and UTF-16 offsets in the page export. Missing or overlapping
+  word boxes fall back to the observed line. General scan restoration
+  and more complex header layouts remain outside this first increment.
+
+### Checks
+
+The optimized ARM64 app built. The native PDF Studio suite passed,
+including a forced Vision read of a generated table (five columns,
+four rows including the header), cached-index isolation, exports,
+chapter retrieval, PDF repair and offline Manim. All 145 Python 933
+regression tests passed. These are not a rerun of Pro model calibration.
+
+The 100-PDF corpus had 2,751 native-text pages. All 715 detected grids
+appeared in Markdown; two still require placement review. All 22,802
+nonempty cells and group titles and 1,666 captions matched source offsets
+and intersecting PDF bounds. This checks traceability, not correct
+interpretation, detection recall or performance on real scans.
+
+On macOS, build with `bash build-paper-checks.sh --samples`. Run
+`.build/930/paper --p1` for focused tests with Vision, or
+`.build/930/paper --grouped-ui` for the full suite and grouped preview
+with the offline runtime. Run `.build/930/paper --corpus` with the
+100 local PDFs in `.build/927/papers`.
+
 ## P0: source intervention audit
 
 **Rejected. P1 remains blocked.** The interval checkpoint stays intact.

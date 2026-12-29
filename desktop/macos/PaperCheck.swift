@@ -64,6 +64,10 @@ import AVFoundation
                         for table in sheet.tables {
                             grids += 1
                             if sheet.markdown.contains(table.markdown) { inMarkdown += 1 }
+                            for group in table.groups ?? [] {
+                                cells += 1
+                                if trace(group.title) { matched += 1 }
+                            }
                             for cell in table.rows.joined().compactMap({ $0 }) {
                                 cells += 1
                                 if trace(cell) { matched += 1 }
@@ -87,6 +91,140 @@ import AVFoundation
         try check(inMarkdown == grids,"Missing grid in Markdown")
     }
 
+    static func groupedFixture(_ url: URL) throws {
+        var frame = CGRect(x:0,y:0,width:620,height:780)
+        guard let c = CGContext(url as CFURL,mediaBox:&frame,nil) else { throw LocalError("Create grouped PDF") }
+        func line(_ value: String, _ x: Int, _ y: Int, _ size: CGFloat = 16) {
+            let attr = NSAttributedString(string:value,attributes:[.font:NSFont.systemFont(ofSize:size)])
+            c.textPosition = CGPoint(x:x,y:y)
+            CTLineDraw(CTLineCreateWithAttributedString(attr),c)
+        }
+        for upperStub in [true,false] {
+            c.beginPDFPage(nil)
+            line("Chapter 1 Results",38,714,24)
+            line("Table 1. Values by cohort",38,660)
+            line("Cohort",38,upperStub ? 610 : 584)
+            line("Control",187,610)
+            line("Exposed",408,610)
+            for (i,row) in [["Mean","SD","Mean","SD"],["14","1.2","14","1.8"],
+                            ["18","","20","2.4"],["30","2.1","35","4.8"]].enumerated() {
+                let y = 584-26*i
+                if i>0 { line(["North","West","South"][i-1],38,y) }
+                for (j,value) in row.enumerated() where !value.isEmpty {
+                    line(value,[148,261,373,486][j],y)
+                }
+            }
+            line("Observations were recorded at baseline.",38,441)
+            c.endPDFPage()
+        }
+        c.closePDF()
+    }
+
+    static func groupedChecks(_ library: Library) async throws -> Book {
+        let book = Book(name:"Groups.pdf",ext:"pdf")
+        let url = library.file(book)
+        try groupedFixture(url)
+        let doc = try library.read(book)
+        let digest = try Maintenance.hash(url)
+        let names = ["Cohort","Control / Mean","Control / SD","Exposed / Mean","Exposed / SD"]
+        var section = "Body"
+        for i in 0..<2 {
+            guard let page = doc.page(at:i), let raw = page.string as NSString? else { throw LocalError("Grouped fixture") }
+            let sheet = try PaperPage.read(page,number:i,digest:digest,section:&section)
+            guard sheet.tables.count == 1, let grid = sheet.tables.first,
+                  grid.header == names, grid.rows.count == 4, grid.rows[2][2] == nil,
+                  let first = grid.rows[1][1], let second = grid.rows[1][3],
+                  let groups = grid.groups, groups.count == 2 else {
+                throw LocalError("Grouped table \(i): \(sheet.markdown)")
+            }
+            try check(grid.label(for:first) == "Row: North · Column: Control / Mean" &&
+                      grid.label(for:second) == "Row: North · Column: Exposed / Mean" &&
+                      first.text == second.text && first.range != second.range,"Ambiguous metric binding")
+            for span in groups.map(\.title) + grid.rows.flatMap({$0}).compactMap({$0}) {
+                try check(raw.substring(with:span.range)==span.text &&
+                          page.selection(for:span.range)?.bounds(for:page).intersects(span.rect)==true,
+                          "Synthetic text or bounds in grouped source")
+            }
+            try check(sheet.markdown.components(separatedBy:grid.markdown).count == 2 &&
+                      sheet.markdown.contains("| West | 18 |  | 20 | 2.4 |") &&
+                      sheet.markdown.contains("Observations were recorded") &&
+                      !sheet.blocks.contains(where: { $0.text=="Control" || $0.text=="Exposed" }) &&
+                      grid.csv.hasPrefix(Extraction.csvFields(names)+"\r\n"),"Grouped export duplication or loss")
+            let decoded = try JSONDecoder().decode(PaperGrid.self,from:JSONEncoder().encode(grid))
+            try check(decoded == grid,"Grouped geometry JSON")
+            let old = try JSONDecoder().decode(PaperGrid.self,from:JSONEncoder().encode(PaperGrid(rows:grid.rows)))
+            try check(old.groups == nil && old.label(for:second)==nil,"Assigned an unverified parent")
+            let lower = grid.rows[0].compactMap { $0 }
+            let left = groups[0].title, right = groups[1].title
+            let shifted = PaperSpan(text:left.text,start:left.start,box:.init(left.rect.offsetBy(dx:70,dy:0)))
+            let duplicate = PaperSpan(text:left.text,start:right.start,box:right.box)
+            try check(TableGeometry.groupedHeader([shifted,right],lower)==nil &&
+                      TableGeometry.groupedHeader([left,duplicate],lower)==nil,"Inferred ambiguous groups")
+        }
+        let index = Research()
+        _ = try await index.index(book,in:library)
+        let passages = await index.passages(book.id)
+        let cells = passages.flatMap { $0.origin?.cells ?? [] }
+        try check(cells.filter { $0.label=="Row: North · Column: Exposed / Mean" && $0.span.text=="14" }.count==2,
+                  "Index lost grouped source labels")
+        print("PASS P1 grouped headers, sparse rows, source offsets, JSON, Markdown, CSV and index")
+        let archive = library.root.appendingPathComponent("\(book.id).research.plist")
+        var saved = try PropertyListSerialization.propertyList(from:Data(contentsOf:archive),format:nil) as! [String:Any]
+        var oldRows = saved["passages"] as! [[String:Any]]
+        for i in oldRows.indices {
+            var origin = oldRows[i]["origin"] as! [String:Any]
+            origin.removeValue(forKey:"cells")
+            oldRows[i]["origin"] = origin
+        }
+        saved["passages"] = oldRows
+        let legacy = try PropertyListSerialization.data(fromPropertyList:saved,format:.binary,options:0)
+        try legacy.write(to:archive,options:.atomic)
+        let cached = Research()
+        _ = try await cached.index(book,in:library)
+        let before = await cached.passages(book.id)
+        try check(before.allSatisfy { $0.origin?.cells == nil },"Not testing a legacy index")
+        let firstPage = doc.page(at:0)!
+        let current = try PaperPage.read(firstPage,number:0,digest:digest,section:&section)
+        let wrong = try PaperPage.read(firstPage,number:0,digest:"changed",section:&section)
+        try await cached.refreshTableLabels(wrong,source:firstPage.string!,book:book,library:library)
+        try await cached.refreshTableLabels(current,source:"stale",book:book,library:library)
+        try check(try Data(contentsOf:archive)==legacy,"Rewrote mismatched archive")
+        _ = try await PaperTools().inspect(book,library:library,page:0,research:cached)
+        let updated = await cached.passages(book.id)
+        let reopened = Research()
+        _ = try await reopened.index(book,in:library)
+        let persisted = await reopened.passages(book.id)
+        try check(before.count==updated.count && updated.count==persisted.count &&
+                  zip(before,updated).allSatisfy({ $0.text==$1.text && $0.vector==$1.vector && $0.start==$1.start }) &&
+                  updated.flatMap({ $0.origin?.cells ?? [] }) == persisted.flatMap({ $0.origin?.cells ?? [] }) &&
+                  updated.contains(where: { $0.page==0 && $0.origin?.cells != nil }) &&
+                  updated.filter({ $0.page==1 }).allSatisfy({ $0.origin?.cells == nil }),"Unsafe table index update")
+        print("PASS P1 legacy index refresh, digest, text, page isolation and persistence")
+
+        let sample = PaperSpan(text:"😀 North 14",start:17,box:.init(CGRect(x:0,y:0,width:200,height:20)))
+        let words = TableGeometry.ocrTokens(sample) { range in
+            let index = NSRange(range,in:sample.text).location
+            return CGRect(x:CGFloat(index*15),y:0,width:25,height:20)
+        }
+        try check(words.map(\.start)==[17,20,26] && words.last?.text=="14","OCR UTF-16 mapping")
+        try check(TableGeometry.ocrTokens(sample) { _ in sample.rect } == [sample] &&
+                  TableGeometry.ocrTokens(sample) { _ in nil } == [sample],"Guessed OCR geometry")
+        let sheet = try PaperPage.read(doc.page(at:0)!,number:0,digest:digest,section:&section,forceOCR:true)
+        guard sheet.scanned, let raw = sheet.ocrText as NSString?, raw.contains("Control"),
+              let grid = sheet.tables.first, grid.header == names, grid.rows.count==4,
+              grid.rows[2][2]==nil, let cell = grid.rows[1][3],
+              grid.label(for:cell)=="Row: North · Column: Exposed / Mean"
+        else { throw LocalError("OCR grouped fixture: \(sheet.markdown)") }
+        for span in (grid.groups ?? []).map(\.title) + grid.rows.flatMap({$0}).compactMap({$0}) {
+            try check(!span.rect.isEmpty && raw.substring(with:span.range)==span.text,"Untraceable OCR cell")
+        }
+        let decoded = try JSONDecoder().decode(PaperPage.self,from:JSONEncoder().encode(sheet))
+        try check(decoded.ocrText==sheet.ocrText && decoded.tables.first==grid,"OCR export lost source")
+        try check(try Maintenance.hash(url)==digest,"Grouped fixture was modified")
+        print("PASS P1 Vision OCR source mapping",grid.header,grid.rows.count)
+        return book
+    }
+
     @MainActor static func main() async throws {
         _ = NSApplication.shared
         if CommandLine.arguments.contains("--corpus") {
@@ -102,6 +240,8 @@ import AVFoundation
         let library = Library(root:root)
         _ = try library.load()
         defer { try? FileManager.default.removeItem(at:root) }
+        let grouped = try await groupedChecks(library)
+        if CommandLine.arguments.contains("--p1") { return }
         let book = Book(name:"Trial.pdf",ext:"pdf")
         try fixture(library.file(book))
         let doc = try library.read(book)
@@ -182,9 +322,11 @@ import AVFoundation
         print("PASS chapter retrieval including broad retry")
         let other = Book(name:"Revision.pdf",ext:"pdf")
         try fixture(library.file(other),revised:true)
-        if CommandLine.arguments.contains("--ui") {
+        let showGroups = CommandLine.arguments.contains("--grouped-ui")
+        if showGroups || CommandLine.arguments.contains("--ui") {
+            let displayed = showGroups ? grouped : book
             let window = NSWindow(contentRect:NSRect(x:0,y:0,width:910,height:598),styleMask:[.borderless],backing:.buffered,defer:false)
-            let desk = PaperDesk(library:library,books:[book,other],book:book,count:2,research:research,
+            let desk = PaperDesk(library:library,books:[displayed,other],book:displayed,count:2,research:research,
                                  client:Ollama(bundled:true),getModel:{ "" },open:{ _ in },jump:{ _,_ in },
                                  speak:{ _ in },save:{ _ in },page:0)
             let host = NSHostingView(rootView:desk)
@@ -195,7 +337,8 @@ import AVFoundation
             host.layoutSubtreeIfNeeded()
             guard let bitmap = host.bitmapImageRepForCachingDisplay(in:host.bounds) else { throw LocalError("No desk image") }
             host.cacheDisplay(in:host.bounds,to:bitmap)
-            try bitmap.representation(using:.png,properties:[:])?.write(to:URL(fileURLWithPath:".build/PDF-Studio.png"))
+            let file = showGroups ? ".build/PDF-Studio-P1.png" : ".build/PDF-Studio.png"
+            try bitmap.representation(using:.png,properties:[:])?.write(to:URL(fileURLWithPath:file))
         }
         let tools = PaperTools()
         let diff = try await tools.revisions(book,other:other,library:library)

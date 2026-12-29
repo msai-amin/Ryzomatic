@@ -18,15 +18,31 @@ struct PaperSpan: Codable, Hashable, Sendable {
 }
 
 struct PaperGrid: Codable, Hashable, Sendable {
+    struct ColumnGroup: Codable, Hashable, Sendable {
+        let title: PaperSpan
+        let first, count: Int
+    }
     let rows: [[PaperSpan?]]
     var merged: [Int:Int]? = nil // Source offset to column span
-    var header: [String] { rows[0].map { $0?.text ?? "" } }
+    var groups: [ColumnGroup]? = nil
+    var header: [String] {
+        var names = rows[0].map { $0?.text ?? "" }
+        for group in groups ?? [] {
+            for i in names.indices where i >= group.first && i - group.first < group.count {
+                names[i] = group.title.text + " / " + names[i]
+            }
+        }
+        return names
+    }
+    private var fields: [[String]] {
+        [header] + rows.dropFirst().map { row in row.map { $0?.text ?? "" } }
+    }
     var csv: String {
-        rows.map { Extraction.csvFields($0.map { $0?.text ?? "" }) }.joined(separator: "\r\n")
+        fields.map(Extraction.csvFields).joined(separator: "\r\n")
     }
     var markdown: String {
-        var lines = rows.map { row in
-            "| " + row.map { ($0?.text ?? "").replacingOccurrences(of: "|", with: "\\|")
+        var lines = fields.map { row in
+            "| " + row.map { $0.replacingOccurrences(of: "|", with: "\\|")
                     .replacingOccurrences(of: "\n", with: " ") }.joined(separator: " | ") + " |"
         }
         lines.insert("| " + Array(repeating: "---", count: header.count).joined(separator: " | ") + " |", at: 1)
@@ -34,23 +50,46 @@ struct PaperGrid: Codable, Hashable, Sendable {
     }
     func label(for cell: PaperSpan) -> String? {
         guard merged?[cell.start] == nil else { return nil }
+        let names = header
         for row in rows.dropFirst() {
             guard let i = row.firstIndex(of: cell), i > 0, let name = row.first ?? nil,
-                  !header[i].isEmpty, header.filter({ $0 == header[i] }).count == 1 else { continue }
-            return "Row: \(name.text) · Column: \(header[i])"
+                  !names[i].isEmpty, names.filter({ $0 == names[i] }).count == 1 else { continue }
+            return "Row: \(name.text) · Column: \(names[i])"
         }
         return nil
+    }
+    var indexedCells: [CitationOrigin.Cell] {
+        rows.dropFirst().flatMap { row in
+            row.compactMap { item -> CitationOrigin.Cell? in
+                guard let item, let label = label(for:item) else { return nil }
+                return CitationOrigin.Cell(span:item,label:label)
+            }
+        }
     }
 }
 
 enum TableGeometry {
     // Vision produces boxes in page coordinates. PDFKit may combine a row into one
     // line or return each cell as its own line. Regroup words by physical baseline.
-    static func tokens(_ page: PDFPage, text: String, ocr: [(NSRange,CitationOrigin.Box,Float)]?) -> [PaperSpan] {
-        let source = text as NSString
-        if let ocr {
-            return ocr.map { PaperSpan(text: source.substring(with: $0.0), start: $0.0.location, box: $0.1) }
+    static func ocrTokens(_ line: PaperSpan, bounds: (Range<String.Index>) -> CGRect?) -> [PaperSpan] {
+        let words = line.text.matches(of:#/\S+/#)
+        guard words.count > 1 else { return [line] }
+        var spans: [PaperSpan] = []
+        for word in words {
+            // Some Vision observations only expose a line box. Never divide
+            // that box evenly or manufacture cell positions from whitespace.
+            guard let rect = bounds(word.range), !rect.isEmpty, !rect.isInfinite,
+                  rect.intersects(line.rect), rect.minX >= (spans.last?.rect.maxX ?? -.infinity)
+            else { return [line] }
+            let offset = NSRange(word.range,in:line.text).location
+            spans.append(PaperSpan(text:String(word.output),start:line.start+offset,box:.init(rect)))
         }
+        return spans
+    }
+
+    static func tokens(_ page: PDFPage, text: String, ocr: [PaperSpan]?) -> [PaperSpan] {
+        if let ocr { return ocr }
+        let source = text as NSString
         // PDFKit returns selections in unrotated page space, even with a /Rotate entry.
         guard source.length <= 120_000 else { return [] }
         var words: [PaperSpan] = []
@@ -90,11 +129,46 @@ enum TableGeometry {
         return detect(rows)
     }
 
+    // Require both physical centering and the same sequence of metrics in
+    // each group. A nearby caption alone cannot disambiguate duplicate labels.
+    static func groupedHeader(_ top: [PaperSpan], _ bottom: [PaperSpan])
+        -> (header: [PaperSpan], groups: [PaperGrid.ColumnGroup])? {
+        guard (2...9).contains(top.count), (4...18).contains(bottom.count),
+              let upper = top.first, let lower = bottom.first,
+              upper.rect.midY > lower.rect.midY,
+              upper.rect.midY - lower.rect.midY <= max(28,lower.rect.height * 2.8),
+              top.allSatisfy({ $0.text.count < 70 }),
+              zip(top,top.dropFirst()).allSatisfy({ $0.rect.maxX < $1.rect.minX }) else { return nil }
+        // The stub (e.g. "Cohort") may be printed on either header line.
+        let stubOnTop = upper.rect.maxX < lower.rect.minX
+        let parents = Array(top.dropFirst(stubOnTop ? 1 : 0))
+        let metrics = Array(bottom.dropFirst(stubOnTop ? 0 : 1))
+        guard parents.count >= 2, metrics.count.isMultiple(of:parents.count),
+              Set(parents.map { $0.text.lowercased() }).count == parents.count else { return nil }
+        let width = metrics.count / parents.count
+        let pattern = metrics.prefix(width).map(\.text)
+        guard width >= 2, Set(pattern).count == width,
+              pattern.allSatisfy({ $0.contains(where:\.isLetter) }) else { return nil }
+        var groups: [PaperGrid.ColumnGroup] = []
+        for (index,parent) in parents.enumerated() {
+            let start = index*width
+            let run = metrics[start..<(start+width)]
+            guard run.map(\.text) == pattern else { return nil }
+            let area = metrics[start].rect.union(metrics[start+width-1].rect)
+            guard abs(area.midX-parent.rect.midX) <= max(area.width*0.18,lower.rect.height),
+                  parent.rect.minX >= area.minX-lower.rect.height,
+                  parent.rect.maxX <= area.maxX+lower.rect.height else { return nil }
+            groups.append(.init(title:parent,first:start+1,count:width))
+        }
+        return ([stubOnTop ? upper : lower] + metrics,groups)
+    }
+
     static func detect(_ rows: [[PaperSpan]]) -> [PaperGrid] {
         var result: [PaperGrid] = []
         var i = 0
         while i + 1 < rows.count {
-            let header = rows[i]
+            let grouped = groupedHeader(rows[i],rows[i+1])
+            let header = grouped?.header ?? rows[i]
             defer { i += 1 }
             guard (2...18).contains(header.count), header.allSatisfy({ $0.text.count < 70 }),
                   header.contains(where: { $0.text.contains(where: \.isLetter) }),
@@ -102,8 +176,8 @@ enum TableGeometry {
             let cuts = zip(header, header.dropFirst()).map { ($0.rect.maxX + $1.rect.minX) / 2 }
             var aligned: [[PaperSpan?]] = [header.map(Optional.some)]
             var merged: [Int:Int] = [:]
-            var previous = header[0]
-            var j = i+1
+            var j = i + (grouped == nil ? 1 : 2)
+            var previous = rows[j-1][0]
             while j < rows.count, let anchor = rows[j].first,
                   previous.rect.midY - anchor.rect.midY <= max(28,previous.rect.height * 2.8),
                   rows[j].count <= header.count {
@@ -145,7 +219,7 @@ enum TableGeometry {
             guard aligned.count >= 3, numeric, aligned.dropFirst().contains(where: { !$0.contains(nil) }),
                   header.count > 2 || aligned.dropFirst().allSatisfy({ ($0[1]?.text.count ?? 0) <= 26 })
             else { continue }
-            result.append(PaperGrid(rows:aligned,merged:merged.isEmpty ? nil : merged))
+            result.append(PaperGrid(rows:aligned,merged:merged.isEmpty ? nil : merged,groups:grouped?.groups))
             i = j-1
         }
         return result
@@ -184,6 +258,7 @@ struct PaperPage: Codable, Sendable {
     let tables: [PaperGrid]
     let figures: [PaperFigure]
     let markdown: String
+    var ocrText: String? = nil
 
     static func read(_ page: PDFPage, number: Int, digest: String, section: inout String,
                      forceOCR: Bool = false) throws -> PaperPage {
@@ -191,18 +266,19 @@ struct PaperPage: Codable, Sendable {
         let raw = page.string ?? ""
         let scan = forceOCR || raw.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
         let ocr = scan ? try Research.scan(page) : nil
-        let text = ocr?.0 ?? raw
+        let text = ocr?.text ?? raw
         let source = text as NSString
         let frame = page.bounds(for:.cropBox)
-        let tokens = TableGeometry.tokens(page,text:text,ocr:ocr?.2)
+        let tokens = TableGeometry.tokens(page,text:text,ocr:ocr?.tokens)
         let tables = TableGeometry.grids(tokens,source:text)
         var occupied: [Int:Int] = [:]
         for (index, grid) in tables.enumerated() {
+            for group in grid.groups ?? [] { occupied[group.title.start] = index }
             for cell in grid.rows.flatMap({$0}).compactMap({$0}) {
                 occupied[cell.start] = index
             }
         }
-        let entries = scan ? (ocr?.2 ?? []).map { PageLayout.Block(range:$0.0,section:section) }
+        let entries = scan ? (ocr?.lines ?? []).map { PageLayout.Block(range:$0.0,section:section) }
             : PageLayout.blocks(page,text:text,section:&section)
         let median = tokens.map { $0.rect.height }.sorted()
         let body = median.isEmpty ? 0 : median[median.count/2]
@@ -221,7 +297,7 @@ struct PaperPage: Codable, Sendable {
                 guard !line.isEmpty else { continue }
                 let exact = source.range(of:line,options:.literal,range:range)
                 guard exact.location != NSNotFound else { continue }
-                let rect = ocr?.2[k].1.rect ?? page.selection(for:exact)?.bounds(for:page) ?? .zero
+                let rect = ocr?.lines[k].1.rect ?? page.selection(for:exact)?.bounds(for:page) ?? .zero
                 let span = PaperSpan(text:line,start:exact.location,box:.init(rect))
                 let heading = PaperChapters.heading(line)
                 let large = body > 0 && rect.height >= body*1.35 && rect.height < body*3 &&
@@ -271,9 +347,10 @@ struct PaperPage: Codable, Sendable {
             lines.append("\n> Table candidate: check placement on file page \(number+1).\n")
             lines.append(tables[i].markdown+"\n")
         }
+        if scan && !current.isEmpty { section = current }
         return PaperPage(number:number,label:page.label ?? String(number+1),digest:digest,scanned:scan,
-                         confidence:ocr?.1,blocks:blocks,sections:sections,tables:tables,figures:figures,
-                         markdown:lines.joined(separator:"\n"))
+                         confidence:ocr?.confidence,blocks:blocks,sections:sections,tables:tables,figures:figures,
+                         markdown:lines.joined(separator:"\n"),ocrText:ocr?.text)
     }
 }
 

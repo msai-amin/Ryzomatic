@@ -149,11 +149,15 @@ actor PaperTools {
         return out
     }
 
-    func inspect(_ book: Book, library: Library, page: Int) throws -> PaperPage {
+    func inspect(_ book: Book, library: Library, page: Int, research: Research) async throws -> PaperPage {
         let doc = try library.read(book)
         guard let p = doc.page(at:page) else { throw LocalError("Page unavailable.") }
         var section = "Body"
-        return try PaperPage.read(p,number:page,digest:Maintenance.hash(library.file(book)),section:&section)
+        let sheet = try PaperPage.read(p,number:page,digest:Maintenance.hash(library.file(book)),section:&section)
+        if !sheet.tables.isEmpty {
+            try await research.refreshTableLabels(sheet,source:sheet.ocrText ?? p.string ?? "",book:book,library:library)
+        }
+        return sheet
     }
 
     func chapters(_ book: Book, library: Library) throws -> [PaperChapter] {
