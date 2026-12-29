@@ -1,0 +1,56 @@
+[
+  {
+    "pdf": "tables/fa18a15c1dbbfcb71b1f1ea1b8f116e24b8a_pg2_pg1.pdf",
+    "fingerprint": "ecfe4f47d81c09fdc5cdef3cb53357546277eed6139aa0fa5ec22acf2694193c",
+    "rows": ["E....",".EEEE",".....",".....","D...X","D.XEE","DE.EE",".....","...EE","DX.EE","D.XEE","DE.EE"],
+    "note": "Topsoil and subsoil: leader dots are typography. R5C5 = 27, R6C3 = 66, R10C2 = 2, R11C3 = 64."
+  },
+  {
+    "pdf": "tables/26076dc369efd78b3087643cc7153509bd18_pg3_pg1.pdf",
+    "fingerprint": "73ae23356906bab223313fc1b34a6f4b63e53436cfd55d81ad52ca7cb5612faa",
+    "rows": [".EEEEEE.","E......E","DX.X...E","DE......",".E......"],
+    "note": "Table 4: two range dashes differ. R3C2 = 21; R3C4 = 7."
+  },
+  {
+    "pdf": "tables/4fafd7de9caa1cf3c0fad313d7bb24b2e685_pg9.pdf",
+    "fingerprint": "f2c7df97e08b8e63e0f11557ed9792b90113eaf0e62a4002799b290afe7c07c5",
+    "rows": ["EX...","EEEEE","EEEEE","EEEEE"],
+    "note": "R1C2 is H with superscript 1, not F1/."
+  },
+  {
+    "pdf": "tables/58feed658a770073c88cb54453b21a056796_pg42.pdf",
+    "fingerprint": "8f0f1047ac92ab15dfa451031f29519972bb3218f3a12271207678cca47db00e",
+    "rows": [".EE..EE","EED..D.","EEE....",".EE....",".EEEED.","EEEEEE.","EEEEEEE"],
+    "note": "Table 4: three printed long dash placeholders. Neither zeros nor numeric minus signs."
+  },
+  {
+    "pdf": "tables/6130975d8b7c4f5bf39f0afa041776f8e07f_pg11.pdf",
+    "fingerprint": "9d1615b9b69ed665f5f201230914cb7bf076ffbd27ee1ba0c3c76b8591c3e921",
+    "rows": [".EEE",".E.E","....","..U.",".E.E",".EXE"],
+    "note": "Table 1: 1470 is centered across samples; a unique sample assignment is unverified. R6C3 = 454, not 45450."
+  },
+  {
+    "pdf": "tables/9e6a5b213e4fd5906842ebe6b0c5538e9e7b_pg12.pdf",
+    "fingerprint": "67b3986dacc2052627c6c6f97f9ce4b31804d5de6570025d0ae3850e07d87529",
+    "rows": [".EE.EEE","FEE.XEE","DEEEE.E",".EEEEEE",".EEE..E"],
+    "note": "Table 2: R2C1 omits a footnote delimiter; R2C5 fuses 13.8 and 11.6. R3C1 punctuation variant."
+  },
+  {
+    "pdf": "tables/0091c5b23fe54b3a7cbe5b0b8c26057b7d70_pg3_pg1.pdf",
+    "fingerprint": "41ae56c5239bdb28f50e9bab2b88b8f518f5ee76579a0164859fa773a8f1e544",
+    "rows": ["...",".XU","EEE"],
+    "note": "Four body rows collapsed. R2C2 is spurious. The 14 exists but the source row is not adjacent to Total."
+  },
+  {
+    "pdf": "tables/144a1fd7a9b78d65270092a5b84792c59ceb_pg2_pg1.pdf",
+    "fingerprint": "78cec167e5166b37fa0e7a61a234401ec4c8420ea544bea4bed2bfb80a73058e",
+    "rows": ["EEE.",".F.F","...F",".X.F","...F",".F.F",".F.F",".X.F","...F","...F","...F","...F",".F.F","....","....","....",".F.F","...F","...F","...F"],
+    "note": "Each entry contains stacked fields; separate visual lines are not independent rows. R4C2 reads 1a, not la; R8C2 ends in subscript 2, not z."
+  },
+  {
+    "pdf": "tables/7b9b73157809310ba970693297b7b998ee1c_pg19.pdf",
+    "fingerprint": "e00052c8f5aefb36e40d838859c4ad3fe4fa9e89f7468924fead4baa77f07993",
+    "rows": ["...E........EE.EEE",".EXE.P..........X.","...............E.E","X..............E.E","X............EEE.E","...............E.E","...............E.E",".E.E..........EE.E","..................","..................","..................","...E.PP.....EXEE.E"],
+    "note": "Table B-3: R2C3 Fringe; R2C6 belongs at C7 (Publications); R2C17 Costs. Two row IDs corrupted. Totals 328 and 2,500 belong at C7 and C9. R12C14 = 8,247,666."
+  }
+]

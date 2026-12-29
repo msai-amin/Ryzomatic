@@ -8,6 +8,7 @@ from collections import Counter, defaultdict
 
 from artifacts import ROOT, load_page
 from fallback import additions
+from reconstruct import review_drafts
 
 DATA = ROOT.parent / "independent"
 LABELS = {
@@ -38,7 +39,7 @@ def select(name):
     return [(key, pages[key]) for key in sorted(pages, key=lambda k: (-len(pages[k]), k))]
 
 
-def splits(fallback=False):
+def splits(fallback=False, holdout=False):
     tables = select("table_tests")
     groups = {
         "tables-dev": tables[:12],
@@ -49,6 +50,17 @@ def splits(fallback=False):
     }
     if fallback:
         groups["tables-fresh"] = tables[36:48]
+    if holdout:
+        known = {ref["url"] for pages in groups.values() for _, refs in pages for ref in refs}
+        groups["tables-holdout"] = tables[48:60]
+        groups["math-holdout"] = select("arxiv_math")[12:24]
+        prior_paths = {p for key, pages in groups.items() if not key.endswith("-holdout") for p, _ in pages}
+        for path, refs in groups["tables-holdout"] + groups["math-holdout"]:
+            urls = {ref["url"] for ref in refs}
+            if path in prior_paths or len(urls) != 1 or urls & known:
+                raise ValueError(f"Overlapping or ambiguous source: {path}")
+            known.update(urls)
+            prior_paths.add(path)
     return groups
 
 
@@ -118,6 +130,10 @@ def blockers(name, report):
             reasons.append(f"{name}: lost {lost} {metric} IDs")
     if report[primary]["candidate"] <= report[primary]["native"]:
         reasons.append(f"{name}: no {primary} improvement")
+    if report.get("vs_display", {}).get("lost"):
+        reasons.append(f"{name}: lost a previously exact display")
+    if report.get("vs_segmented", {}).get("lost"):
+        reasons.append(f"{name}: reconstruction lost a segmented exact match")
     return reasons
 
 
@@ -125,6 +141,7 @@ def score(name, pages, decoder="predictions", fallback=False):
     math = name.startswith("math")
     result = Counter(pages=len(pages))
     hits, targets = [set(), set()], [set(), set()]
+    displays, segmented = set(), set()
     ids = set()
     for pdf, refs in pages:
         path = ROOT / "input" / (pdf + ".json")
@@ -140,11 +157,25 @@ def score(name, pages, decoder="predictions", fallback=False):
         result["references"] += len(refs)
         result["seconds"] += predicted["seconds"]
         if math:
-            regions = predicted["regions"] if decoder == "detected" else page["regions"]
+            regions = predicted["regions"] if decoder in ("detected", "segmented") else page["regions"]
             if len(predicted["math"]) != len(regions):
                 raise ValueError(f"Missing prediction: {pdf}")
             result["regions"] += len(regions)
             result["no_regions"] += not regions
+            if decoder == "segmented":
+                base = json.loads((ROOT / "detected" / (pdf + ".json")).read_bytes())
+                if (base["fingerprint"] != fingerprint or base["digest"] != digest
+                        or predicted["math"][:len(base["math"])] != base["math"]
+                        or regions[:len(base["regions"])] != base["regions"]):
+                    raise ValueError(f"Display pass changed: {pdf}")
+                displays.update(math_hits(refs, base["math"]))
+                segmented.update(math_hits(refs, predicted["math"]))
+                result["inline_added"] += sum(r["kind"] == "inline" for r in regions)
+                result["lines_added"] += sum(r["kind"] == "line" for r in regions)
+                review = json.loads((ROOT / "drafts" / (pdf + ".json")).read_bytes())
+                if review != dict(predicted, latex=review_drafts(predicted), review_only=True):
+                    raise ValueError(f"Stale or modified drafts: {pdf}")
+                predicted["math"] = review["latex"]
             result["region_ceiling"] += min(len(refs), len(regions))
             if decoder != "predictions":
                 result["inline_skipped"] += predicted["inline"]
@@ -170,6 +201,9 @@ def score(name, pages, decoder="predictions", fallback=False):
         raise ValueError(f"Duplicate test IDs: {name}")
     report = dict(result)
     report["exact" if math else "adjacent"] = compare(*hits)
+    if math and decoder == "segmented":
+        report["vs_display"] = compare(displays, hits[1])
+        report["vs_segmented"] = compare(segmented, hits[1])
     if not math:
         report["targets"] = compare(*targets)
     return report
@@ -181,11 +215,14 @@ def main():
     parser.add_argument("--check", action="store_true", help="Exit nonzero on candidate regressions or no gain")
     parser.add_argument("--fallback", action="store_true", help="Test supplementary tables including 12 fresh pages")
     parser.add_argument("--tables-only", action="store_true", help="Report only the independent table gate")
-    parser.add_argument("--decoder", choices=["predictions", "native", "detected"], default="predictions")
+    parser.add_argument("--decoder", choices=["predictions", "native", "detected", "segmented"], default="predictions")
+    parser.add_argument("--holdout", action="store_true", help="Include 24 additional document-disjoint sources")
     args = parser.parse_args()
     if args.tables_only and args.decoder != "predictions":
         parser.error("Cannot select a math decoder for a tables-only trial")
-    groups = splits(args.fallback)
+    if args.holdout and not args.fallback:
+        parser.error("--holdout requires --fallback")
+    groups = splits(args.fallback, args.holdout)
     if args.tables_only:
         groups = {k: v for k, v in groups.items() if k.startswith("tables-")}
     if args.list:
@@ -193,6 +230,11 @@ def main():
             for pdf, _ in pages:
                 print(pdf)
         return
+    if args.holdout:
+        hashes = [hashlib.sha256((DATA / p).read_bytes()).digest()
+                  for pages in groups.values() for p, _ in pages]
+        if len(set(hashes)) != len(hashes):
+            raise ValueError("Repeated PDF in evaluation sets")
     reports = {name: score(name, pages, args.decoder, args.fallback) for name, pages in groups.items()}
     failures = [reason for k, v in reports.items() for reason in blockers(k, v)]
     floors = {
@@ -202,6 +244,9 @@ def main():
     }
     if args.fallback:
         floors["tables-fresh"] = (12, 25, 15, 15)
+    if args.holdout:
+        floors["tables-holdout"] = (12, 24, 13, 11)
+        floors["math-holdout"] = (12, 19, 0, 0)
     if args.tables_only:
         floors = {k: v for k, v in floors.items() if k.startswith("tables-")}
     if floors.keys() != reports.keys():
@@ -214,6 +259,8 @@ def main():
             failures.append(f"{name}: native regression")
     output = json.dumps(reports, indent=2)
     suffix = "-fallback" if args.fallback else ""
+    if args.holdout:
+        suffix += "-holdout"
     if args.tables_only:
         suffix += "-tables"
     if args.decoder != "predictions":

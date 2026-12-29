@@ -154,3 +154,56 @@ exit nonzero on this revision. See `scores-fallback-tables.json`,
   rows with two shared populated columns. Drop both competing proposals
   on overlap. Check every added cell against the original Vision tokens
   before scoring. No reference label participates in proposal selection.
+
+## Segmentation and independent audit
+
+Use the preceding environment and pinned revision. This adds ranked
+arXiv pages 13-24 and table pages 49-60. The scorer checks for repeated
+PDF bytes and for holdout path or source URL overlap. This cannot rule
+out pretraining overlap or alternate URLs for the same paper.
+
+```sh
+"$PY" -B "$S/score.py" --fallback --holdout --list | while IFS= read -r pdf; do
+  test -f "$D/$pdf" || curl -fsSL --retry 2 --create-dirs "$BASE/pdfs/$pdf" -o "$D/$pdf" || exit 1
+done
+"$E/export" --only-new
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/predict.py" tables --only-new
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/formula_net.py" detected --only-new
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/segments.py"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/reconstruct.py"
+"$PY" -B "$S/test_evaluation.py"
+"$PY" -B "$S/score.py" --fallback --holdout --decoder segmented --check
+"$PY" -B "$S/audit.py" --render --check
+```
+
+Run the last two gates independently. Both intentionally return nonzero
+for this checkpoint. Omit `--render` if Poppler is unavailable. The
+original table-only comparison excludes the new holdout.
+
+- Keep every display result. Supplement with up to five non-overlapping
+  inline detections per page in descending confidence order (minimum 0.60,
+  width at least 4.5% of page and twice the height). Only retry a display
+  that hit the token cap. Split it at blank horizontal bands and require
+  two or three independently completed relation lines. Never combine
+  mutually exclusive hypotheses to increase match counts.
+- The reconstruction step writes inert, review-only JSON in `$E/drafts`
+  containing PDF and input digests, source boxes, raw predictions, stop
+  reasons and the final LaTeX. It does not read labels. Do not pass model
+  strings to a TeX engine. The scorer checks the frozen display prefix,
+  replays cleanup and verifies no previous display or raw segmentation
+  hit was lost. Exact scoring itself has not changed.
+- `review.json` is a source-image audit of all **emitted** fallback
+  cells, not all cells in the PDFs. The reviewer was the coding assistant,
+  using separate Poppler renders, not a second human or a second OCR
+  opinion. No review values go to extraction, inference or label scoring.
+  Each row has one code per column: `.` absent, `E` verified content and
+  placement, `D` typographic difference, `X` wrong text, `P` wrong column,
+  `F` fragment of a logical cell, `U` unresolved assignment. A location
+  error takes precedence over an accompanying spelling error. Only
+  `E` passes. The notes use one-based grid coordinates.
+- The audit validates a fingerprint over the original PDF digest and
+  the full proposed grid including text, UTF-16 offsets and boxes. If
+  these change, review the new proposal against the source again. See
+  `$E/cell-audit.json` for per-cell outcomes and `$E/source-tables/` for
+  printed regions keyed by fingerprint. Exact label hits alone do not
+  authorize indexing or publication.

@@ -11,6 +11,76 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Equation segmentation and table audit
+
+**Hold integration.** The historical gain did not transfer to the new
+scientific pages. Desktop sources, models, bundles, confidence settings
+and frozen baseline keys were not changed at this checkpoint.
+[Reproduction and audit codes](experiments/p1-ocr/README.md#segmentation-and-independent-audit).
+
+**Equation experiment.** Reuse the frozen display pass. Add inline
+regions and retry separated lines of truncated displays. Reconstruct
+review drafts separately from scoring: preserve exponent groups, compact
+single-token inline indices, separate sentence punctuation and abstain
+on unbalanced braces. No TeX execution. Inference ran with networking
+denied. Across 60 pages:
+
+| Split | Display only | Segmented | Reconstructed | References |
+| --- | ---: | ---: | ---: | ---: |
+| Historical scans, 36 | 9 | 21 | 49 | 458 |
+| Previous arXiv, 12 | 0 | 0 | 0 | 26 |
+| New arXiv, 12 | 0 | 0 | 0 | 19 |
+
+Counts are case-sensitive full-expression matches ignoring whitespace
+only. No lost exact reference IDs at either step. Historical pages
+without proposals fell from nine to one; 119 inline and three line
+proposals were added there. These are not detection recall or precision
+figures. An earlier cleanup trial changed three correct braced powers;
+it was rejected before scoring the new math holdout.
+
+As a separate qualitative check on the 12 new arXiv pages, inspect
+the first output region per page (first display in reading order, else
+highest-ranked accepted inline) against a Poppler rendering of the PDF.
+The assistant recorded the printed content before inspecting these
+drafts. Nine matched the visible mathematical content, one added a dot
+under a symbol and two stopped at the token limit. The latter include
+a five-line system outside the split policy. These proposals were not
+necessarily the expressions labeled by the benchmark. No extra credit
+was given for this check.
+
+**Tables.** All four previous splits retained 114/161 target hits and
+92/161 neighbor hits, no lost IDs. The 12 additional table documents
+added one grid: targets improved from 13 to 14 of 24, but neighbors
+stayed at 11/24. The new sources include both research and technical
+documents. The two new sets were selected before prediction from the
+same pinned olmOCR-Bench revision. All 120 PDFs had distinct SHA-256
+digests. Holdout source URLs were disjoint from the earlier samples.
+
+**Direct source audit.** Compared every emitted fallback cell with
+the printed source using an independent PDF renderer, with row and
+column context. This is an AI-assisted visual review, not independent
+human annotation. It measures emitted cells, not missing-cell recall.
+
+| Outcome | Previous 8 grids | New grid |
+| --- | ---: | ---: |
+| Verified content and placement | 113 | 30 |
+| Typography or leader dots | 12 | 0 |
+| Incorrect text or value | 12 | 5 |
+| Wrong column | 0 | 3 |
+| Fragment | 22 | 0 |
+| Uncertain assignment | 2 | 0 |
+| Total | 161 | 38 |
+
+For example, one printed 454 became 45450, two columns were fused into
+a single token, and the fresh grid misplaced 328 and 2,500. Only 143/199
+cells cleared the stricter visual check. Do not use the proposed tables
+as automatic evidence. See [source judgments](experiments/p1-ocr/review.json).
+
+The 13 evaluator tests and 145 Python 933 tests passed. The saved-library
+probe returned 200/200 original offsets. The targeted PDFKit order test
+retained 173/173 physical anchors in each order (raw: 167, 167, 168).
+The full native corpus and P0 replay were not rerun for this experiment.
+
 ### Citation repair and offline model follow-up
 
 **Saved citations passed. Table fallback passed its isolated check.

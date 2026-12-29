@@ -4,13 +4,68 @@ from unittest.mock import Mock
 import numpy as np
 from PIL import Image
 
+from audit import fingerprint, judgments
 from fallback import additions
 from formula_net import Detector, FormulaNet, preprocess
 from predict import grid
 from score import blockers, compare, evidence, math_hits, table_hits
+from reconstruct import complete_relation, reconstruct, review_drafts
+from segments import inline_regions, line_boxes, supplement
 
 
 class EvaluationTests(unittest.TestCase):
+    def test_inline_regions_respect_display_and_budget(self):
+        def item(x, confidence=.85):
+            return dict(kind="inline", box=(x, 5, x+55, 18), confidence=confidence)
+
+        proposals = [item(0), item(90, .55), item(120, .7), item(125, .9), item(140)]
+        chosen = inline_regions(proposals, [item(3)], 1000)
+        self.assertEqual(chosen, [item(125, .9)])
+        self.assertEqual(len(inline_regions([item(x) for x in range(0, 960, 60)], [], 1000)), 5)
+
+    def test_recover_separate_lines_only_on_abstention(self):
+        image = Image.new("L", (120, 70), 255)
+        image.paste(0, (2, 1, 110, 19))
+        image.paste(0, (5, 42, 110, 62))
+        box = (0, 0, 120, 70)
+        self.assertEqual(len(line_boxes(image, box)), 2)
+        base = dict(math=[""], regions=[dict(box=box, kind="display", stop="limit")])
+        decoder = Mock()
+        decoder.decode.side_effect = [("x = y", "end"), ("z =", "end"),
+                                      ("x = y", "end"), ("z = 2", "end")]
+        detector = Mock(return_value=[])
+        self.assertEqual(supplement(image, base, detector, decoder)[1], [""])
+        regions, drafts = supplement(image, base, detector, decoder)
+        self.assertEqual(drafts, ["", "x = y", "z = 2"])
+        self.assertEqual([r["parent"] for r in regions[1:]], [0, 0])
+        self.assertFalse(complete_relation(r"\begin{array}x=1"))
+        image.paste(0, (5, 18, 6, 45))
+        self.assertFalse(line_boxes(image, box))
+
+    def test_latex_retains_grouping_and_symbols(self):
+        self.assertEqual(reconstruct(r"x _ { i } ^ { 2 } = \frac { a } { b } .", "inline"),
+                         r"x_i^{2} = \frac{a}{b}")
+        self.assertEqual(reconstruct(r"x _ { 12 } ^ { -1 }", "inline"), "x_{12}^{-1}")
+        self.assertEqual(reconstruct(r"\alpha b + X = 1.25;", "display"), r"\alpha b + X = 1.25")
+        for literal in (r"\text{a, b}", "t...", r"\{A,B\}", r"x\,"):
+            self.assertEqual(reconstruct(literal, "display"), literal)
+        for invalid in (r"\sqrt{x", r"\input{file}", "}{"):
+            self.assertEqual(reconstruct(invalid, "inline"), "")
+        self.assertEqual(review_drafts(dict(math=["x=2"], regions=[dict(stop="limit")])), [""])
+
+    def test_cell_review_binds_every_occupied_position(self):
+        grid = [[None, {"text": "45450"}]]
+        self.assertEqual(list(judgments(grid, [".X"]))[0]["status"], "wrong_text")
+        for bad in ([], ["E."], ["."], [".."], [".?"], [".X", ".."]):
+            with self.assertRaises(ValueError):
+                list(judgments(grid, bad))
+        self.assertNotEqual(fingerprint("a", grid), fingerprint("b", grid))
+        self.assertNotEqual(fingerprint("a", grid), fingerprint("a", [grid[0][::-1]]))
+
+    def test_previous_display_match_is_a_floor(self):
+        report = {"exact": compare(set(), {"b", "c"}), "vs_display": compare({"a"}, {"b", "c"})}
+        self.assertTrue(blockers("math-historical", report))
+
     def test_exact_math_is_case_and_symbol_sensitive_and_consumed_once(self):
         refs = [{"math": s, "id": i} for i, s in enumerate(["x = 5", "x=5", "y=2π"])]
         self.assertEqual(math_hits(refs, ["x=5", "X=5", "y=2n"]), {0})

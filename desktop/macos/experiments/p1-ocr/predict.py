@@ -135,6 +135,7 @@ class Formula:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("task", choices=["tables", "math"])
+    parser.add_argument("--only-new", action="store_true")
     args = parser.parse_args()
     groups = ["tables"] if args.task == "tables" else ["old_scans_math", "arxiv_math"]
     model = Tables() if args.task == "tables" else Formula()
@@ -146,6 +147,10 @@ def main():
             raise ValueError(f"No exported pages: {group}")
         for path in files:
             page, fingerprint = load_page(path)
+            if args.only_new and (output / path.name).exists():
+                if json.loads((output / path.name).read_bytes())["fingerprint"] != fingerprint:
+                    raise ValueError(f"Stale result: {path}")
+                continue
             image = Image.open(path.with_suffix(".png")).convert("RGB")
             start = time.perf_counter()
             result = model(image, page)
