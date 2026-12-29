@@ -11,6 +11,81 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Complex tables and real scans
+
+**Passed this P1 checkpoint.** Unequal metric groups must start with the
+same metric and line up with distinct centered headings. With no complete
+row, require at least three labeled rows, no merged cells and at least
+two observations per column. The viewer spans merged values without
+hiding genuine blanks. Tests cover a 2+3 panel, sparse rows, rejected
+groupings, merged values, citations, CSV, Markdown and a grouped table
+recovered from a restored searchable PDF.
+
+The two warnings were not misplaced tables. Inspection of
+`1807.06217.pdf`, file page 8, identified repeated vertical titles and
+ticks from Figures 4 and 5. These stay in the source text and page JSON
+(`axisLabels`), not table exports. The fallback warning for genuinely
+unplaced grids remains active and now fails the corpus test.
+
+| Native-text corpus (100 PDFs, 2,751 pages) | Initial | Current |
+| --- | ---: | ---: |
+| Candidate tables in Markdown | 715/715 | 713/713 |
+| Placement warnings | 2 | 0 |
+| Located cells and group headings | 22,802 | 22,784 |
+| Separately located axis labels | 0 | 18 |
+| Located captions | 1,666 | 1,666 |
+| Original source anchors retained | 24,468 | 24,468 |
+
+Compared document digest, page and literal UTF-16 start/end, with no
+missing or added anchors. Each span also intersects PDFKit selection
+bounds. This does not measure recall or verify every semantic label.
+`--corpus --record-anchors` creates a non-overwriting local baseline
+in `.build/930/p1-anchors.json`; use `--corpus --verify-anchors` on
+subsequent builds. The pre-change anchor file SHA-256 was
+`212497d0b06a6c9de845a291c85691823176ebd089262e613629853ff7ca19c1`.
+
+### Restoration validation
+
+The old invisible layer split words that Vision had recognized correctly.
+Scale the entire text run to the observation box, including advances.
+Require agreement on deskew angle. Optional **Reduce shadows on text
+pages** estimates paper brightness locally and limits amplification;
+leave it off for photographs. Synthetic checks cover inconsistent skew,
+dark paper, ink contrast and preservation of highlights.
+
+Used 30 original 300 dpi TIFF pages from the
+[old-books dataset](https://github.com/PedroBarcha/old-books-dataset/tree/9a0378e1188741ac6061d51adac5a9eef1c59d20)
+with its independently sourced Project Gutenberg references. For each
+book prefix, selected the third, sixth and last reference IDs in sorted
+order. Used a-d for development, then froze settings before scoring e-j.
+Each image was wrapped in an image-only PDF. Reopened all 30 searchable
+outputs and verified text selection and unchanged input digests.
+
+| Normalized word edits / reference words | Before | Default | Shadow correction |
+| --- | ---: | ---: | ---: |
+| Development (12 pages, four books) | 2,989/3,568 | 96/3,568 | 96/3,568 |
+| Holdout (18 pages, six other books) | 1,963/4,281 | 47/4,281 | 46/4,281 |
+| Holdout word error rate | 45.85% | 1.10% | 1.07% |
+
+The holdout passed the new aggregate <10% gate and improved over the
+baseline; no individual holdout page regressed. Score edit distance on
+reopened PDF words after line-break dehyphenation, lowercasing, Unicode
+compatibility normalization and splitting on non-alphanumeric characters.
+This metric does not validate punctuation, equations, exact numeric
+formatting or scientific table accuracy. Illustrated pages can still
+be difficult: a014 (a map and body text) had 52/158 edits by default.
+
+To repeat from this directory, use the sample build below. For the
+IDs in `PaperCheck.scanChecks`, place the pinned dataset's
+`300dpi/tiff/ID.tiff` and `groundtruth/ID.txt` side by side under
+`.build/930/scans/`. Run `.build/930/paper --scans --dev` and
+`.build/930/paper --scans`; append `--shadows` to test leveling.
+No scans or reference text are bundled. The optimized ARM64 build,
+full native PDF Studio suite and 145 Python 933 tests passed. This
+checkpoint did not rerun the scientific models or change P0 status.
+
+### Initial P1 implementation
+
 - M1: PDF Studio recognizes two-tier headers when distinct, centered
   group names cover identical sequences of metrics. It keeps sparse cells
   empty. Ambiguous groupings do not qualify duplicate columns for citation.
@@ -23,7 +98,7 @@ change only: no new scientific model, confidence changes or DMG rebuild.
   word boxes fall back to the observed line. General scan restoration
   and more complex header layouts remain outside this first increment.
 
-### Checks
+### Initial P1 checks
 
 The optimized ARM64 app built. The native PDF Studio suite passed,
 including a forced Vision read of a generated table (five columns,

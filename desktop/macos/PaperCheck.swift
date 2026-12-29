@@ -41,7 +41,8 @@ import AVFoundation
             .filter { $0.pathExtension.lowercased() == "pdf" }.sorted { $0.path < $1.path }
         try check(urls.count == 100,"Expected 100 PDFs")
         var pages = 0, native = 0, grids = 0, inMarkdown = 0, unplaced = 0
-        var cells = 0, matched = 0, captions = 0, located = 0
+        var cells = 0, matched = 0, captions = 0, located = 0, axes = 0
+        var anchors = Set<String>()
         for (i,url) in urls.enumerated() {
             try autoreleasepool {
                 guard let doc = PDFDocument(url:url), doc.pageCount > 0 else { throw LocalError("Unreadable PDF") }
@@ -55,11 +56,20 @@ import AVFoundation
                         let sheet = try PaperPage.read(page,number:n,digest:digest,section:&section)
                         guard !sheet.scanned, let text = page.string else { return }
                         native += 1
-                        unplaced += sheet.markdown.components(separatedBy:"> Table candidate: check placement").count-1
+                        let warnings = sheet.markdown.components(separatedBy:"> Table candidate: check placement")
+                        unplaced += warnings.count-1
+                        for warning in warnings.dropFirst() {
+                            print("PLACEMENT",url.lastPathComponent,n+1,warning.prefix(350))
+                        }
                         func trace(_ span: PaperSpan) -> Bool {
+                            anchors.insert("\(digest):\(n):\(span.start):\(span.end)")
                             let evidence = span.evidence(book:id,page:sheet,section:"Probe")
                             return evidence.locate(in:text) == span.range && !span.rect.isEmpty &&
                                 page.selection(for:span.range)?.bounds(for:page).intersects(span.rect) == true
+                        }
+                        for label in sheet.axisLabels ?? [] {
+                            try check(trace(label),"Lost vertical axis evidence")
+                            axes += 1
                         }
                         for table in sheet.tables {
                             grids += 1
@@ -82,13 +92,86 @@ import AVFoundation
             }
             if (i+1).isMultiple(of:10) {
                 print("METRIC papers",i+1,"pages",pages,"native",native,"Markdown",inMarkdown,"of",grids,
-                      "review placement",unplaced,"cells",matched,"of",cells,"captions",located,"of",captions)
+                      "review placement",unplaced,"cells",matched,"of",cells,"axes",axes,"captions",located,"of",captions)
                 fflush(stdout)
             }
         }
         try check(cells > 0 && captions > 0 && matched*100 >= cells*99 && located*100 >= captions*99,
                   "Source location below 99%")
         try check(inMarkdown == grids,"Missing grid in Markdown")
+        try check(unplaced == 0,"Unresolved table placement warnings")
+        let baseline = URL(fileURLWithPath:".build/930/p1-anchors.json")
+        if CommandLine.arguments.contains("--record-anchors") {
+            try JSONEncoder().encode(anchors.sorted()).write(to:baseline,options:.withoutOverwriting)
+        } else if CommandLine.arguments.contains("--verify-anchors") {
+            let expected = try JSONDecoder().decode(Set<String>.self,from:Data(contentsOf:baseline))
+            let missing = expected.subtracting(anchors)
+            print("METRIC source anchors",expected.count-missing.count,"of",expected.count,"new",anchors.subtracting(expected).count)
+            try check(missing.isEmpty,"Lost source anchors: \(missing.prefix(3))")
+        }
+    }
+
+    // Compare the reopened PDF text, not Vision's internal transcript. The
+    // references are never passed to the recognizer or the cleanup filters.
+    static func scanChecks(_ root: URL, development: Bool) throws {
+        let dir = URL(fileURLWithPath:".build/930/scans")
+        let ids = development
+            ? "a014 a018 a087 b017 b028 b030 c017 c020 c053 d015 d018 d054"
+            : "e011 e022 e066 f014 f021 f055 g008 g017 g041 h017 h020 h050 i014 i020 i037 j008 j012 j074"
+        func words(_ text: String) -> [String] {
+            PageLayout.searchText(text).lowercased().precomposedStringWithCompatibilityMapping
+                .split(whereSeparator:{ !$0.isLetter && !$0.isNumber }).map(String.init)
+        }
+        func edits(_ a: [String], _ b: [String]) -> Int {
+            var row = Array(0...b.count)
+            for (i,x) in a.enumerated() {
+                var next = [i+1]
+                for (j,y) in b.enumerated() {
+                    next.append(min(next[j]+1,row[j+1]+1,row[j]+(x == y ? 0 : 1)))
+                }
+                row = next
+            }
+            return row[b.count]
+        }
+        var errors = 0, count = 0, pages = 0
+        for id in ids.split(separator:" ").map(String.init) {
+            try autoreleasepool {
+                let url = dir.appendingPathComponent(id+".tiff")
+                guard let src = CGImageSourceCreateWithURL(url as CFURL,nil),
+                      let image = CGImageSourceCreateImageAtIndex(src,0,nil) else { throw LocalError("Missing scan \(id)") }
+                let pdf = root.appendingPathComponent(id+".pdf")
+                var rect = CGRect(x:0,y:0,width:CGFloat(image.width)*72/300,height:CGFloat(image.height)*72/300)
+                guard let context = CGContext(pdf as CFURL,mediaBox:&rect,nil) else { throw LocalError("Create scan PDF") }
+                context.beginPDFPage(nil)
+                context.draw(image,in:rect)
+                context.endPDFPage()
+                context.closePDF()
+                let digest = try Maintenance.hash(pdf)
+                guard let doc = PDFDocument(url:pdf), let page = doc.page(at:0),
+                      (page.string ?? "").trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
+                else { throw LocalError("Not an image-only PDF: \(id)") }
+                let target = root.appendingPathComponent(id+"-restored.pdf")
+                try ScanRestore.restore(doc,pages:[0],rotation:0,contrast:PaperRecipe().contrast,
+                                        levelShadows:CommandLine.arguments.contains("--shadows"),destination:target)
+                guard let restored = PDFDocument(url:target), restored.pageCount==1,
+                      let result = restored.page(at:0), let text = result.string, !text.isEmpty,
+                      let selection = result.selection(for:NSRange(location:0,length:1)),
+                      selection.bounds(for:result).intersects(result.bounds(for:.cropBox))
+                else { throw LocalError("Not searchable: \(id)") }
+                try check(try Maintenance.hash(pdf)==digest,"Changed original \(id)")
+                let reference = try String(contentsOf:dir.appendingPathComponent(id+".txt"),encoding:.utf8)
+                let truth = words(reference), output = words(text)
+                try check(!truth.isEmpty && !output.isEmpty,"No words: \(id)")
+                let n = edits(truth,output)
+                print("SCAN",id,"errors",n,"of",truth.count,"output",output.count)
+                fflush(stdout)
+                errors += n
+                count += truth.count
+                pages += 1
+            }
+        }
+        print("METRIC scans",pages,"errors",errors,"of",count,"WER",Double(errors)/Double(count))
+        try check(count > 0 && errors*10 < count,"Restored PDF word error rate reached 10%")
     }
 
     static func groupedFixture(_ url: URL) throws {
@@ -118,6 +201,95 @@ import AVFoundation
             c.endPDFPage()
         }
         c.closePDF()
+    }
+
+    static func restorationChecks() throws {
+        try check(ScanRestore.consensus([0.02,-0.03]) == 0 &&
+                  ScanRestore.consensus([0.0002,0.0003]) == 0 &&
+                  abs(ScanRestore.consensus([0.05,0.051,0.049,-0.16])-0.05) < 0.0001,
+                  "Deskew accepted inconsistent, negligible or outlying slopes")
+        let frame = CGRect(x:0,y:0,width:220,height:80)
+        func patch(_ value: CGFloat, _ x: Int, _ width: Int) -> CIImage {
+            CIImage(color:CIColor(red:value,green:value,blue:value))
+                .cropped(to:CGRect(x:x,y:0,width:width,height:80))
+        }
+        let sheet = patch(0.012,45,4).composited(over:patch(0.18,0,110))
+            .composited(over:patch(0.9,0,220))
+        let result = ScanRestore.clean(sheet,contrast:1,levelShadows:true)
+        let context = CIContext(options:[.useSoftwareRenderer:true])
+        func sample(_ image: CIImage, _ x: Int) -> Int {
+            var rgba = [UInt8](repeating:0,count:4)
+            context.render(image,toBitmap:&rgba,rowBytes:4,bounds:CGRect(x:x,y:40,width:1,height:1),
+                           format:.RGBA8,colorSpace:CGColorSpace(name:CGColorSpace.sRGB))
+            return Int(rgba[0])
+        }
+        let paper = sample(result,24), ink = sample(result,46)
+        try check(result.extent==frame && paper > sample(sheet,24)+35 && paper-ink > 100 &&
+                  abs(sample(result,166)-sample(sheet,166)) < 3,
+                  "Shadow leveling lost ink or changed bright paper: paper \(paper), ink \(ink)")
+        print("PASS P1 deskew consensus, shadow reduction, ink contrast and highlights")
+    }
+
+    static func complexTableChecks(_ root: URL) throws {
+        let url = root.appendingPathComponent("Panels.pdf")
+        var frame = CGRect(x:0,y:0,width:620,height:580)
+        guard let c = CGContext(url as CFURL,mediaBox:&frame,nil) else { throw LocalError("Create panels PDF") }
+        func draw(_ text: String, _ x: Int, _ y: Int) {
+            let style: [NSAttributedString.Key:Any] = [.font:NSFont.systemFont(ofSize:14)]
+            c.textPosition = CGPoint(x:x,y:y)
+            CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string:text,attributes:style)),c)
+        }
+        c.beginPDFPage(nil)
+        draw("Table 2. Adjusted scores",32,536)
+        draw("Pre",184,488)
+        draw("Post",414,488)
+        let rows = [["Site","Mean","SD","Mean","SD","N"],["A","11","","10","3","50"],
+                    ["B","","1","12","4","40"],["C","13","2","","5","25"],["D","12","3","14","",""]]
+        for (r,row) in rows.enumerated() {
+            for (i,value) in row.enumerated() where !value.isEmpty {
+                draw(value,[32,128,230,320,420,520][i],460-25*r)
+            }
+        }
+        draw("Follow-up analysis.",32,282)
+        c.endPDFPage()
+        c.closePDF()
+        guard let doc = PDFDocument(url:url), let p = doc.page(at:0), let raw = p.string as NSString?
+        else { throw LocalError("Open panels PDF") }
+        var section = "Body"
+        let sheet = try PaperPage.read(p,number:0,digest:Maintenance.hash(url),section:&section)
+        guard let table = sheet.tables.first, sheet.tables.count == 1,
+              table.header == ["Site","Pre / Mean","Pre / SD","Post / Mean","Post / SD","Post / N"],
+              table.groups?.map(\.count) == [2,3], table.rows.count==5,
+              let tail = table.rows[3][5], table.label(for:tail) == "Row: C · Column: Post / N"
+        else { throw LocalError("Unequal panel reconstruction: \(sheet.markdown)") }
+        for (r,row) in table.rows.enumerated() {
+            try check(row.map { $0?.text ?? "" } == rows[r],"Shifted panel cells")
+            for span in row.compactMap({$0}) {
+                try check(raw.substring(with:span.range)==span.text,"Shifted panel offset")
+            }
+        }
+        try check(sheet.markdown.components(separatedBy:table.markdown).count == 2 &&
+                  !sheet.markdown.contains("check placement") &&
+                  sheet.markdown.hasSuffix("Follow-up analysis.") &&
+                  table.csv.contains(Extraction.csvFields(rows[4])),"Panel placement or export")
+        var bands = [table.groups!.map(\.title)] + table.rows.map { $0.compactMap { $0 } }
+        bands.removeLast(2)
+        try check(TableGeometry.detect(bands).isEmpty,"Unsupported sparse columns accepted")
+
+        func scales(vertical: Bool, different: Bool) -> PaperGrid {
+            let bands = ["Frequency","0.8","0.6"].enumerated().map { i,value in
+                (0..<3).map { j in
+                    let h = vertical ? (i==0 ? 40 : 14) : 10
+                    let rect = CGRect(x:120*j,y:240-24*i,width:vertical ? 9 : 45,height:h)
+                    return PaperSpan(text:different && i==2 && j==1 ? "0.5" : value,start:30*i+j*10,box:.init(rect))
+                }
+            }
+            return PaperGrid(rows:bands)
+        }
+        try check(scales(vertical:true,different:false).repeatedVerticalScale &&
+                  !scales(vertical:false,different:false).repeatedVerticalScale &&
+                  !scales(vertical:true,different:true).repeatedVerticalScale,"Axis discrimination")
+        print("PASS P1 unequal sparse groups, citation, placement and repeated chart scales")
     }
 
     static func groupedChecks(_ library: Library) async throws -> Book {
@@ -220,8 +392,18 @@ import AVFoundation
         }
         let decoded = try JSONDecoder().decode(PaperPage.self,from:JSONEncoder().encode(sheet))
         try check(decoded.ocrText==sheet.ocrText && decoded.tables.first==grid,"OCR export lost source")
+        let output = library.root.appendingPathComponent("RestoredGroups.pdf")
+        try ScanRestore.restore(doc,pages:[0],rotation:0,contrast:PaperRecipe().contrast,
+                                levelShadows:true,destination:output)
+        guard let reopened = PDFDocument(url:output), let restored = reopened.page(at:0) else {
+            throw LocalError("Missing restored table")
+        }
+        let copy = try PaperPage.read(restored,number:0,digest:Maintenance.hash(output),section:&section)
+        try check(!copy.scanned && copy.digest != digest && copy.tables.first?.header == names &&
+                  copy.tables.first?.markdown == grid.markdown &&
+                  !copy.markdown.contains("check placement"),"Restoration changed table: \(copy.markdown)")
         try check(try Maintenance.hash(url)==digest,"Grouped fixture was modified")
-        print("PASS P1 Vision OCR source mapping",grid.header,grid.rows.count)
+        print("PASS P1 Vision OCR source mapping and searchable table round trip",grid.header,grid.rows.count)
         return book
     }
 
@@ -240,6 +422,12 @@ import AVFoundation
         let library = Library(root:root)
         _ = try library.load()
         defer { try? FileManager.default.removeItem(at:root) }
+        if CommandLine.arguments.contains("--scans") {
+            try scanChecks(root,development:CommandLine.arguments.contains("--dev"))
+            return
+        }
+        try restorationChecks()
+        try complexTableChecks(root)
         let grouped = try await groupedChecks(library)
         if CommandLine.arguments.contains("--p1") { return }
         let book = Book(name:"Trial.pdf",ext:"pdf")
@@ -258,11 +446,13 @@ import AVFoundation
         let rotated = rotatedDoc.page(at:0)!
         rotated.rotation = 90
         let tokens = TableGeometry.tokens(rotated,text:rotated.string!,ocr:nil)
-        try check(!TableGeometry.grids(tokens,source:rotated.string!).isEmpty,"Page rotation lost the table")
+        try check(!TableGeometry.layout(tokens,source:rotated.string!).tables.isEmpty,"Page rotation lost the table")
         let wide = PaperSpan(text:"Combined",start:999,box:.init(grid.rows[0][1]!.rect.union(grid.rows[0][2]!.rect)))
         let bands = grid.rows.map { $0.compactMap { $0 } } + [[grid.rows[3][0]!,wide]]
         let joinedGrid = TableGeometry.detect(bands).first
-        try check(joinedGrid?.merged?[999] == 2 && joinedGrid?.label(for:wide) == nil,"Merged column was inferred")
+        try check(joinedGrid?.merged?[999] == 2 && joinedGrid?.label(for:wide) == nil &&
+                  joinedGrid?.visibleColumns(in:4) == [0,1] && joinedGrid?.visibleColumns(in:2) == [0,1,2],
+                  "Merged column was inferred or sparse columns hidden")
         let ref = cell.evidence(book:book.id,page:sheet,section:"Table")
         let raw = doc.page(at:0)!.string!
         var duplicateHeader = grid.rows
@@ -389,7 +579,7 @@ import AVFoundation
         for name in ["page-1.json","page-1.csv","Document.md","figure-1.png","Reading.epub","Pages-2-2.pdf","Without-document-metadata.pdf"] {
             try check(FileManager.default.fileExists(atPath:batch.appendingPathComponent(name).path), "Missing "+name)
         }
-        let cleaned = try await tools.prepare(book,library:library,recipe:.init(extract:false,restore:true),output:root)
+        let cleaned = try await tools.prepare(book,library:library,recipe:.init(extract:false,restore:true,levelShadows:true),output:root)
         let restored = PDFDocument(url:cleaned.appendingPathComponent("Restored.pdf"))
         try check(restored?.pageCount == 2 && restored?.page(at:0)?.string?.localizedCaseInsensitiveContains("Madrid") == true,
                   "OCR output: \(restored?.page(at:0)?.string ?? "empty")")

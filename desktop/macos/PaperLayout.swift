@@ -25,6 +25,14 @@ struct PaperGrid: Codable, Hashable, Sendable {
     let rows: [[PaperSpan?]]
     var merged: [Int:Int]? = nil // Source offset to column span
     var groups: [ColumnGroup]? = nil
+    func visibleColumns(in row: Int) -> [Int] {
+        var next = 0
+        return rows[row].indices.filter { i in
+            guard i >= next else { return false }
+            if let cell = rows[row][i] { next = i + (merged?[cell.start] ?? 1) }
+            return true
+        }
+    }
     var header: [String] {
         var names = rows[0].map { $0?.text ?? "" }
         for group in groups ?? [] {
@@ -66,6 +74,27 @@ struct PaperGrid: Codable, Hashable, Sendable {
             }
         }
     }
+
+    // Parallel plots can line up like a table. Require repeated vertical
+    // titles and identical, vertically printed tick marks in every panel.
+    var repeatedVerticalScale: Bool {
+        guard groups == nil, merged == nil, rows.count >= 3,
+              let headers = rows.first, headers.count >= 2,
+              let title = headers[0], title.text.count >= 3,
+              headers.allSatisfy({ span in
+                  guard let span else { return false }
+                  return span.text == title.text && span.rect.height > 2 * span.rect.width
+              }) else { return false }
+        var values = Set<Double>()
+        for row in rows.dropFirst() {
+            guard let first = row[0], let value = Double(first.text), value.isFinite,
+                  values.insert(value).inserted, row.allSatisfy({ span in
+                      guard let span else { return false }
+                      return span.text == first.text && span.rect.height > 1.15 * span.rect.width
+                  }) else { return false }
+        }
+        return true
+    }
 }
 
 enum TableGeometry {
@@ -104,7 +133,7 @@ enum TableGeometry {
         return words
     }
 
-    static func grids(_ tokens: [PaperSpan], source: String) -> [PaperGrid] {
+    static func layout(_ tokens: [PaperSpan], source: String) -> (tables: [PaperGrid], axisLabels: [PaperSpan]) {
         let ordered = tokens.sorted { $0.rect.midY > $1.rect.midY }
         var bands: [[PaperSpan]] = []
         for token in ordered {
@@ -126,11 +155,17 @@ enum TableGeometry {
             }
             return row
         }
-        return detect(rows)
+        var tables: [PaperGrid] = [], axes: [PaperSpan] = []
+        for grid in detect(rows) {
+            if grid.repeatedVerticalScale {
+                axes += grid.rows.joined().compactMap { $0 }
+            } else { tables.append(grid) }
+        }
+        return (tables,axes)
     }
 
-    // Require both physical centering and the same sequence of metrics in
-    // each group. A nearby caption alone cannot disambiguate duplicate labels.
+    // A repeated first metric anchors groups of potentially different widths.
+    // A nearby caption alone cannot disambiguate duplicate labels.
     static func groupedHeader(_ top: [PaperSpan], _ bottom: [PaperSpan])
         -> (header: [PaperSpan], groups: [PaperGrid.ColumnGroup])? {
         guard (2...9).contains(top.count), (4...18).contains(bottom.count),
@@ -143,22 +178,21 @@ enum TableGeometry {
         let stubOnTop = upper.rect.maxX < lower.rect.minX
         let parents = Array(top.dropFirst(stubOnTop ? 1 : 0))
         let metrics = Array(bottom.dropFirst(stubOnTop ? 0 : 1))
-        guard parents.count >= 2, metrics.count.isMultiple(of:parents.count),
+        guard parents.count >= 2, let first = metrics.first,
               Set(parents.map { $0.text.lowercased() }).count == parents.count else { return nil }
-        let width = metrics.count / parents.count
-        let pattern = metrics.prefix(width).map(\.text)
-        guard width >= 2, Set(pattern).count == width,
-              pattern.allSatisfy({ $0.contains(where:\.isLetter) }) else { return nil }
+        let starts = metrics.indices.filter { metrics[$0].text == first.text } + [metrics.count]
+        guard starts.count == parents.count+1, metrics.allSatisfy({ $0.text.contains(where:\.isLetter) })
+        else { return nil }
         var groups: [PaperGrid.ColumnGroup] = []
         for (index,parent) in parents.enumerated() {
-            let start = index*width
-            let run = metrics[start..<(start+width)]
-            guard run.map(\.text) == pattern else { return nil }
-            let area = metrics[start].rect.union(metrics[start+width-1].rect)
+            let start = starts[index], end = starts[index+1]
+            let run = metrics[start..<end]
+            guard run.count >= 2, Set(run.map(\.text)).count == run.count else { return nil }
+            let area = metrics[start].rect.union(metrics[end-1].rect)
             guard abs(area.midX-parent.rect.midX) <= max(area.width*0.18,lower.rect.height),
                   parent.rect.minX >= area.minX-lower.rect.height,
                   parent.rect.maxX <= area.maxX+lower.rect.height else { return nil }
-            groups.append(.init(title:parent,first:start+1,count:width))
+            groups.append(.init(title:parent,first:start+1,count:run.count))
         }
         return ([stubOnTop ? upper : lower] + metrics,groups)
     }
@@ -216,7 +250,14 @@ enum TableGeometry {
             let numeric = aligned.dropFirst().contains { row in
                 row.dropFirst().contains { $0?.text.contains(where: \.isNumber) == true }
             }
-            guard aligned.count >= 3, numeric, aligned.dropFirst().contains(where: { !$0.contains(nil) }),
+            let body = aligned.dropFirst()
+            // A sparse panel may have no complete row. Only trust it if
+            // independently grouped columns each have multiple observations.
+            let supported = body.contains { !$0.contains(nil) } ||
+                (grouped != nil && merged.isEmpty && body.count >= 3 &&
+                 body.allSatisfy { $0[0] != nil } &&
+                 header.indices.allSatisfy { i in body.lazy.filter { $0[i] != nil }.prefix(2).count == 2 })
+            guard aligned.count >= 3, numeric, supported,
                   header.count > 2 || aligned.dropFirst().allSatisfy({ ($0[1]?.text.count ?? 0) <= 26 })
             else { continue }
             result.append(PaperGrid(rows:aligned,merged:merged.isEmpty ? nil : merged,groups:grouped?.groups))
@@ -259,6 +300,7 @@ struct PaperPage: Codable, Sendable {
     let figures: [PaperFigure]
     let markdown: String
     var ocrText: String? = nil
+    var axisLabels: [PaperSpan]? = nil
 
     static func read(_ page: PDFPage, number: Int, digest: String, section: inout String,
                      forceOCR: Bool = false) throws -> PaperPage {
@@ -270,7 +312,7 @@ struct PaperPage: Codable, Sendable {
         let source = text as NSString
         let frame = page.bounds(for:.cropBox)
         let tokens = TableGeometry.tokens(page,text:text,ocr:ocr?.tokens)
-        let tables = TableGeometry.grids(tokens,source:text)
+        let (tables,axes) = TableGeometry.layout(tokens,source:text)
         var occupied: [Int:Int] = [:]
         for (index, grid) in tables.enumerated() {
             for group in grid.groups ?? [] { occupied[group.title.start] = index }
@@ -350,7 +392,8 @@ struct PaperPage: Codable, Sendable {
         if scan && !current.isEmpty { section = current }
         return PaperPage(number:number,label:page.label ?? String(number+1),digest:digest,scanned:scan,
                          confidence:ocr?.confidence,blocks:blocks,sections:sections,tables:tables,figures:figures,
-                         markdown:lines.joined(separator:"\n"),ocrText:ocr?.text)
+                         markdown:lines.joined(separator:"\n"),ocrText:ocr?.text,
+                         axisLabels:axes.isEmpty ? nil : axes)
     }
 }
 

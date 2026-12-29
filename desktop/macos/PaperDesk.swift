@@ -232,7 +232,7 @@ import UniformTypeIdentifiers
                     }
                     ForEach(grid.rows.indices,id:\.self) { r in
                         GridRow {
-                            ForEach(grid.header.indices,id:\.self) { c in
+                            ForEach(grid.visibleColumns(in:r),id:\.self) { c in
                                 if let span = grid.rows[r][c] {
                                     let width = grid.merged?[span.start] ?? 1
                                     let label = grid.label(for:span)
@@ -244,7 +244,7 @@ import UniformTypeIdentifiers
                                         Text(verbatim:span.text).fontWeight(r == 0 ? .semibold : .regular)
                                             .frame(minWidth:100,alignment:alignment)
                                             .foregroundStyle(r == 0 ? Color.primary : Color.accentColor)
-                                    }.buttonStyle(.plain)
+                                    }.buttonStyle(.plain).gridCellColumns(width)
                                         .help(width > 1 ? "Merged value across \(width) columns" : label ?? "Locate table source")
                                         .accessibilityLabel(Text(verbatim:label.map { $0 + ": " + span.text } ?? span.text))
                                 } else {
@@ -404,6 +404,8 @@ import UniformTypeIdentifiers
             }
             Toggle("Clean scans and rebuild searchable PDF",isOn:$recipe.restore)
             if recipe.restore {
+                Toggle("Reduce shadows on text pages",isOn:$recipe.levelShadows)
+                    .help("Even out uneven lighting. Leave off for photographs and shaded figures.")
                 HStack {
                     Picker("Rotate",selection:$recipe.rotation) { rotations }.frame(width:146)
                     Text("Contrast")

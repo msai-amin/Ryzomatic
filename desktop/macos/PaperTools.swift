@@ -56,6 +56,16 @@ struct RevisionPage: Identifiable, Sendable {
 }
 
 enum ScanRestore {
+    static func consensus(_ angles: [Double]) -> Double {
+        let samples = angles.filter { abs($0) < 0.2 }.sorted()
+        guard samples.count >= 2 else { return 0 }
+        let center = samples[samples.count/2]
+        let aligned = samples.filter { abs($0-center) < 0.012 }
+        guard aligned.count > samples.count/2 else { return 0 }
+        let angle = (aligned[aligned.count/2]+aligned[(aligned.count-1)/2])/2
+        return abs(angle) < 0.0015 ? 0 : angle
+    }
+
     static func skew(_ image: CGImage) throws -> Double {
         let detect = VNRecognizeTextRequest()
         detect.recognitionLevel = .fast
@@ -65,16 +75,32 @@ enum ScanRestore {
             let dx = (line.bottomRight.x-line.bottomLeft.x)*CGFloat(image.width)
             let dy = (line.bottomRight.y-line.bottomLeft.y)*CGFloat(image.height)
             guard dx > 70 else { return nil }
-            let angle = atan2(dy,dx)
-            return abs(angle) < 0.2 ? angle : nil
-        }.sorted()
-        return samples.count < 2 ? 0 : samples[samples.count/2]
+            return atan2(dy,dx)
+        }
+        return consensus(samples)
+    }
+
+    static func clean(_ input: CIImage, contrast: Double, levelShadows: Bool) -> CIImage {
+        var gray = input.applyingFilter("CIColorControls",parameters:[kCIInputSaturationKey:0])
+        if levelShadows {
+            // Estimate paper brightness over an area wider than a stroke.
+            // Limit gain in dark regions and clamp edges before blurring.
+            let paper = gray.clampedToExtent()
+                .applyingFilter("CIMorphologyMaximum",parameters:[kCIInputRadiusKey:10])
+                .applyingFilter("CIGaussianBlur",parameters:[kCIInputRadiusKey:6])
+                .applyingFilter("CIExposureAdjust",parameters:[kCIInputEVKey:0.8])
+                .applyingFilter("CIColorClamp",parameters:["inputMinComponents":CIVector(x:0.12,y:0.12,z:0.12,w:1),
+                                                           "inputMaxComponents":CIVector(x:1,y:1,z:1,w:1)])
+                .cropped(to:gray.extent)
+            gray = paper.applyingFilter("CIDivideBlendMode",parameters:[kCIInputBackgroundImageKey:gray])
+        }
+        return gray.applyingFilter("CIColorControls",parameters:[kCIInputContrastKey:contrast])
     }
 
     // Re-OCR a separate raster copy. Original page coordinates never refer to
     // the transformed image, and no old text layer is overlaid on new pixels.
     static func restore(_ doc: PDFDocument, pages: [Int], rotation: Int, contrast: Double,
-                        destination: URL) throws {
+                        levelShadows: Bool = false, destination: URL) throws {
         let ci = CIContext(options:[.useSoftwareRenderer:true])
         var media = CGRect(x:0,y:0,width:612,height:792)
         guard let context = CGContext(destination as CFURL,mediaBox:&media,nil) else { throw LocalError("Cannot create PDF.") }
@@ -87,13 +113,20 @@ enum ScanRestore {
                 let scale = 2400 / max(1,bounds.width,bounds.height)
                 let thumb = page.thumbnail(of:CGSize(width:bounds.width*scale,height:bounds.height*scale),for:.cropBox)
                 guard let raw = thumb.cgImage(forProposedRect:nil,context:nil,hints:nil) else { throw LocalError("Cannot rasterize page.") }
-                let adjusted = CIImage(cgImage:raw).oriented(rotation == 90 ? .right : rotation == 180 ? .down : rotation == 270 ? .left : .up)
-                    .applyingFilter("CIColorControls",parameters:[kCIInputSaturationKey:0,kCIInputContrastKey:contrast])
+                let oriented = CIImage(cgImage:raw).oriented(rotation == 90 ? .right : rotation == 180 ? .down : rotation == 270 ? .left : .up)
+                let adjusted = clean(oriented,contrast:contrast,levelShadows:levelShadows)
                 guard let preview = ci.createCGImage(adjusted,from:adjusted.extent) else { throw LocalError("Cannot clean scan.") }
+                try Task.checkCancellation()
                 let angle = try skew(preview)
-                let upright = adjusted.transformed(by:CGAffineTransform(rotationAngle:-angle))
-                let opaque = upright.composited(over:CIImage(color:.white))
-                guard let image = ci.createCGImage(opaque,from:upright.extent.integral) else { throw LocalError("Scan conversion failed.") }
+                let image: CGImage
+                if angle == 0 { image = preview }
+                else {
+                    let upright = CIImage(cgImage:preview).transformed(by:CGAffineTransform(rotationAngle:-angle))
+                    let opaque = upright.composited(over:CIImage(color:.white))
+                    guard let rendered = ci.createCGImage(opaque,from:upright.extent.integral) else { throw LocalError("Scan conversion failed.") }
+                    image = rendered
+                }
+                try Task.checkCancellation()
                 var rect = CGRect(x:0,y:0,width:CGFloat(image.width)/scale,height:CGFloat(image.height)/scale)
                 let data = Data(bytes:&rect,count:MemoryLayout<CGRect>.size)
                 context.beginPDFPage([kCGPDFContextMediaBox as String:data] as CFDictionary)
@@ -106,12 +139,21 @@ enum ScanRestore {
                 for observation in request.results ?? [] {
                     guard let candidate = observation.topCandidates(1).first else { continue }
                     let box = observation.boundingBox.applying(CGAffineTransform(scaleX:rect.width,y:rect.height))
-                    let font = NSFont.systemFont(ofSize:max(1,box.height*0.9))
-                    let line = CTLineCreateWithAttributedString(NSAttributedString(string:candidate.string,attributes:[.font:font]))
-                    let width = CTLineGetTypographicBounds(line,nil,nil,nil)
-                    context.textMatrix = CGAffineTransform(scaleX:box.width / max(width,1),y:1)
-                    context.textPosition = CGPoint(x:box.minX,y:box.minY+box.height*0.12)
+                    // Scale the whole run, including glyph advances. Stretching
+                    // just the text matrix makes PDFKit invent spaces in words.
+                    let font = NSFont(name:"Helvetica",size:12) ?? NSFont.systemFont(ofSize:12)
+                    let line = CTLineCreateWithAttributedString(NSAttributedString(string:candidate.string,
+                        attributes:[.font:font,.kern:0,.ligature:0]))
+                    var ascent: CGFloat = 0, descent: CGFloat = 0
+                    let width = CTLineGetTypographicBounds(line,&ascent,&descent,nil)
+                    guard !box.isEmpty, width > 0, ascent+descent > 0 else { continue }
+                    context.saveGState()
+                    context.translateBy(x:box.minX,y:box.minY)
+                    context.scaleBy(x:box.width/width,y:box.height/(ascent+descent))
+                    context.textMatrix = .identity
+                    context.textPosition = CGPoint(x:0,y:descent)
                     CTLineDraw(line,context)
+                    context.restoreGState()
                 }
                 context.endPDFPage()
             }
@@ -123,6 +165,7 @@ struct PaperRecipe: Sendable {
     var extract = true
     var epub = false
     var restore = false
+    var levelShadows = false
     var split = false
     var strip = false
     var contrast = 1.25
@@ -247,7 +290,8 @@ actor PaperTools {
         var input = library
         if recipe.restore {
             src = stage.appendingPathComponent(src.lastPathComponent)
-            try ScanRestore.restore(doc,pages:Array(0..<doc.pageCount),rotation:recipe.rotation,contrast:recipe.contrast,destination:src)
+            try ScanRestore.restore(doc,pages:Array(0..<doc.pageCount),rotation:recipe.rotation,
+                                    contrast:recipe.contrast,levelShadows:recipe.levelShadows,destination:src)
             input = Library(root:stage)
         }
         let folder = stage.appendingPathComponent(book.id.uuidString)

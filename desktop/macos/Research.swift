@@ -203,7 +203,7 @@ actor Research {
                     if n == rescan && text.isEmpty { throw LocalError("No text recognized on page \(n+1).") }
                     let pdf = book.ext.lowercased()=="pdf"
                     let grids = pdf && text.contains(where:\.isNumber) ?
-                        TableGeometry.grids(TableGeometry.tokens(page,text:text,ocr:ocr?.tokens),source:text) : []
+                        TableGeometry.layout(TableGeometry.tokens(page,text:text,ocr:ocr?.tokens),source:text).tables : []
                     let cells = grids.flatMap(\.indexedCells)
                     let blocks = pdf && !scan ? PageLayout.blocks(page,text:text,section:&section)
                         : [PageLayout.Block(range:NSRange(location:0,length:text.utf16.count),section:section)]
