@@ -11,6 +11,73 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Isolated raw reads and optical table evidence
+
+**Hold integration.** The isolated indexing candidate passed on both
+host builds. The ordinary in-process reader still fails its raw-offset
+gate. Local neighbor evidence is not an approved grid address. The
+checks below change no application, index, package or reference data.
+[Reproduction](experiments/p1-ocr/README.md#isolated-raw-reads-and-optical-table-evidence).
+
+**Cold opens.** On `1807.06212.pdf` the same optimized PDFKit worker
+serves debug and optimized test hosts. It computes unmodified UTF-16
+positions from the PDF bytes and unique, overlapping selections without
+receiving any old offset. The parent requires a complete native page
+consistent with the matching saved archive. It can reject and retry
+whole reads. This is not a deterministic first read or a fix inside
+Apple's PDFView. Archive rebinding and relocation receive no raw credit.
+
+| Host, three orders per run | First fresh opens | Reuse | Second fresh opens | Isolated, each traversal |
+| --- | --- | --- | --- | --- |
+| Debug | 153, 167, 166 | 167, 167, 167 | 169, 171, 170 | 173/173 |
+| Optimized | 168, 168, 171 | 168, 168, 168 | 168, 168, 168 | 173/173 |
+
+The worker was rebuilt between the first fresh and reuse trials. All
+18 traversals matched the 173 original keys in the isolated path, and
+every live highlight matched its source. The paired commands still fail
+on the in-process controls. PDFKit logged a drawing warning on document
+switches. Ten further cold starts accepted the valid line and rejected
+all 40 negative controls.
+
+Both 100-paper trials matched **24,468/24,468** with zero new keys when
+using the worker for the one archived PDF and unchanged reads for the
+other 99. In-process counts: debug 24,468; optimized 24,463 (file pages
+5, 29, 30, 31). No relocated matches. Both retained 2,751 pages, 713/713
+Markdown tables, 22,784/22,784 cells, 18 axes, 1,666/1,666 captions,
+3,883 equation spans and zero placement warnings. Library: 200/200 raw.
+
+**Image-only follow-up.** Retained all 87 automatic placements and
+filled all 24 gaps on the same five development pages (11, 1, 4, 7, 1
+in the order below). Frozen exact improved from **86 to 107/111**;
+**111/111** with the four existing, separately audited corrections.
+The native corroboration control repeated both scores. The image path
+uses raster crops and prior page OCR, not the PDF text layer. These
+are rendered documents, not a new sample of physical scans.
+
+**Neighbor review.** On 99 pages, the previous filtered preview plus
+optical pairs covered **161/293** reference IDs, up from **135/293**.
+All 13 gaps relative to the unfiltered preview (148/293) were covered,
+plus 13 other matches. By split: dev 16 to 22, reserve 31 to 33,
+extra 23 to 26, fresh 15 to 17, holdout 11 to 14, validation 9 to 11,
+remaining 6 to 7, text 24 to 31. This is a coverage score, not precision.
+
+Source renders were inspected for the additional links. The 26 IDs
+have 27 distinct location pairs: two IDs each have two possible
+locations, and two IDs share a single pair. Seven of the 13 recovered
+IDs involve earlier fragment or row/column warnings. None of those
+warnings is cleared. No ambiguous location, partial cell or local
+relationship is promoted to a fully verified citation. No claim of
+independent validation on unseen papers.
+
+**Regression checks.** 91 evaluator and 145 desktop tests, native PDF
+Studio checks, the table fallback check and four glyph checks passed.
+LaTeX retained 84/527 previous and 10/57 recent exact matches. Equation
+review: 11/11 and 5/5, including standalone detection. Page anchors:
+15/16 and 16/16. The unchanged strict structure check still fails on
+full-cell coverage, placements and filtered-grid neighbors. It does not
+count the new review-only pairs. Keep P1 isolated pending ordinary
+reader stability, whole-cell verification and independent scan validation.
+
 ### Viewer sessions and native corroboration
 
 **Hold integration.** Verified in-session navigation, recovery of 24

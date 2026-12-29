@@ -50,12 +50,16 @@ import Vision
         var pages = 0, native = 0, grids = 0, inMarkdown = 0, unplaced = 0
         var cells = 0, matched = 0, captions = 0, located = 0, axes = 0
         var anchors = Set<String>()
+        var isolated = Set<String>()
+        let worker = CommandLine.arguments.contains("--raw-reader")
+        try check(!worker || source != nil,"Raw reader requires source archive")
         var foundArchive = false
         for (i,url) in urls.enumerated() {
             try autoreleasepool {
                 guard let doc = PDFDocument(url:url), doc.pageCount > 0 else { throw LocalError("Unreadable PDF") }
                 let digest = try Maintenance.hash(url)
                 if source?.digest == digest { foundArchive = true }
+                var requests = [Int:[RawAudit.Quote]]()
                 let id = UUID()
                 var section = "Body"
                 for n in 0..<doc.pageCount {
@@ -78,6 +82,9 @@ import Vision
                             if original {
                                 let key = "\(digest):\(n):\(span.start):\(span.end)"
                                 anchors.insert(key)
+                                if worker && source?.digest == digest {
+                                    requests[n,default:[]].append(.init(text:span.text,rect:span.rect))
+                                } else if worker { isolated.insert(key) }
                                 if expected?.contains(key) == false { moved.append((url,evidence)) }
                             }
                             return evidence.locate(in:text) == span.range && !span.rect.isEmpty &&
@@ -111,6 +118,11 @@ import Vision
                         }
                     }
                 }
+                if worker, let source, source.digest == digest {
+                    let fresh = try RawAudit.read(url,source:source,quotes:requests,
+                                                  order:requests.keys.sorted(),count:doc.pageCount)
+                    isolated.formUnion(fresh)
+                }
             }
             if (i+1).isMultiple(of:10) {
                 print("METRIC papers",i+1,"pages",pages,"native",native,"Markdown",inMarkdown,"of",grids,
@@ -129,6 +141,12 @@ import Vision
         } else if let expected {
             let missing = expected.subtracting(anchors)
             print("METRIC source anchors",expected.count-missing.count,"of",expected.count,"new",anchors.subtracting(expected).count)
+            if worker {
+                print("METRIC isolated anchors",expected.intersection(isolated).count,"of",expected.count,
+                      "new",isolated.subtracting(expected).count)
+                fflush(stdout)
+                try check(isolated == expected,"Changed isolated raw keys")
+            }
             // Report independently relocated quotes separately. A successful
             // reopening does not turn a changed raw offset into an exact hit.
             var recovered = Set<String>()
@@ -155,6 +173,8 @@ import Vision
         let digest = try Maintenance.hash(url)
         let source = try VerifiedStream.requested()
         let viewer = CommandLine.arguments.contains("--viewer") ? PDFView(frame:NSRect(x:0,y:0,width:768,height:900)) : nil
+        let isolated = CommandLine.arguments.contains("--raw-reader")
+        try check(!isolated || viewer != nil,"Use --viewer for paired raw checks")
         let reuse = CommandLine.arguments.contains("--reuse-document")
         try check(!reuse || viewer != nil,"Document reuse requires PDFView")
         let session = reuse ? PDFDocument(url:url) : nil
@@ -181,6 +201,7 @@ import Vision
             var anchors: [String:Int] = [:]
             var rawHits = 0, moved = 0
             var bindings = Set<String>()
+            var requests = [Int:[RawAudit.Quote]]()
             var displayed = 0, redirected = 0
             var section = "Body"
             let pages = Array(0..<doc.pageCount)
@@ -219,6 +240,7 @@ import Vision
                         saved[n] = (raw,entries)
                     }
                     for span in spans {
+                        if isolated { requests[n,default:[]].append(.init(text:span.text,rect:span.rect)) }
                         try check(raw.substring(with:span.range).utf16.elementsEqual(span.text.utf16) &&
                                   page.selection(for:span.range)?.bounds(for:page).intersects(span.rect)==true,
                                   "Invalid source after reopening")
@@ -269,6 +291,15 @@ import Vision
             }
             if audit {
                 print("METRIC raw",order,rawHits,"of",baseline.count)
+                if isolated, let source {
+                    let indices = requests.keys.sorted()
+                    let route = order == "direct" ? indices.filter { $0.isMultiple(of:2) } + indices.filter { !$0.isMultiple(of:2) }
+                        : (order == "reverse" ? indices.reversed() : indices)
+                    let keys = try RawAudit.read(url,source:source,quotes:requests,order:route,count:doc.pageCount)
+                    print("METRIC isolated",order,keys.intersection(baseline).count,"of",baseline.count)
+                    for key in baseline.subtracting(keys).sorted() { print("ISOLATED MISS",key.dropFirst(digest.count)) }
+                    if keys != baseline { rawFailures.append("isolated "+order) }
+                }
                 if source != nil {
                     print("METRIC archive",order,bindings.intersection(baseline).count,"of",baseline.count)
                     if bindings != baseline { bindingFailures.append(order) }

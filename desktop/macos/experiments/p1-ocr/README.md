@@ -623,3 +623,60 @@ pinned original PDFs, independently of OCR and proposal files. It checks
 printed characters, not positioning spaces; inspect the printed page for
 spacing. It is not a second human annotation. Do not use this adjusted
 score as an independent holdout or as evidence of scanned-page accuracy.
+
+## Isolated raw reads and optical table evidence
+
+Run from `desktop/macos` with the variables above. Keep the frozen
+anchors, archive, wrapped and modern checkpoints and existing grid
+predictions. Use the macOS Vision runtime, Tesseract English, Poppler
+and the local word list. The sample build compiles two independent
+helpers into `$E`. To compare an optimized host, repeat the harness
+compile from the build script with `-O` and a separate output path,
+leaving the helper build settings unchanged.
+
+```sh
+bash build-paper-checks.sh --samples
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/raw_controls.py" "$F" "$A"
+"$P" --order-check "$F" --verify-anchors --source-archive "$A" --viewer --raw-reader --no-stream-retry
+"$P" --order-check "$F" --verify-anchors --source-archive "$A" --viewer --raw-reader --no-stream-retry --reuse-document
+"$P" --corpus --verify-anchors --source-archive "$A" --raw-reader
+```
+
+The paired commands **must still fail** for missing in-process keys.
+Read `METRIC isolated` separately. Do not refresh the baseline. The
+worker gets only a PDF path, digest, page order, literals and rectangles.
+It returns the page string and unique offsets with at least 90% mutual
+area overlap. The parent checks the archived single-line pins on the
+same native string, committing all or none of a page. It may retry
+eight disputed pages with a fixed first-page warm-up, then traverse the
+document forward and backward. No stored offsets are returned in place
+of live ones. The corpus trial routes only the archive-matching PDF
+through this experiment. Keep the AppKit and isolated results separate.
+
+```sh
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/stage_rasters.py" --all-tables
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/raster_review.py"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/neighbor_bands.py" --all-tables
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/neighbor_gate.py" --check
+"$PY" -B -m unittest discover -s "$S" -p 'test_*.py'
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/structure_gate.py" --modern --check
+```
+
+Staging checks PDF hashes and pins the 2x render to the original page
+fingerprint. The wrapped-cell retry reads only image evidence, previous
+shape and page OCR. It preserves existing positions. Uncorrected Vision
+and Tesseract read crops of remaining lines. Ratio spacing and punctuation
+require additional optical evidence; incomplete repeated rows stay out.
+Display joins are not raw text addresses. Check the frozen and adjusted
+scores separately in `$E/raster-checkpoint.json`.
+
+The neighbor pass takes OCR tokens from predicted grids before scoring.
+It requires consistent component boxes on both rasters, corroborated
+local text and one reciprocal neighbor with a clear corridor. Unconfirmed
+intervening proposals can veto a link. The scorer replays geometry,
+source spans and support, deduplicates overlapping proposals and checks
+against the frozen filtered and unfiltered comparators. Inspect all
+matches per ID in `$E/neighbor-checkpoint.json`, including earlier cell
+warnings and alternate positions. A matching pair is evidence for
+local adjacency only. The final strict structure check is still expected
+to fail; its whole-grid requirements are unchanged.
