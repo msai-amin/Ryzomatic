@@ -98,10 +98,10 @@ def digits(image):
     return reads
 
 
-def recognize(path):
+def recognize(path, detector=reconstruct):
     image = Image.open(path).convert("L")
     ink = inkmap(image)
-    grids = list(reconstruct(image))
+    grids = list(detector(image))
     cells = []
     for g, grid in enumerate(grids):
         for i, row in enumerate(grid["rows"]):

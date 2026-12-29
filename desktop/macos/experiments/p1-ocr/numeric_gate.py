@@ -44,10 +44,10 @@ def validated(paper, previous=None):
     return validate_trial(png, trial)
 
 
-def validate_trial(png, trial):
+def validate_trial(png, trial, detector=reconstruct):
     image = Image.open(png).convert("L")
     ink = inkmap(image)
-    grids = list(reconstruct(image))
+    grids = list(detector(image))
     if (trial["raster"] != hashlib.sha256(png.read_bytes()).hexdigest()
             or trial["grids"] != [dict(g, edges=list(g["edges"])) for g in grids]
             or not trial["review_only"]):

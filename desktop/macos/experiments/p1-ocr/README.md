@@ -840,3 +840,42 @@ high-confidence read. These transformations are not independent
 sources. No column statistics, inferred zeros or reference geometry
 enter the recognizer. Simulated fades are paired diagnostics only,
 not additional documents.
+
+## Paired rows and pixelated digits
+
+Keep the seven original and restoration controls, including the output
+of `restore_gate.py --run`. New sources are separate works from those
+controls. The [paired reference](paired-holdout.json) uses zero-based
+pair starts and printed dashes, never inferred zeros. Treat these two
+documents as seen for future development.
+
+```sh
+curl -fsSL "$NIST/39/jresv39n5p419_A1b.pdf" -o "$E/jresv39n5p419_A1b.pdf"
+curl -fsSL "$NIST/12/jresv12n3p391_A2b.pdf" -o "$E/jresv12n3p391_A2b.pdf"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/paired_gate.py" --stage
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/paired_gate.py" --run --check
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/paired_gate.py" --check
+"$PY" -B -m unittest discover -s "$S" -p 'test_*.py'
+```
+
+Run checks separately. Both strict checks **exit 1** with incomplete
+coverage. `--run` uses the earlier frozen evidence on the seven controls,
+reruns the baseline on the two new scans and their pixelated versions,
+and runs the new candidate on all inputs. Without `--run` the check
+reconstructs geometry and replays stored observations without OCR.
+See `$E/paired/checkpoint.json` and the per-page evidence files.
+
+The fallback can run only when the earlier restoration path has no
+cells. It considers measured columns, groups local baselines, checks
+for an outside brace spanning each pair and requires a repeated pitch.
+Short dashed leaders provide positive evidence of empty positions.
+The gate scores whole pairs against the original page coordinates,
+not just matching values, and counts exact transcription separately.
+
+The pixel retry never replaces a supported number. It checks the
+original decimal mark and two whole readings before separately reading
+the digit groups with inserted spacing. Cuts depend on ink width and
+height, not the predicted word length. Contradictory confident digit
+readings veto a retry. The simulated pixel test uses area downsampling
+to 40%, global Otsu thresholding and nearest-neighbor enlargement. It
+must not be pooled with real scans.

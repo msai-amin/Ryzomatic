@@ -11,6 +11,65 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Paired rows and pixelated digits
+
+**Hold integration.** The new detector located all 11 viscosity pairs,
+but neither engine combination verified a complete value there. On the
+two new papers the candidate matched the previous exact score, with no
+demonstrated gain on unseen documents. No shipping code, indexing,
+model, P0 or packaging change.
+[Reproduction](experiments/p1-ocr/README.md#paired-rows-and-pixelated-digits).
+
+| Real scans | Number regions | Previous exact | Current exact | Pairs located / exact / total |
+| --- | ---: | ---: | ---: | ---: |
+| Original three controls | 205/205 | 205 | 205 | n/a |
+| Aluminum | 16/16 scorable | 3 | 5 | n/a |
+| Heat-resisting alloys | 58/58 | 50 | 50 | n/a |
+| Viscosity | 46/46 | 0 | 0 | 11 / 0 / 11 |
+| Nickel | 76/76 | 39 | 40 | n/a |
+| [Copper, p. 2](https://nvlpubs.nist.gov/nistpubs/jres/39/jresv39n5p419_A1b.pdf#page=2) (new) | 21/22 | 4 | 4 | 2 / 0 / 3 |
+| [Bearing bronzes, p. 5](https://nvlpubs.nist.gov/nistpubs/jres/12/jresv12n3p391_A2b.pdf#page=5) (new) | 162/162 | 150 | 150 | 6 / 3 / 6 |
+
+**Controls.** Viscosity previously had zero located values. The
+fallback recovered the 22 lines, leaving all 20 dash positions empty,
+on both the scan and its faded copy. It requires sustained brace ink,
+repeated spacing and evidence for each sparse row. Placement is not
+transcription. A separate digit-spacing retry recovered aluminum 24.4
+and 23.4 (row 9 column 3 and row 10 column 2), and nickel 14.5 (row 6
+column 5). There were no lost exact values, no supported numbers on
+dashes or uncertain positions, and no wrong supported values inside
+the reviewed blocks. The 18 uncertain aluminum labels and one spurious
+dash region are unchanged. Faded controls retained 202/205 on the first
+three pages, 0/16 aluminum, 36/58 alloys and 0/46 viscosity; nickel
+improved from 28/76 to 29/76.
+
+**New documents.** The two additional NIST papers are distinct works
+with visual transcriptions frozen before inference, not second-human
+labels. No page cuts or reference strings entered recognition. The
+184 values include 154 exact and 30 missing; all 28 dashes stayed
+empty. The missed copper region was 17.5. Pair placement requires every
+number region and empty position in two consecutive rows with consistent
+grid offsets. It does not establish that the system read the parent
+sample label. The new pages used the original grids, so they do not
+independently validate the narrow brace fallback. A final extra veto
+for contradictory first-pass digit groups changed no replay outcome.
+
+**Severe degradation.** Reducing each new page to 40% linear size,
+binarizing and enlarging to the original dimensions left only 18/184
+regions and 1/184 verified values, unchanged versus the previous
+method. These are paired stress tests, not additional papers. Recovering
+the grid at low resolution and verifying ambiguous digits on separate
+brace-grouped scans remain open.
+
+**Regression checks.** 120 evaluator and 145 desktop tests passed.
+Both ordinary PDFView builds retained 173/173 raw anchors in each
+opening order. Standalone markers 11/11 and 5/5, exact LaTeX 84/527
+and 10/57, borderless cells 107/111 frozen and 111/111 reviewed,
+placement 48/52 endpoints, 25/27 pairs and 22/26 unique references,
+four context checks and ten book scans (24/1,483 word edits) were
+unchanged. Strict structure, placement, numeric, restoration and paired
+gates still exit 1. No P0 or full 100-paper rerun.
+
 ### Low-resolution decimals and scan restoration
 
 **Hold integration.** Three additional exact readings on the coarse

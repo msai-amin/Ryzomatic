@@ -51,15 +51,15 @@ def shadow(gray):
     return (paper-(255.-blur.astype(np.float32))*.18).round().astype(np.uint8)
 
 
-def source(paper, fresh, previous):
+def source(paper, fresh, previous, directory=FRESH):
     name = Path(paper["source"]).name
     if not fresh:
         baseline, _ = validated(paper,previous)
         return ROOT/"physical/.build/930/p1-eval/input/natural"/(name+".png"), baseline
-    page = FRESH/"p1-eval/input/natural"/(name+".json")
+    page = directory/"p1-eval/input/natural"/(name+".json")
     scan, _ = load_page(page)
     if (digest(ROOT/name) != paper["sha256"]
-            or digest(FRESH/"independent/natural"/name) != scan["digest"]):
+            or digest(directory/"independent/natural"/name) != scan["digest"]):
         raise ValueError("Changed holdout scan")
     return page.with_suffix(".png"), None
 
@@ -72,14 +72,14 @@ def derived(path, array, run):
     return path
 
 
-def evaluate(png, baseline, simulate, run):
+def restored(png, baseline, simulate, run, out=OUT):
     # Inference never receives a reference or expected position. Page-wide
     # normalization can only run if there is no original detected block.
     prefix = ("fade-" if simulate else "scan-")+png.stem
-    record = OUT/(prefix+".json")
+    record = out/(prefix+".json")
     if simulate:
         gray = np.asarray(Image.open(png).convert("L"))
-        png = derived(OUT/(prefix+".png"), shadow(gray), run)
+        png = derived(out/(prefix+".png"), shadow(gray), run)
         baseline = None
     if run:
         before = baseline or recognize(png)
@@ -93,7 +93,7 @@ def evaluate(png, baseline, simulate, run):
     if not before["grids"]:
         flat = flatten(np.asarray(Image.open(png).convert("L")))
         if flat is not None:
-            png = derived(OUT/(prefix+"-flat.png"),flat,run)
+            png = derived(out/(prefix+"-flat.png"),flat,run)
             if run:
                 trial["flat"] = recognize(png)
             elif "flat" not in trial:
@@ -112,7 +112,11 @@ def evaluate(png, baseline, simulate, run):
     _, size = validate_trial(png,candidate)
     gray = np.asarray(Image.open(png).convert("L"))
     cells = replay(gray,candidate,trial["attempts"])
-    return size, before["cells"], cells
+    return size, before["cells"], cells, png, trial["attempts"]
+
+
+def evaluate(png, baseline, simulate, run):
+    return restored(png,baseline,simulate,run)[:3]
 
 
 def compare(paper, size, before, cells):
