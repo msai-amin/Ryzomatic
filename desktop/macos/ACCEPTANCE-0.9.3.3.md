@@ -11,6 +11,69 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Digit verification and paired transcription
+
+**Hold integration.** Two of 46 viscosity measurements passed the
+optical checks. All 11 pairs were located but none was transcribed
+completely. The old paired and pixelated pages are now development
+controls. No new blind physical-document score is claimed. The two
+experimental readers and their weights are not in the app or DMGs.
+[Reproduction](experiments/p1-ocr/README.md#digit-verification-and-paired-transcription).
+
+| Reviewed block | Previous exact | Now exact | Fully transcribed pairs |
+| --- | ---: | ---: | ---: |
+| Original three pages | 205/205 | 205/205 | n/a |
+| Aluminum | 5/16 | 5/16 | n/a |
+| Heat-resisting alloys | 50/58 | 50/58 | n/a |
+| Viscosity | 0/46 | 2/46 | 0/11 |
+| Nickel | 40/76 | 41/76 | n/a |
+| Copper | 4/22 | 20/22 | 1/3 |
+| Bearing bronzes | 150/162 | 150/162 | 3/6 |
+| **Nine real pages** | **454/585** | **473/585** | **4/20** |
+| Faded copies of first seven | 267/401 | 271/401 | 0/11 |
+| Pixelated copies of last two | 1/184 | 28/184 | 0/9 |
+
+**Viscosity audit.** The original low-resolution image, not the
+clearer reference edition, supplied all OCR evidence. In Table 24
+the first line reader proposed 43 values (19 exact, 24 wrong).
+The whole-line and split-group checks together left ten proposals,
+including two wrong ones. Model agreement alone is unsafe. The
+independent checks retained 2199.037 at row 1, column 1 and 2401.147
+at row 5, column 3. Of 44 withheld values, 33 had conflicting or
+weak probe readings, three lacked a stable point, four had original
+punctuation or numeric conflicts and four lacked unambiguous optical
+confirmation. The audit file records all 46 decisions. The two
+verified values are bottle masses, not measured viscosity.
+
+**Placement and evidence.** Tracking local rules resolved the missing
+copper position and recovered clipped digits. Actual and pixelated
+copper/bronze blocks each had 184/184 regions and 9/9 placed pairs,
+up from 183 and 18 regions respectively. All 28 verified pixelated
+values were on bronze. Regional counts are not transcriptions.
+No prior exact value was lost and no incorrect, uncertain or dash
+position was accepted within the reviewed blocks. This says nothing
+about unreviewed regions. Both models use synthetic labels only, but
+share rendering assumptions and can make the same mistake.
+
+**Negative controls.** The initial New York fixture was invalid: its
+sign glyphs were empty and 16 nominally signed samples were accepted.
+The replacement checks glyph availability and identifies signs lost in
+resampling. Two Cochin commas were then initially mistaken for periods.
+Rejecting a tail below both digit baselines at two contrast cuts fixed
+both without losing document gains. Final two-seed results: 4/32 then
+6/32 exact Cochin decimals, 0/32 then 0/32 Athelas decimals; zero false
+accepts across 512 non-targets including three erased signs. Athelas
+still fails the nonzero coverage gate. These are not physical scans.
+
+**Regression checks.** 129 evaluator and 145 desktop tests passed.
+Ordinary PDFView retained 173/173 raw offsets in three opening orders
+on both builds. Standalone markers were 11/11 and 5/5, exact LaTeX
+84/527 and 10/57, borderless cells 107/111 frozen and 111/111 reviewed,
+and book scans 22/1,483 word edits. All four contextual checks passed.
+Placement remains 48/52 endpoints, 25/27 pairs and 22/26 unique references.
+Strict structure, placement, numeric, restoration, paired, digit and
+type-control checks still exit 1. No P0 or full 100-paper rerun.
+
 ### Paired rows and pixelated digits
 
 **Hold integration.** The new detector located all 11 viscosity pairs,

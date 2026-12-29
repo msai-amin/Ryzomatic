@@ -80,7 +80,7 @@ def stripes(ink, left, right, top, end):
         yield [left+3+cols[0][0], top+y, left+3+cols[-1][1], top+b]
 
 
-def aligned_rows(columns):
+def aligned_rows(columns, minimum=3):
     # Use local baselines rather than a single flat cut across the page.
     # Any competing cell in the same band vetoes that entire band.
     marks = sorted(((b+y)/2, j, [x,y,r,b]) for j,col in enumerate(columns) for x,y,r,b in col)
@@ -97,7 +97,7 @@ def aligned_rows(columns):
     rows = []
     for band in bands:
         cells = {col: box for _,col,box in band}
-        if len(cells) != len(band) or len(cells) < 3:
+        if len(cells) != len(band) or len(cells) < minimum:
             continue
         rows.append([cells.get(j) for j in range(len(columns))])
     return rows

@@ -102,22 +102,11 @@ def score(paper, size, before, cells):
     return report
 
 
-def main():
-    cli = argparse.ArgumentParser()
-    cli.add_argument("--stage",action="store_true")
-    cli.add_argument("--run",action="store_true")
-    cli.add_argument("--check",action="store_true")
-    args = cli.parse_args()
+def pages(run=False):
     original,seen,fresh = split()
-    PAIRS.mkdir(exist_ok=True)
-    if args.stage:
-        for paper in fresh:
-            stage(paper,PAIRS)
-        return
     previous = json.loads((ROOT/"physical-checkpoint.json").read_bytes())["pages"]
     if len(previous) != 2:
         raise ValueError("Missing original comparators")
-    reports = []
     for i,paper in enumerate(original+seen+fresh):
         new = paper in fresh
         directory = PAIRS/".build/930" if new else FRESH
@@ -126,23 +115,39 @@ def main():
             png = path
             if mode == "pixel":
                 gray = np.asarray(Image.open(path).convert("L"))
-                png = derived(PAIRS/("pixel-"+path.name),pixelate(gray),args.run)
+                png = derived(PAIRS/("pixel-"+path.name),pixelate(gray),run)
             if new:
-                data = restored(png,None,False,args.run,PAIRS)
+                data = restored(png,None,False,run,PAIRS)
             else:
                 data = restored(png,baseline,mode=="fade",False)
             size,_,before,raster,attempts = data
             record = PAIRS/(mode+"-"+path.stem+"-evidence.json")
-            cells = candidate(raster,before,attempts,record,args.run)
-            result = score(paper,size,before,cells)
-            result.update(source=paper["sha256"],mode=mode,fresh=new)
-            reports.append(result)
-            pairs = result["pairs"]
-            print(path.stem,mode,"regions",result["regions"],"/",result["values"],
-                  "exact",result["previous"]["correct"],"->",result["counts"],
-                  "pairs",sum(p["placed"] for p in pairs),sum(p["exact"] for p in pairs),len(pairs),
-                  "offsets",len(result["offsets"]),"lost",result["lost"],
-                  "unverifiable",result["unverifiable"],flush=True)
+            cells = candidate(raster,before,attempts,record,run)
+            yield paper,mode,new,raster,size,before,cells
+
+
+def main():
+    cli = argparse.ArgumentParser()
+    cli.add_argument("--stage",action="store_true")
+    cli.add_argument("--run",action="store_true")
+    cli.add_argument("--check",action="store_true")
+    args = cli.parse_args()
+    PAIRS.mkdir(exist_ok=True)
+    if args.stage:
+        for paper in split()[2]:
+            stage(paper,PAIRS)
+        return
+    reports = []
+    for paper,mode,new,raster,size,before,cells in pages(args.run):
+        result = score(paper,size,before,cells)
+        result.update(source=paper["sha256"],mode=mode,fresh=new)
+        reports.append(result)
+        pairs = result["pairs"]
+        print(raster.stem,mode,"regions",result["regions"],"/",result["values"],
+              "exact",result["previous"]["correct"],"->",result["counts"],
+              "pairs",sum(p["placed"] for p in pairs),sum(p["exact"] for p in pairs),len(pairs),
+              "offsets",len(result["offsets"]),"lost",result["lost"],
+              "unverifiable",result["unverifiable"],flush=True)
     blocked = any(r["blocked"] for r in reports)
     (PAIRS/"checkpoint.json").write_text(json.dumps(
         dict(pages=reports,review_only=True,blocked=blocked),indent=2,allow_nan=False)+"\n")

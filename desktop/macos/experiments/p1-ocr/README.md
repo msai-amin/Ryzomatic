@@ -879,3 +879,53 @@ height, not the predicted word length. Contradictory confident digit
 readings veto a retry. The simulated pixel test uses area downsampling
 to 40%, global Otsu thresholding and nearest-neighbor enlargement. It
 must not be pooled with real scans.
+
+## Digit verification and paired transcription
+
+Keep the previous nine scans and all their paired-gate artifacts. Run
+from the macOS project directory. Use the existing Python 3.12 evaluator
+and the system fonts listed in `synthetic_digits.py` and
+`digit_controls.py`. Only the first command needs network access.
+The dependency directory, weights and artifacts are local to the ignored
+build tree, not runtime resources. Do not enable these readers in either
+edition.
+
+```sh
+uv pip install --python "$PY" --target "$E/decoder-deps" --only-binary :all: torch==2.8.0
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/synthetic_digits.py" groups
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/synthetic_digits.py" lines
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/digit_gate.py" --run --check
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/digit_controls.py"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/digit_gate.py" --check
+"$PY" -B -m unittest discover -s "$S" -p 'test_*.py'
+```
+
+Run checks separately. Both digit checks and the font control currently
+**exit 1**. Training uses random strings in eight fonts with blur,
+resampling and binary thresholds, not the evaluation documents. The
+digit group reader and the whole-line reader have separate seeds,
+training examples and architectures. Neither reads reference labels or
+supplied cell positions. Model scores are not calibrated probabilities.
+Replays require the same weight hashes and raster bytes. Retraining on
+different hardware can change the weights; regenerate the evidence with
+`--run` after any retraining. The reproduction run used MPS for training
+and CPU for inference.
+
+Only unsupported positions are eligible. The candidate follows local
+rules, reassembles long broken tracks on bitonal pages, checks the
+decimal in the source crop, and compares the complete line with both
+digit groups. Conflicting original numbers or signs veto a retry. A
+truncated prefix is exempt only if the original crop clipped the right
+edge and the point is at the same physical location. A rule recognized
+as a separate bar token must be outside the corrected crop. Tesseract
+must confirm both groups. If it abstains without a conflicting vote,
+both Vision views must instead confirm each group with all model scores
+at least .95. Mark tails below both baselines are withheld.
+
+See `$E/digit-probes/checkpoint.json`, per-scan evidence, and
+`$E/digit-probes/V48.N01.A01-audit.md` for the 46 individual decisions.
+The second invocation without `--run` recomputes geometry and decisions
+from stored predictions; it does not rerun the models or optical engines.
+The separate `type-controls.json` records the two unused fonts and
+random seeds, including erased signs. A font with no correct positive
+examples fails even if every non-target was withheld.
