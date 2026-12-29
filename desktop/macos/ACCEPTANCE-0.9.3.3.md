@@ -11,6 +11,63 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Low-resolution decimals and scan restoration
+
+**Hold integration.** Three additional exact readings on the coarse
+aluminum scan and one on a fresh document. The recognizer still missed
+91/180 values on the three new papers, including an entire table.
+No app, index, P0, model or packaging change.
+[Reproduction](experiments/p1-ocr/README.md#low-resolution-decimals-and-scan-restoration).
+
+| Physical page | Before | With retry | Simulated fade with retry |
+| --- | ---: | ---: | ---: |
+| Original three development pages | 205/205 | 205/205 | 202/205 |
+| Aluminum, now development | 0/16 | 3/16 | 0/16 |
+| [Heat-resisting alloys, p. 13](https://nvlpubs.nist.gov/nistpubs/jres/7/jresv7n6p1031_A2b.pdf#page=13) | 49/58 | 50/58 | 36/58 |
+| [Viscosity, p. 25](https://nvlpubs.nist.gov/nistpubs/jres/048/1/V48.N01.A01.pdf#page=25) | 0/46 | 0/46 | 0/46 |
+| [Nickel alloys, p. 2](https://nvlpubs.nist.gov/nistpubs/jres/58/jresv58n2p89_A1b.pdf#page=2) | 39/76 | 39/76 | 28/76 |
+| **New documents only** | **88/180** | **89/180** | **64/180** |
+
+**Evidence.** On the aluminum block the recovered positions are row 8,
+columns 3 and 5 (24.4 and 25.4), and row 9, column 5 (25.4). A match
+requires a stable original mark in two contrast cuts, two restored
+full readings and independent Tesseract confirmation of both digit
+groups. No number was accepted on any of the 18 uncertain aluminum
+positions or on a dash. One dash still has a spurious region. No
+previously correct position was lost, and no supported value was wrong
+inside the reviewed blocks. This says nothing about unreviewed cells.
+
+**Document split.** The last three papers are separate works, not
+different pages of a training document. Visual references were frozen
+before inference. For viscosity the
+[clearer archival copy](https://nvlpubs.nist.gov/nistpubs/jres/048/jresv48n1p1_A1b.pdf#page=25)
+was used to read the reference only. It counts as the same work. These
+are visual transcriptions, not independent second-human annotations.
+The first two new papers scored 50/104 on first exposure and again
+after tightening the veto on conflicting original text. Nickel was
+held back until that change. All 45 new dash positions stayed empty.
+This is a small, single-archive test, not cross-archive validation.
+
+**Restoration limits.** The last column uses the same pages with
+simulated uneven illumination, reduced contrast and blur. The baseline
+had zero exact hits on these variants. A page without a detected grid
+can retry after background correction. This does not repair an
+incomplete grid. On the real viscosity scan, the rules were visible
+but braces joined paired rows in the first column and many second
+rows contained just one number. No three-column grid survived.
+The next priority is to reconstruct paired rows with explicit holes
+and revalidate on another unseen paper, without supplying cell cuts.
+
+**Retest.** 113 evaluator and 145 desktop tests passed. Both ordinary
+PDFView builds matched 173/173 raw offsets in all three orders. Retained
+11/11 and 5/5 standalone markers, 84/527 and 10/57 exact LaTeX, 161/293
+neighbor references, 107/111 frozen and 111/111 reviewed borderless
+cells, and 24/1,483 word edits on ten book scans. All four contextual
+checks passed, but original placement is still 48/52 endpoints, 25/27
+pairs and 22/26 unique references. Strict placement, structure,
+baseline numeric and restoration gates still exit 1. Offline replay
+reproduced the restoration results. No full 100-paper or P0 rerun.
+
 ### Scientific grids and reference context
 
 **Hold integration.** The automatic numeric-block candidate recovered

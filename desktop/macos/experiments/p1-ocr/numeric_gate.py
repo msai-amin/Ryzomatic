@@ -41,6 +41,10 @@ def validated(paper, previous=None):
         raise ValueError("Changed source or image-only input")
     trial = json.loads((ROOT/"numeric"/path.name).read_bytes())
     png = path.with_suffix(".png")
+    return validate_trial(png, trial)
+
+
+def validate_trial(png, trial):
     image = Image.open(png).convert("L")
     ink = inkmap(image)
     grids = list(reconstruct(image))

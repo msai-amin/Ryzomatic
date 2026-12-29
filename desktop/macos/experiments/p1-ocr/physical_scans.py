@@ -16,12 +16,11 @@ from predict import Tables
 from raster_review import line_text, vision
 
 
-def stage(paper):
+def stage(paper, out=ROOT/"physical"):
     source = ROOT/Path(paper["source"]).name
     if hashlib.sha256(source.read_bytes()).hexdigest() != paper["sha256"]:
         raise ValueError("Changed archive scan")
     n = paper["page"]
-    out = ROOT/"physical"
     folder = out/".build/930/independent/natural"
     folder.mkdir(parents=True, exist_ok=True)
     pdf = folder/source.name

@@ -798,3 +798,45 @@ possible locations and the need for context. A successful review means
 the conditions were enforced, not that the four raw references became
 four automatically indexable whole-cell pairs. The original placement
 check must still fail without the context.
+
+## Low-resolution decimals and scan restoration
+
+Keep the four original image-only exports, source PDFs, physical
+checkpoint and numeric predictions above. Use a separate directory
+for the new scans. Only the downloads require network access.
+
+```sh
+curl -fsSL "$NIST/7/jresv7n6p1031_A2b.pdf" -o "$E/jresv7n6p1031_A2b.pdf"
+curl -fsSL "$NIST/048/1/V48.N01.A01.pdf" -o "$E/V48.N01.A01.pdf"
+curl -fsSL "$NIST/58/jresv58n2p89_A1b.pdf" -o "$E/jresv58n2p89_A1b.pdf"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/restore_gate.py" --stage
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/restore_gate.py" --run --check
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/restore_gate.py" --check
+"$PY" -B -m unittest discover -s "$S" -p 'test_*.py'
+```
+
+Run checks separately. Both strict restoration checks **exit 1**
+until all reviewed blocks pass. Staging uses only the main source
+from each [frozen record](restore-holdout.json), never the clearer
+transcription copy. The first four papers are development controls.
+The three added papers must now be treated as seen for future tuning.
+PDF hashes guard against identical files; check titles and alternate
+editions manually before adding a new document.
+
+`--run` saves the complete before/after evidence under
+`$E/restoration`. Without it the gate regenerates the fade and
+background correction in memory, checks raster identity and grid
+geometry, and replays decisions from stored optical readings. It does
+not rerun either OCR engine. See `checkpoint.json` for individual
+slots, gains, losses, ambiguous positions, and grid offsets.
+
+Only a page with no grid can be retried after illumination correction.
+For an unsupported decimal, require a separate baseline component
+at both contrast cuts before smoothing or thinning. The two restored
+Vision views must agree and original high-confidence contradictions
+veto the retry. Tesseract reads the digits on each side independently;
+each side needs at least one high-confidence read and no conflicting
+high-confidence read. These transformations are not independent
+sources. No column statistics, inferred zeros or reference geometry
+enter the recognizer. Simulated fades are paired diagnostics only,
+not additional documents.
