@@ -11,6 +11,97 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Continued tables and scientific equations
+
+Structured preparation links adjacent pages of the same document with
+one matching numbered table caption per page and a printed continuation
+marker. The original page JSON, CSV, text and Markdown remain page-local.
+`Document.md` links to `table-pages-START-END.md` and the matching JSON
+records the digest, printed page labels, one-based file pages, captions
+and available grids. A single CSV and combined Markdown table require
+matching unique headers, compatible relative column centers, row labels
+and no ambiguous merged cells. The first two CSV columns give the file
+page and UTF-16 start of that row's label in the original page text or
+OCR transcript. The printed continuation alone never licenses a row join.
+Unnumbered continuations and pages with competing captions are skipped.
+
+The native fixture checks a three-page join with repeated values, empty
+cells, a single header and per-row offsets. Different documents, page
+gaps, changes in table number and changes in schema cannot combine.
+In the scanned vapor paper, file pages 9-10 both refer to Table 2 but
+the substances and columns change. The captions linked; the dense
+grids could not be reconstructed and no combined CSV was inferred.
+
+PDF Studio shows equation candidates with source navigation and PNG
+export. The page JSON contains the literal span, number when identified,
+optional separate marker, crop bounds and any alternative OCR reading.
+The batch output also includes `page-N-equation-I.png`. No mathematical
+expression is executed. Native recognition uses physical text runs;
+scanned pages use Vision observations. Aligned adjacent numbers near an
+identified formula can yield **image-only** leads. These are not text.
+The first 16 scanned candidates are eligible for a second cropped read.
+The three native test equations matched exactly. On the generated scan
+the primary read substituted uppercase X for lowercase x. The second
+read recovered the lowercase variable. Both readings remain visible;
+the stored quote is not silently corrected. This is not a LaTeX parser
+or a guarantee of case, exponent, fraction or operator fidelity.
+
+### Scientific scan checks
+
+Visually selected two printed text anchors per page and annotated the
+numbers and vertical positions of displayed equations before OCR.
+The sample is small, manually annotated here, not independently
+double-labeled. Rendered each page to an image-only PDF, checked that
+the old text layer was absent, ran local Vision, and separately scored
+the text anchors in reopened searchable copies. Source digests were
+checked before and after. Use the PDFs below under `.build/930/science/`
+with the same volume subdirectories and filenames as the archive:
+
+| Split | NIST archive PDF | File pages |
+| --- | --- | --- |
+| Development | [Water and steam](https://nvlpubs.nist.gov/nistpubs/jres/5/jresv5n2p481_A2b.pdf) | 1, 3, 5, 21 |
+| Development | [Saturated vapors](https://nvlpubs.nist.gov/nistpubs/jres/11/jresv11n5p691_A2b.pdf) | 1, 4, 9, 10 |
+| Holdout | [Prism refractometry](https://nvlpubs.nist.gov/nistpubs/jres/14/jresv14n4p393_A1b.pdf) | 1, 2, 3, 13 |
+| Holdout | [Optical glass](https://nvlpubs.nist.gov/nistpubs/jres/32/jresv32n1p39_A1b.pdf) | 1, 3, 4, 5 |
+
+After `bash build-paper-checks.sh --samples`, run `.build/930/paper`
+with `--science --dev` then `--science`. New gates per split: >=90%
+normalized text anchors, >=80% numbered equation location recall,
+>=90% numbered location precision. Require the printed number and center
+within 17 units of its annotated position on a 940-unit-high page.
+Require every extracted equation span to match its transcript and fall
+on the page. The tests count image-only locations separately.
+
+| Eight pages per split | Text anchors | Numbered locations | False numbers | Image only |
+| --- | ---: | ---: | ---: | ---: |
+| Development | 15/16 | 11/11 | 0 | 4 |
+| Holdout | 16/16 | 4/5 | 0 | 0 |
+
+The development miss was the printed page number 691. The holdout
+miss was equation (2) on file page 3 of the optical glass paper.
+Location accuracy is not transcription accuracy. No claim is made
+about unnumbered-equation precision or scientific table recall.
+
+The optimized ARM64 build, full native suite (`--science-ui`) and all
+145 Python 933 tests passed. Historical holdout errors stayed at
+47/4,281 by default and 46/4,281 with shadow correction.
+
+The final `--corpus --verify-anchors` run located all 24,468 baseline
+offsets and 3,883 additional equation/marker spans. All 713 candidate
+tables were exported, with zero placement warnings. The 3,883 spans
+measure traceability, not the number of correct formulas.
+
+**Repeatability caveat:** two earlier runs missed the strict raw-offset
+gate on `1807.06212.pdf`, including one with 24,463/24,468 exact matches.
+The input digest was unchanged. An isolated comparison of fbe981d and
+this change in sequential, reverse and direct page order found the same
+173 literal quotes and boxes on every run, but variable UTF-16 positions
+on both revisions. Do not treat the final exact run as proof of stable
+offsets. Reproduce the independent identity check with
+`.build/930/paper --order-check .build/927/papers/1807.06212.pdf`.
+It compares literal UTF-16 units and page coordinates rounded to 0.01
+point, including multiplicity. It does not relax the offset gate.
+
 ### Complex tables and real scans
 
 **Passed this P1 checkpoint.** Unequal metric groups must start with the

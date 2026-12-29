@@ -1,5 +1,89 @@
 import PDFKit
 
+// Keep page-local evidence intact. A printed continuation can refer to a new
+// subtable, so linking captions and combining rows are separate decisions.
+struct PaperTableSeries: Encodable {
+    struct Part: Encodable {
+        let page: Int
+        let label: String
+        let caption: PaperTableCaption
+        let grid: PaperGrid?
+
+        init?(_ sheet: PaperPage) {
+            guard let titles = sheet.tableCaptions, titles.count == 1 else { return nil }
+            page = sheet.number+1
+            label = sheet.label
+            caption = titles[0]
+            if sheet.tables.count == 1, let table = sheet.tables.first,
+               let top = table.rows.first?.first ?? nil,
+               top.rect.midY < titles[0].source.rect.midY,
+               titles[0].source.rect.midY-top.rect.midY < max(95,top.rect.height*6) {
+                grid = table
+            } else { grid = nil }
+        }
+    }
+
+    let digest: String
+    var parts: [Part]
+    var canCombine: Bool {
+        guard parts.count >= 2, let first = parts.first?.grid,
+              Set(first.header).count == first.header.count else { return false }
+        let centers = first.rows[0].compactMap { $0?.rect.midX }
+        guard let left = centers.first, let right = centers.last, right > left else { return false }
+        for part in parts {
+            guard let grid = part.grid, grid.header == first.header,
+                  grid.merged == nil, grid.rows.dropFirst().allSatisfy({ $0[0] != nil }) else { return false }
+            let positions = grid.rows[0].compactMap { $0?.rect.midX }
+            guard let start = positions.first, let end = positions.last, end > start,
+                  centers.count == positions.count,
+                  zip(centers,positions).allSatisfy({ abs(($0-left)/(right-left)-($1-start)/(end-start)) < 0.04 })
+            else { return false }
+        }
+        return true
+    }
+
+    mutating func append(_ part: Part, digest: String) -> Bool {
+        guard let previous = parts.last, self.digest == digest, part.page == previous.page+1,
+              part.caption.key == previous.caption.key, part.caption.continuation != nil else { return false }
+        parts.append(part)
+        return true
+    }
+
+    func write(in folder: URL) throws -> String? {
+        guard parts.count > 1, let first = parts.first, let last = parts.last else { return nil }
+        let name = "table-pages-\(first.page)-\(last.page)"
+        let base = folder.appendingPathComponent(name)
+        try JSONEncoder().encode(self).write(to:base.appendingPathExtension("json"),options:.atomic)
+        var md = "# Table \(first.caption.key) · file pages \(first.page)-\(last.page)\n\n"
+        if canCombine, let grid = first.grid {
+            let header = ["File page","UTF-16 offset"] + grid.header
+            var csv = [Extraction.csvFields(header)]
+            func row(_ fields: [String]) -> String {
+                "| " + fields.map { $0.replacingOccurrences(of:"|",with:"\\|").replacingOccurrences(of:"\n",with:" ") }
+                    .joined(separator:" | ") + " |\n"
+            }
+            md += row(header) + row(header.map { _ in "---" })
+            for part in parts {
+                guard let grid = part.grid else { continue }
+                for cells in grid.rows.dropFirst() {
+                    guard let stub = cells[0] else { continue }
+                    let fields = [String(part.page),String(stub.start)] + cells.map { $0?.text ?? "" }
+                    csv.append(Extraction.csvFields(fields))
+                    md += row(fields)
+                }
+            }
+            try csv.joined(separator:"\r\n").write(to:base.appendingPathExtension("csv"),atomically:true,encoding:.utf8)
+        } else {
+            md += "Column alignment unverified. Source pages kept separate.\n\n"
+            for part in parts {
+                md += "- [File page \(part.page)](page-\(part.page).json): \(part.caption.source.text)\n"
+            }
+        }
+        try md.write(to:base.appendingPathExtension("md"),atomically:true,encoding:.utf8)
+        return "[Table \(first.caption.key), file pages \(first.page)-\(last.page)](\(name).md)"
+    }
+}
+
 enum Extraction {
     static func classify(_ text: String) -> String {
         let sample = text.prefix(6000).lowercased()
@@ -30,6 +114,7 @@ enum Extraction {
         let folder = output.appendingPathComponent(book.id.uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var kind = "Unclassified", scans = 0, figures = 0, tables = 0
+        var series: PaperTableSeries?, links: [String] = [], equations = 0
         var section = "Body"
         var markdown = "# " + book.title + "\n"
         for n in 0..<doc.pageCount {
@@ -37,6 +122,12 @@ enum Extraction {
                 guard let page = doc.page(at:n) else { throw LocalError("Unreadable page \(n+1).") }
                 let base = folder.appendingPathComponent("page-\(n+1)")
                 let sheet = try PaperPage.read(page,number:n,digest:digest,section:&section)
+                let part = PaperTableSeries.Part(sheet)
+                let appended = part.map { series?.append($0,digest:digest) == true } ?? false
+                if !appended {
+                    if let link = try series?.write(in:folder) { links.append(link) }
+                    series = part.map { PaperTableSeries(digest:digest,parts:[$0]) }
+                }
                 if sheet.scanned { scans += 1 }
                 else { try (page.string ?? "").write(to:base.appendingPathExtension("original.txt"),atomically:true,encoding:.utf8) }
                 if kind == "Unclassified" { kind = classify(sheet.markdown) }
@@ -50,6 +141,12 @@ enum Extraction {
                     try csv.joined(separator:"\r\n").write(to:base.appendingPathExtension("csv"),atomically:true,encoding:.utf8)
                 }
                 for grid in sheet.tables { body.append(grid.markdown) }
+                for (i,equation) in (sheet.equations ?? []).enumerated() {
+                    try Task.checkCancellation()
+                    let path = folder.appendingPathComponent("page-\(n+1)-equation-\(i+1).png")
+                    try equation.crop.png(page).write(to:path,options:.atomic)
+                    equations += 1
+                }
                 for fig in sheet.figures {
                     figures += 1
                     let path = folder.appendingPathComponent("figure-\(figures)")
@@ -59,8 +156,10 @@ enum Extraction {
                 try body.joined(separator:"\n").write(to:base.appendingPathExtension("txt"),atomically:true,encoding:.utf8)
             }
         }
+        if let link = try series?.write(in:folder) { links.append(link) }
+        if !links.isEmpty { markdown += "\n\n## Continued tables\n\n" + links.joined(separator:"\n\n") }
         try markdown.write(to:folder.appendingPathComponent("Document.md"),atomically:true,encoding:.utf8)
-        let summary = "\(book.title) · \(kind) · \(doc.pageCount) pages · \(scans) OCR · \(figures) figure candidates · \(tables) table candidates"
+        let summary = "\(book.title) · \(kind) · \(doc.pageCount) pages · \(scans) OCR · \(figures) figure candidates · \(tables) table candidates · \(links.count) continued tables · \(equations) equation candidates"
         try summary.write(to: folder.appendingPathComponent("Summary.txt"), atomically: true, encoding: .utf8)
         return summary
     }

@@ -177,6 +177,34 @@ import UniformTypeIdentifiers
                     } else {
                         VStack(alignment:.leading,spacing:12) {
                             ForEach(sheet.tables.indices,id:\.self) { i in gridView(sheet.tables[i],sheet,i) }
+                            if let equations = sheet.equations {
+                                Text("Equation candidates").font(.headline)
+                                ForEach(equations.indices,id:\.self) { i in
+                                    let item = equations[i]
+                                    let index = sheet.figures.count+i
+                                    HStack {
+                                        if let number = item.number { Text("(\(number))").bold() }
+                                        Text(verbatim:item.imageOnly ? "Image only" : item.source.text)
+                                            .font(.body.monospaced()).textSelection(.enabled)
+                                        Spacer()
+                                        if previews.indices.contains(index) {
+                                            Button {
+                                                guard let url = destination("Page-\(page+1)-Equation-\(i+1).png",.png) else { return }
+                                                let data = previews[index]
+                                                run("Exporting equation") { try data.write(to:url,options:.atomic); output = url }
+                                            } label: { Image(systemName:"square.and.arrow.down") }.help("Export source image")
+                                        }
+                                        sourceButton(item.source.evidence(book:book.id,page:sheet,section:"Equation"))
+                                    }
+                                    if let alternate = item.alternate {
+                                        Label("Other OCR reading: \(alternate)",systemImage:"exclamationmark.triangle")
+                                            .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                                    }
+                                    if previews.indices.contains(index), let image = NSImage(data:previews[index]) {
+                                        Image(nsImage:image).resizable().scaledToFit().frame(maxWidth:.infinity,maxHeight:104)
+                                    }
+                                }
+                            }
                             ForEach(sheet.figures.indices,id:\.self) { i in figureView(sheet,i) }
                             Text("Passages").font(.headline).padding(.top,6)
                             ForEach(sheet.blocks.indices,id:\.self) { i in
@@ -202,9 +230,12 @@ import UniformTypeIdentifiers
     }
 
     private func gridView(_ grid: PaperGrid,_ sheet: PaperPage,_ i: Int) -> some View {
-        VStack(alignment:.leading) {
+        let part = PaperTableSeries.Part(sheet)
+        let caption = part?.grid != nil ? part?.caption : nil
+        return VStack(alignment:.leading) {
             HStack {
-                Text("Table \(i+1)").font(.headline)
+                Text("Table \(caption?.key ?? String(i+1))").font(.headline)
+                if caption?.continuation != nil { Text("Continued").foregroundStyle(.secondary) }
                 Spacer()
                 Button("Export CSV") {
                     guard let url = destination("Page-\(page+1)-Table-\(i+1).csv",.commaSeparatedText) else { return }

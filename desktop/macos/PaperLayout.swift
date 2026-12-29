@@ -1,4 +1,5 @@
 import PDFKit
+import Vision
 
 // Offsets are UTF-16 offsets into the original PDFKit or Vision page, never Markdown.
 struct PaperSpan: Codable, Hashable, Sendable {
@@ -133,7 +134,8 @@ enum TableGeometry {
         return words
     }
 
-    static func layout(_ tokens: [PaperSpan], source: String) -> (tables: [PaperGrid], axisLabels: [PaperSpan]) {
+    static func layout(_ tokens: [PaperSpan], source: String)
+        -> (tables: [PaperGrid], axisLabels: [PaperSpan], bands: [[PaperSpan]]) {
         let ordered = tokens.sorted { $0.rect.midY > $1.rect.midY }
         var bands: [[PaperSpan]] = []
         for token in ordered {
@@ -161,7 +163,7 @@ enum TableGeometry {
                 axes += grid.rows.joined().compactMap { $0 }
             } else { tables.append(grid) }
         }
-        return (tables,axes)
+        return (tables,axes,rows)
     }
 
     // A repeated first metric anchors groups of potentially different widths.
@@ -271,10 +273,10 @@ struct PaperFigure: Codable, Sendable {
     let caption: PaperSpan
     let region: CitationOrigin.Box
 
-    func png(_ page: PDFPage) throws -> Data {
+    func raster(_ page: PDFPage, scale: CGFloat = 3) throws -> CGImage {
         let area = region.rect.intersection(page.bounds(for:.cropBox))
         guard !area.isEmpty else { throw LocalError("Empty figure region.") }
-        let factor = min(3, 2100/max(area.width,area.height))
+        let factor = min(scale, 2100/max(area.width,area.height))
         guard let ctx = CGContext(data:nil,width:max(1,Int(area.width*factor)),height:max(1,Int(area.height*factor)),
                                   bitsPerComponent:8,bytesPerRow:0,space:CGColorSpaceCreateDeviceRGB(),
                                   bitmapInfo:CGImageAlphaInfo.noneSkipLast.rawValue) else { throw LocalError("Cannot render figure.") }
@@ -283,9 +285,139 @@ struct PaperFigure: Codable, Sendable {
         ctx.setFillColor(gray:1,alpha:1)
         ctx.fill(area)
         page.draw(with:.cropBox,to:ctx)
-        guard let image = ctx.makeImage(), let png = NSBitmapImageRep(cgImage:image).representation(using:.png,properties:[:])
+        guard let image = ctx.makeImage() else { throw LocalError("Cannot render figure.") }
+        return image
+    }
+
+    func png(_ page: PDFPage) throws -> Data {
+        guard let png = NSBitmapImageRep(cgImage:try raster(page)).representation(using:.png,properties:[:])
         else { throw LocalError("Cannot encode figure.") }
         return png
+    }
+}
+
+struct PaperEquation: Codable, Sendable {
+    let source: PaperSpan
+    let number: String?
+    let marker: PaperSpan?
+    let region: CitationOrigin.Box
+    let imageOnly: Bool
+    var alternate: String?
+    var crop: PaperFigure { PaperFigure(caption:source,region:region) }
+
+    // Independent character recognition can disagree about case or signs.
+    // Never substitute the alternate for the page's literal evidence.
+    func secondReading(_ page: PDFPage) throws -> String? {
+        guard !imageOnly, Self.relation(source.text) else { return nil }
+        let area = source.rect.insetBy(dx:-8,dy:-8)
+        let image = try PaperFigure(caption:source,region:.init(area)).raster(page,scale:5)
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .fast
+        request.usesLanguageCorrection = false
+        try VNImageRequestHandler(cgImage:image).perform([request])
+        guard let lines = request.results, lines.count == 1,
+              let candidate = lines[0].topCandidates(1).first?.string,
+              Self.relation(candidate),
+              candidate.filter({ !$0.isWhitespace }) != source.text.filter({ !$0.isWhitespace })
+        else { return nil }
+        return candidate
+    }
+
+    // Recognize displayed relations, not prose mentioning a measurement.
+    // Never synthesize LaTeX, restore missing symbols or evaluate PDF text.
+    static func relation(_ value: String) -> Bool {
+        guard (3...220).contains(value.count),
+              let op = value.firstIndex(where:{ "=≈≃≡≤≥∝≠".contains($0) }),
+              !value[..<op].trimmingCharacters(in:.whitespaces).isEmpty,
+              !value[value.index(after:op)...].trimmingCharacters(in:.whitespaces).isEmpty,
+              value.contains(where:\.isLetter) else { return false }
+        for word in value.matches(of:#/[a-zA-Z]{4,}/#) {
+            if !["sqrt","sinh","cosh","tanh","cosec","arcsin","arccos","arctan","frac","limsup","liminf"]
+                .contains(word.output.lowercased()) { return false }
+        }
+        return value.contains { "+-−*/·×^∑∫√∂∇Δπ²³()[]".contains($0) } ||
+            value[value.index(after:op)...].filter(\.isLetter).count >= 2
+    }
+
+    static func find(_ lines: [PaperSpan], frame: CGRect) -> [PaperEquation] {
+        let tag = #/\(\s*([0-9]{1,3}(?:\.[0-9]{1,3})?[a-z]?)\s*\)$/#
+        let markers = lines.filter { $0.rect.minX > frame.midX && $0.text.wholeMatch(of:tag) != nil }
+        var results: [PaperEquation] = []
+        for line in lines where !line.rect.isEmpty && line.text.count <= 240 {
+            let suffix = line.text.firstMatch(of:tag)
+            let body = suffix.map { String(line.text[..<$0.range.lowerBound]) } ?? line.text
+            guard !body.isEmpty else { continue }
+            let nearby = markers.filter { mark in
+                mark.rect.minX > line.rect.maxX + line.rect.height &&
+                abs(mark.rect.midY-line.rect.midY) < max(mark.rect.height,line.rect.height)*0.65
+            }
+            let marker = nearby.count == 1 ? nearby.first : nil
+            // Distinguish a separated equation number from a function call.
+            let inline = suffix != nil && body.last?.isWhitespace == true &&
+                line.rect.maxX > frame.minX + frame.width*0.78
+            let number = inline ? suffix.map { String($0.1) } :
+                marker?.text.wholeMatch(of:tag).map { String($0.1) }
+            let expression = inline ? body : line.text
+            let math = relation(expression)
+            let numbered = number != nil && expression.count <= 112 &&
+                expression.contains(where:\.isLetter) &&
+                expression.contains { "=≈±*/−+∑∫√∂∇".contains($0) } &&
+                expression.firstMatch(of:#/[A-Za-z]{6,}/#) == nil
+            guard math || numbered else { continue }
+            let rect = marker.map { line.rect.union($0.rect) } ?? line.rect
+            let region = rect.insetBy(dx:-6,dy:-max(6,line.rect.height*0.85)).intersection(frame)
+            guard !region.isEmpty else { continue }
+            results.append(PaperEquation(source:line,number:number,marker:marker,region:.init(region),imageOnly:false))
+        }
+        // Fraction bars and stacked scripts sometimes disappear entirely
+        // from OCR. Keep only a source-image lead near a confirmed sequence,
+        // never the equation number masquerading as a transcription.
+        let confirmed = results.compactMap(\.marker)
+        for mark in markers where mark.rect.minX > frame.minX+frame.width*0.78 && !confirmed.contains(mark) {
+            guard let n = mark.text.wholeMatch(of:tag).flatMap({ Int($0.1) }),
+                  confirmed.contains(where:{ peer in
+                      guard let other = peer.text.wholeMatch(of:tag).flatMap({ Int($0.1) }) else { return false }
+                      let dy = peer.rect.midY-mark.rect.midY
+                      return abs(other-n) <= 2 && Double(n-other)*dy > 0 && abs(dy)<frame.height*0.35 &&
+                          abs(peer.rect.midX-mark.rect.midX) < mark.rect.height
+                  }),
+                  !lines.contains(where:{ other in
+                      other.text.count > 55 && abs(other.rect.midY-mark.rect.midY) < mark.rect.height*0.6
+                  }) else { continue }
+            let height = mark.rect.height*3.4
+            let area = CGRect(x:frame.minX,y:mark.rect.midY-height/2,width:frame.width,height:height)
+            results.append(.init(source:mark,number:String(n),marker:nil,region:.init(area.intersection(frame)),imageOnly:true))
+        }
+        return results.sorted { $0.source.rect.midY > $1.source.rect.midY }
+    }
+}
+
+struct PaperTableCaption: Codable, Sendable {
+    let key: String
+    let source: PaperSpan
+    let continuation: PaperSpan?
+
+    static func find(_ lines: [PaperSpan]) -> [PaperTableCaption] {
+        var captions: [PaperTableCaption] = []
+        for (i,line) in lines.enumerated() {
+            var titleLine = line
+            var value = line.text
+            if value.lowercased() == "table", i+1 < lines.count {
+                let next = lines[i+1]
+                guard abs(next.rect.midY-line.rect.midY) < line.rect.height*0.8,
+                      abs(next.rect.minX-line.rect.maxX) < line.rect.height*2 else { continue }
+                titleLine = next
+                value += " " + next.text.replacing(#/^[•·]\s*/#,with:"")
+            }
+            guard let title = value.prefixMatch(of:#/(?i)^table\s+([a-z]?\d+(?:\.\d+)*[a-z]?|[ivxlcdm]+)\b(?=\s*(?:[.:\-–—(]|continued\b|$))/#)
+            else { continue }
+            let tail = lines[i...].prefix(3).first { next in
+                next.rect.midY <= line.rect.midY && line.rect.midY-next.rect.midY <= line.rect.height*3.4 &&
+                next.text.firstMatch(of:#/(?i)\b(?:continued|cont['’]?d)\.?\s*\)?\s*$/#) != nil
+            }
+            captions.append(.init(key:title.1.lowercased(),source:titleLine,continuation:tail))
+        }
+        return captions
     }
 }
 
@@ -301,6 +433,8 @@ struct PaperPage: Codable, Sendable {
     let markdown: String
     var ocrText: String? = nil
     var axisLabels: [PaperSpan]? = nil
+    var equations: [PaperEquation]? = nil
+    var tableCaptions: [PaperTableCaption]? = nil
 
     static func read(_ page: PDFPage, number: Int, digest: String, section: inout String,
                      forceOCR: Bool = false) throws -> PaperPage {
@@ -312,7 +446,7 @@ struct PaperPage: Codable, Sendable {
         let source = text as NSString
         let frame = page.bounds(for:.cropBox)
         let tokens = TableGeometry.tokens(page,text:text,ocr:ocr?.tokens)
-        let (tables,axes) = TableGeometry.layout(tokens,source:text)
+        let (tables,axes,bands) = TableGeometry.layout(tokens,source:text)
         var occupied: [Int:Int] = [:]
         for (index, grid) in tables.enumerated() {
             for group in grid.groups ?? [] { occupied[group.title.start] = index }
@@ -327,6 +461,7 @@ struct PaperPage: Codable, Sendable {
         var blocks: [PaperSpan] = [], sections: [String] = [], figures: [PaperFigure] = []
         var lines = ["<!-- File page \(number+1) -->"]
         var emitted = Set<Int>()
+        var displayLines: [PaperSpan] = []
         var current = ""
         for (k,entry) in entries.enumerated() {
             var cursor = entry.range.location
@@ -352,6 +487,7 @@ struct PaperPage: Codable, Sendable {
                     merge = false
                     continue
                 }
+                if !isFigure && !rect.isEmpty { displayLines.append(span) }
                 if isFigure, !rect.isEmpty, page.rotation == 0 {
                     let width = entry.column == nil ? frame.width : frame.width / 2
                     let x = entry.column == 2 ? frame.midX : frame.minX
@@ -390,10 +526,22 @@ struct PaperPage: Codable, Sendable {
             lines.append(tables[i].markdown+"\n")
         }
         if scan && !current.isEmpty { section = current }
+        // PDFKit can flatten a formula and the next paragraph onto one line.
+        // Use physical runs for native pages and intact observations for OCR.
+        let runs = scan ? displayLines : bands.joined().filter { occupied[$0.start] == nil }
+        var equations = page.rotation == 0 ? PaperEquation.find(runs,frame:frame) : []
+        if scan {
+            for i in equations.indices.prefix(16) {
+                try Task.checkCancellation()
+                equations[i].alternate = try? equations[i].secondReading(page)
+            }
+        }
+        let captions = PaperTableCaption.find(displayLines)
         return PaperPage(number:number,label:page.label ?? String(number+1),digest:digest,scanned:scan,
                          confidence:ocr?.confidence,blocks:blocks,sections:sections,tables:tables,figures:figures,
                          markdown:lines.joined(separator:"\n"),ocrText:ocr?.text,
-                         axisLabels:axes.isEmpty ? nil : axes)
+                         axisLabels:axes.isEmpty ? nil : axes,equations:equations.isEmpty ? nil : equations,
+                         tableCaptions:captions.isEmpty ? nil : captions)
     }
 }
 

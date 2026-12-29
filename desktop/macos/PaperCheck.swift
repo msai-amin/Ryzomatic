@@ -40,6 +40,11 @@ import AVFoundation
         let urls = try FileManager.default.contentsOfDirectory(at:directory,includingPropertiesForKeys:nil)
             .filter { $0.pathExtension.lowercased() == "pdf" }.sorted { $0.path < $1.path }
         try check(urls.count == 100,"Expected 100 PDFs")
+        let baseline = URL(fileURLWithPath:".build/930/p1-anchors.json")
+        let expected = CommandLine.arguments.contains("--verify-anchors")
+            ? try JSONDecoder().decode(Set<String>.self,from:Data(contentsOf:baseline)) : nil
+        var moved: [(URL,Evidence)] = []
+        var equationSpans = 0
         var pages = 0, native = 0, grids = 0, inMarkdown = 0, unplaced = 0
         var cells = 0, matched = 0, captions = 0, located = 0, axes = 0
         var anchors = Set<String>()
@@ -61,11 +66,21 @@ import AVFoundation
                         for warning in warnings.dropFirst() {
                             print("PLACEMENT",url.lastPathComponent,n+1,warning.prefix(350))
                         }
-                        func trace(_ span: PaperSpan) -> Bool {
-                            anchors.insert("\(digest):\(n):\(span.start):\(span.end)")
+                        func trace(_ span: PaperSpan, original: Bool = true) -> Bool {
                             let evidence = span.evidence(book:id,page:sheet,section:"Probe")
+                            if original {
+                                let key = "\(digest):\(n):\(span.start):\(span.end)"
+                                anchors.insert(key)
+                                if expected?.contains(key) == false { moved.append((url,evidence)) }
+                            }
                             return evidence.locate(in:text) == span.range && !span.rect.isEmpty &&
                                 page.selection(for:span.range)?.bounds(for:page).intersects(span.rect) == true
+                        }
+                        for eq in sheet.equations ?? [] {
+                            for span in [eq.source,eq.marker].compactMap({$0}) {
+                                try check(trace(span,original:false),"Untraceable equation in \(url.lastPathComponent) page \(n+1)")
+                                equationSpans += 1
+                            }
                         }
                         for label in sheet.axisLabels ?? [] {
                             try check(trace(label),"Lost vertical axis evidence")
@@ -100,14 +115,71 @@ import AVFoundation
                   "Source location below 99%")
         try check(inMarkdown == grids,"Missing grid in Markdown")
         try check(unplaced == 0,"Unresolved table placement warnings")
-        let baseline = URL(fileURLWithPath:".build/930/p1-anchors.json")
+        print("METRIC located equation spans",equationSpans)
         if CommandLine.arguments.contains("--record-anchors") {
             try JSONEncoder().encode(anchors.sorted()).write(to:baseline,options:.withoutOverwriting)
-        } else if CommandLine.arguments.contains("--verify-anchors") {
-            let expected = try JSONDecoder().decode(Set<String>.self,from:Data(contentsOf:baseline))
+        } else if let expected {
             let missing = expected.subtracting(anchors)
             print("METRIC source anchors",expected.count-missing.count,"of",expected.count,"new",anchors.subtracting(expected).count)
-            try check(missing.isEmpty,"Lost source anchors: \(missing.prefix(3))")
+            // Report independently relocated quotes separately. A successful
+            // reopening does not turn a changed raw offset into an exact hit.
+            var recovered = Set<String>()
+            for (url,evidence) in moved {
+                guard let reopened = PDFDocument(url:url), let page = reopened.page(at:evidence.page),
+                      let text = page.string, let range = evidence.locate(in:text),
+                      (text as NSString).substring(with:range).utf16.elementsEqual(evidence.quote.utf16),
+                      let origin = evidence.origin,
+                      let bounds = evidence.selection(on:page,range:range)?.bounds(for:page),
+                      origin.boxes.contains(where:{ $0.rect.intersects(bounds) }) else { continue }
+                let key = "\(origin.digest):\(evidence.page):\(range.location):\(NSMaxRange(range))"
+                if missing.contains(key) { recovered.insert(key) }
+            }
+            print("METRIC verified relocations",recovered.count,"of",missing.count)
+            fflush(stdout)
+            try check(missing.isEmpty,"Lost source anchors: \(missing.sorted().prefix(3))")
+        }
+    }
+
+    // Some PDFKit text streams change with page access order. Check physical
+    // identity independently of the stricter raw-offset corpus checkpoint.
+    static func orderCheck(_ url: URL) throws {
+        struct Anchor: Hashable {
+            let page: Int
+            let quote: [UInt16]
+            let box: [Int]
+        }
+        let digest = try Maintenance.hash(url)
+        var reference: [Anchor:Int]?
+        for order in ["sequential","reverse","direct"] {
+            guard let doc = PDFDocument(url:url) else { throw LocalError("Missing PDF") }
+            var anchors: [Anchor:Int] = [:]
+            var section = "Body"
+            let pages = Array(0..<doc.pageCount)
+            for n in order == "reverse" ? pages.reversed() : pages {
+                try autoreleasepool {
+                    guard let input = order == "direct" ? PDFDocument(url:url) : doc,
+                          let page = input.page(at:n), let raw = page.string as NSString? else {
+                        throw LocalError("Missing native page")
+                    }
+                    let sheet = try PaperPage.read(page,number:n,digest:digest,section:&section)
+                    var spans = sheet.figures.map(\.caption) + (sheet.axisLabels ?? [])
+                    for table in sheet.tables {
+                        spans += table.rows.joined().compactMap { $0 }
+                        spans += (table.groups ?? []).map(\.title)
+                    }
+                    for span in spans {
+                        try check(raw.substring(with:span.range).utf16.elementsEqual(span.text.utf16) &&
+                                  page.selection(for:span.range)?.bounds(for:page).intersects(span.rect)==true,
+                                  "Invalid source after reopening")
+                        let b = span.rect
+                        let box = [b.minX,b.minY,b.width,b.height].map { Int(($0*100).rounded()) }
+                        anchors[Anchor(page:n,quote:Array(span.text.utf16),box:box),default:0] += 1
+                    }
+                }
+            }
+            if reference == nil { reference = anchors }
+            try check(!anchors.isEmpty && anchors == reference,"Changed text or geometry: \(order)")
+            print("PASS",order,anchors.values.reduce(0,+),"literal anchors with matching bounds")
         }
     }
 
@@ -201,6 +273,192 @@ import AVFoundation
             c.endPDFPage()
         }
         c.closePDF()
+    }
+
+    // Visually transcribed before running Vision. Y coordinates are measured
+    // down from the top on a 940-point preview, not from the hidden PDF text.
+    static func scienceChecks(_ root: URL, development: Bool) throws {
+        struct Sample {
+            let page: Int
+            let anchors: [String]
+            let tags: [Int:Int]
+            init(_ page: Int, _ a: String, _ b: String, _ tags: [Int:Int] = [:]) {
+                self.page = page; anchors = [a,b]; self.tags = tags
+            }
+        }
+        let papers: [(String,[Sample])] = [
+            ("5/jresv5n2p481_A2b",[.init(1,"calorimetric","481"),.init(3,"analysis","483"),
+                .init(5,"mercury","485",[2:422,3:476,4:627,5:662,6:709,7:762,8:818]),
+                .init(21,"observer","501")]),
+            ("11/jresv11n5p691_A2b",[.init(1,"specific volumes","691"),.init(4,"deviation charts","694"),
+                .init(9,"carbon dioxide","699"),.init(10,"saturation line","700",[5:370,6:453,7:514,8:590])]),
+            ("14/jresv14n4p393_A1b",[.init(1,"refractometry","393"),.init(2,"tolerances","394"),
+                .init(3,"elasticity","395"),.init(13,"pressure","405",[23:208])]),
+            ("32/jresv32n1p39_A1b",[.init(1,"optical glass","39"),.init(3,"auxiliary table","41",[1:345,2:693,3:754]),
+                .init(4,"linear interpolation","42",[4:114]),.init(5,"coefficients","remarks")])
+        ]
+        var anchors = 0, pages = 0, hits = 0, seen = 0, expected = 0, spans = 0, crops = 0
+        for (name,samples) in (development ? papers.prefix(2) : papers.suffix(2)) {
+            let url = URL(fileURLWithPath:".build/930/science/"+name+".pdf")
+            let digest = try Maintenance.hash(url)
+            guard let doc = PDFDocument(url:url) else { throw LocalError("Missing \(name)") }
+            let input = root.appendingPathComponent("image-only.pdf")
+            var box = CGRect(x:0,y:0,width:612,height:792)
+            guard let writer = CGContext(input as CFURL,mediaBox:&box,nil) else { throw LocalError("Scan writer") }
+            for sample in samples {
+                try autoreleasepool {
+                    guard let page = doc.page(at:sample.page-1),
+                          let image = page.thumbnail(of:CGSize(width:3000,height:3000),for:.cropBox)
+                            .cgImage(forProposedRect:nil,context:nil,hints:nil) else { throw LocalError("Science page") }
+                    box = CGRect(origin:.zero,size:page.bounds(for:.cropBox).size)
+                    let data = Data(bytes:&box,count:MemoryLayout<CGRect>.size)
+                    writer.beginPDFPage([kCGPDFContextMediaBox as String:data] as CFDictionary)
+                    writer.draw(image,in:box)
+                    writer.endPDFPage()
+                }
+            }
+            writer.closePDF()
+            let inputHash = try Maintenance.hash(input)
+            guard let scan = PDFDocument(url:input), scan.pageCount==samples.count else { throw LocalError("Raster PDF") }
+            let target = root.appendingPathComponent("searchable.pdf")
+            try ScanRestore.restore(scan,pages:Array(samples.indices),rotation:0,contrast:PaperRecipe().contrast,destination:target)
+            guard let result = PDFDocument(url:target),result.pageCount==scan.pageCount else { throw LocalError("Restore science PDF") }
+            var section = "Body"
+            var previous: PaperTableSeries?
+            for (i,sample) in samples.enumerated() {
+                try autoreleasepool {
+                    guard let page = scan.page(at:i), (page.string ?? "").isEmpty,
+                          let restored = result.page(at:i), let text = restored.string, !text.isEmpty
+                    else { throw LocalError("Invalid scan or empty restored page") }
+                    let words = " " + PageLayout.searchText(text).lowercased()
+                        .split(whereSeparator:{ !$0.isLetter && !$0.isNumber }).joined(separator:" ") + " "
+                    let missing = sample.anchors.filter { !words.contains(" "+$0+" ") }
+                    anchors += sample.anchors.count-missing.count
+                    pages += 1
+                    let sheet = try PaperPage.read(page,number:i,digest:inputHash,section:&section)
+                    guard sheet.scanned, let raw = sheet.ocrText as NSString? else { throw LocalError("No Vision transcript") }
+                    let frame = page.bounds(for:.cropBox)
+                    var found = Set<Int>()
+                    for eq in sheet.equations ?? [] {
+                        for span in [eq.source,eq.marker].compactMap({$0}) {
+                            try check(raw.substring(with:span.range)==span.text && span.rect.intersects(frame),
+                                      "Untraceable scientific evidence")
+                            spans += 1
+                        }
+                        guard let number = eq.number.flatMap(Int.init) else { continue }
+                        seen += 1
+                        if eq.imageOnly { crops += 1 }
+                        let png = try eq.crop.png(page)
+                        try check(NSImage(data:png) != nil,"Missing equation crop")
+                        let y = (frame.maxY-eq.source.rect.midY)/frame.height*940
+                        if let printed = sample.tags[number], abs(y-Double(printed)) <= 17 { found.insert(number) }
+                    }
+                    expected += sample.tags.count
+                    hits += found.count
+                    print("SCIENCE",name,sample.page,"missing",missing,"located",found.sorted(),
+                          "of",sample.tags.keys.sorted(),"tables",sheet.tables.count,
+                          "captions",sheet.tableCaptions?.map { $0.key + ($0.continuation == nil ? "" : "+") } ?? [])
+                    if let part = PaperTableSeries.Part(sheet) {
+                        if development && sample.page==10 {
+                            try check(previous?.append(part,digest:inputHash)==true && previous?.canCombine==false,
+                                      "Changed columns on continued scan must not combine")
+                        }
+                        previous = PaperTableSeries(digest:inputHash,parts:[part])
+                    } else {
+                        try check(!development || sample.page != 10,"Missing scan continuation")
+                        previous = nil
+                    }
+                    fflush(stdout)
+                }
+            }
+            try check(try Maintenance.hash(input)==inputHash && Maintenance.hash(url)==digest,"Changed science document")
+        }
+        print("SCIENCE pages",pages,"anchors",anchors,"of",pages*2,"numbered",hits,"of",expected,"proposals",seen,"image only",crops,"spans",spans)
+        fflush(stdout)
+        try check(pages==8 && anchors*10>=pages*2*9 && hits*5>=expected*4 && hits*10>=seen*9,
+                  "Scientific page anchors, number location or precision below gate")
+    }
+
+    static func continuedChecks(_ library: Library) throws -> Book {
+        let book = Book(name:"Measurements.pdf",ext:"pdf")
+        let url = library.file(book)
+        var frame = CGRect(x:0,y:0,width:600,height:760)
+        guard let writer = CGContext(url as CFURL,mediaBox:&frame,nil) else { throw LocalError("Create series") }
+        func draw(_ text: String, _ x: Int, _ y: Int) {
+            writer.textPosition = CGPoint(x:x,y:y)
+            let attr = NSAttributedString(string:text,attributes:[.font:NSFont.systemFont(ofSize:16)])
+            CTLineDraw(CTLineCreateWithAttributedString(attr),writer)
+        }
+        let formulas = ["y = x + 5","E = mc²","ΔG = ΔH − TΔS"]
+        for i in 0..<6 {
+            writer.beginPDFPage(nil)
+            let id = [12,12,12,13,13,14][i]
+            let suffix = [0,3].contains(i) ? "" : " (continued)"
+            draw("Table \(id). Experimental measurements"+suffix,44,680)
+            let rows = [["Sample","Mean",i==4 ? "Median" : "SD"],["Batch \(i+1)","23","1.2"],
+                        ["Blank \(i+1)","","0.7"]]
+            for (r,row) in rows.enumerated() {
+                for (j,item) in row.enumerated() where !item.isEmpty {
+                    draw(item,[44,238,411][j],630-r*26)
+                }
+            }
+            if i < formulas.count {
+                draw(formulas[i],222,480)
+                draw("(\(i+1))",525,480)
+            }
+            draw("The reported mean = 23 for all batches.",44,400)
+            writer.endPDFPage()
+        }
+        writer.closePDF()
+        let digest = try Maintenance.hash(url)
+        guard let doc = PDFDocument(url:url) else { throw LocalError("Read series") }
+        let folder = library.root.appendingPathComponent(book.id.uuidString)
+        _ = try Extraction.process(book,library:library,output:library.root)
+        func text(_ name: String) throws -> String {
+            try String(contentsOf:folder.appendingPathComponent(name),encoding:.utf8)
+        }
+        let csv = try text("table-pages-1-3.csv").components(separatedBy:"\r\n")
+        let markdown = try text("table-pages-1-3.md")
+        try check(csv.count == 7 && csv[0]==Extraction.csvFields(["File page","UTF-16 offset","Sample","Mean","SD"]) &&
+                  markdown.components(separatedBy:"| Sample |").count==2 &&
+                  markdown.contains("Blank 3 |  | 0.7") && (try text("Document.md")).contains("table-pages-1-3.md"),
+                  "Duplicate headers, broken link or shifted empty field")
+        try check(try text("table-pages-4-5.md").contains("kept separate") &&
+                  !FileManager.default.fileExists(atPath:folder.appendingPathComponent("table-pages-4-5.csv").path) &&
+                  !FileManager.default.fileExists(atPath:folder.appendingPathComponent("table-pages-4-6.json").path),
+                  "Joined conflicting schema or number")
+        var items: [PaperTableSeries.Part] = []
+        for i in formulas.indices {
+            let sheet = try JSONDecoder().decode(PaperPage.self,from:Data(contentsOf:folder.appendingPathComponent("page-\(i+1).json")))
+            guard let page = doc.page(at:i), let raw = page.string as NSString?,
+                  let eq = sheet.equations?.first, sheet.equations?.count==1,
+                  !eq.imageOnly, eq.source.text==formulas[i], eq.number==String(i+1),
+                  let part = PaperTableSeries.Part(sheet), let grid = part.grid else {
+                throw LocalError("Scientific fixture \(i): \(sheet.equations ?? [])")
+            }
+            try check(raw.substring(with:eq.source.range)==eq.source.text && eq.region.rect.contains(eq.source.rect) &&
+                      NSImage(contentsOf:folder.appendingPathComponent("page-\(i+1)-equation-1.png")) != nil,
+                      "Untraceable equation")
+            items.append(part)
+            for (r,row) in grid.rows.dropFirst().enumerated() {
+                let fields = [String(i+1),String(row[0]!.start)] + row.map { $0?.text ?? "" }
+                try check(csv[1+2*i+r]==Extraction.csvFields(fields) &&
+                          raw.substring(with:row[0]!.range)==row[0]!.text,"Invalid continued row")
+            }
+        }
+        var series = PaperTableSeries(digest:digest,parts:[items[0]])
+        try check(!series.append(items[2],digest:digest) && !series.append(items[1],digest:"other"),
+                  "Crossed page gap or document boundary")
+        var section = "Body"
+        let ocr = try PaperPage.read(doc.page(at:0)!,number:0,digest:digest,section:&section,forceOCR:true)
+        guard let detected = ocr.equations?.first, let raw = ocr.ocrText as NSString?,
+              raw.substring(with:detected.source.range)==detected.source.text &&
+              [detected.source.text,detected.alternate].compactMap({ $0?.filter { !$0.isWhitespace } }).contains("y=x+5")
+        else { throw LocalError("Simple OCR equation: \(ocr.equations ?? [])") }
+        print("OCR case check",detected.source.text,"alternate",detected.alternate ?? "none")
+        try check(try Maintenance.hash(url)==digest,"Mutated scientific source")
+        print("PASS P1 three-page series and refusals, native equations, OCR, image and source spans")
+        return book
     }
 
     static func restorationChecks() throws {
@@ -409,6 +667,10 @@ import AVFoundation
 
     @MainActor static func main() async throws {
         _ = NSApplication.shared
+        if let i = CommandLine.arguments.firstIndex(of:"--order-check"), i+1 < CommandLine.arguments.count {
+            try orderCheck(URL(fileURLWithPath:CommandLine.arguments[i+1]))
+            return
+        }
         if CommandLine.arguments.contains("--corpus") {
             try corpus(URL(fileURLWithPath:".build/927/papers"))
             return
@@ -422,12 +684,17 @@ import AVFoundation
         let library = Library(root:root)
         _ = try library.load()
         defer { try? FileManager.default.removeItem(at:root) }
+        if CommandLine.arguments.contains("--science") {
+            try scienceChecks(root,development:CommandLine.arguments.contains("--dev"))
+            return
+        }
         if CommandLine.arguments.contains("--scans") {
             try scanChecks(root,development:CommandLine.arguments.contains("--dev"))
             return
         }
         try restorationChecks()
         try complexTableChecks(root)
+        let measurements = try continuedChecks(library)
         let grouped = try await groupedChecks(library)
         if CommandLine.arguments.contains("--p1") { return }
         let book = Book(name:"Trial.pdf",ext:"pdf")
@@ -513,10 +780,11 @@ import AVFoundation
         let other = Book(name:"Revision.pdf",ext:"pdf")
         try fixture(library.file(other),revised:true)
         let showGroups = CommandLine.arguments.contains("--grouped-ui")
-        if showGroups || CommandLine.arguments.contains("--ui") {
-            let displayed = showGroups ? grouped : book
+        let showScience = CommandLine.arguments.contains("--science-ui")
+        if showScience || showGroups || CommandLine.arguments.contains("--ui") {
+            let displayed = showScience ? measurements : (showGroups ? grouped : book)
             let window = NSWindow(contentRect:NSRect(x:0,y:0,width:910,height:598),styleMask:[.borderless],backing:.buffered,defer:false)
-            let desk = PaperDesk(library:library,books:[displayed,other],book:displayed,count:2,research:research,
+            let desk = PaperDesk(library:library,books:[displayed,other],book:displayed,count:showScience ? 6 : 2,research:research,
                                  client:Ollama(bundled:true),getModel:{ "" },open:{ _ in },jump:{ _,_ in },
                                  speak:{ _ in },save:{ _ in },page:0)
             let host = NSHostingView(rootView:desk)
@@ -527,7 +795,8 @@ import AVFoundation
             host.layoutSubtreeIfNeeded()
             guard let bitmap = host.bitmapImageRepForCachingDisplay(in:host.bounds) else { throw LocalError("No desk image") }
             host.cacheDisplay(in:host.bounds,to:bitmap)
-            let file = showGroups ? ".build/PDF-Studio-P1.png" : ".build/PDF-Studio.png"
+            let file = showScience ? ".build/PDF-Studio-Science.png" :
+                (showGroups ? ".build/PDF-Studio-P1.png" : ".build/PDF-Studio.png")
             try bitmap.representation(using:.png,properties:[:])?.write(to:URL(fileURLWithPath:file))
         }
         let tools = PaperTools()

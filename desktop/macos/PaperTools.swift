@@ -208,10 +208,11 @@ actor PaperTools {
     }
 
     func images(_ sheet: PaperPage, book: Book, library: Library) throws -> [Data] {
-        guard !sheet.figures.isEmpty else { return [] }
+        let crops = sheet.figures + (sheet.equations ?? []).map(\.crop)
+        guard !crops.isEmpty else { return [] }
         let doc = try library.read(book)
         guard let page = doc.page(at:sheet.number) else { throw LocalError("Page unavailable.") }
-        return try sheet.figures.map { try Task.checkCancellation(); return try $0.png(page) }
+        return try crops.map { try Task.checkCancellation(); return try $0.png(page) }
     }
 
     func revisions(_ book: Book, other: Book, library: Library) throws -> [RevisionPage] {
