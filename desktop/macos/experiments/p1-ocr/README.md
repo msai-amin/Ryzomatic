@@ -979,3 +979,52 @@ neighboring `observations.json` contains model drafts and optical reads;
 `$E/figure-probes/V48.N01.A01-audit.md` includes references. Do not
 give these last two files to a reviewer before recording their answers.
 The form has no route back into the verifier.
+
+## Degraded print and reference audit
+
+Run from the macOS project directory after the figure and type runs.
+Keep the earlier model files and observations. The only new training
+inputs are random numbers printed with the original eight training
+faces. MPS training and CPU inference used the same isolated PyTorch
+environment. Commands are separate: all four strict checks below
+currently **exit 1**. Omit `--run` for replay.
+
+```sh
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/coarse_digits.py"
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/coarse_gate.py" --run --check
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/coarse_gate.py" --check
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/coarse_controls.py" --run
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/edition_audit.py" --run --check
+"$PY" -B -m unittest discover -s "$S" -p 'test_*.py'
+```
+
+The primary run has no dependency on the audit. It recomputes all
+earlier positions, verifies hashes, compares retained cells and pairs
+and writes `$E/coarse-check/checkpoint.json`. Counts under `drafts`
+are proposals for eligible regions before verification, never a
+second set of accepted values. Only previously supported prints from
+the same grid can serve as shape examples; the target row and both
+adjacent rows are excluded. No recovered value becomes a template.
+
+A detached digit can lose orientation when OCR reads it separately.
+To resolve this case require examples of all ten digits, matches in
+three separate rows at cosine similarity >= .97 in each orientation,
+a margin of .025 over competing digits and the correct original split
+readings. The inverted shape must explain the actual detached token.
+Both Vision and Tesseract must confirm the upright literal in two
+intact views. Never reinterpret a fused competing number, sign or comma.
+The separate coarse-reader route needs prior line and split agreement
+and intact optical confirmation. Old and new typography tests retain
+all errors, including ambiguous signs and commas. The counterfactual
+period render is diagnostic only and never enters recognition.
+
+The separate reference audit requires Poppler `pdftoppm` and the
+previously downloaded, hash-checked `$E/jresv48n1p1_A1b.pdf`. It
+renders page 25 without reading the text layer. The manually located
+Table 24 region and printed 4+3 layout are specific to this reference.
+Rows and decimal locations come from ink. Every template donor has
+matching whole Vision and Tesseract readings and comes from outside
+the two-row weighing being checked. Only after OCR and shape matching
+are complete does scoring read the held labels. See
+`$E/edition-check/review.md` and `audit.json`. The latter is for
+review only, not a training set or a source of missing primary values.

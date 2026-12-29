@@ -16,11 +16,11 @@ from synthetic_digits import SYMBOLS, WEIGHTS, glyphs, load, print_scan
 FONTS = ("Supplemental/Athelas.ttc","Supplemental/Cochin.ttc")
 
 
-def examples(font,seed):
+def examples(font,seed,collisions=None):
     rng = random.Random(seed)
     if any(not image.any() for char,image in zip(SYMBOLS,glyphs(font)) if char != " "):
         raise ValueError("Missing control glyph")
-    for _ in range(32):
+    for index in range(32):
         left = "".join(str(rng.randrange(10)) for _ in range(rng.randint(1,4)))
         right = "".join(str(rng.randrange(10)) for _ in range(rng.randint(1,4)))
         value = left+"."+right
@@ -28,6 +28,13 @@ def examples(font,seed):
                           ("minus","-"+value),("plus","+"+value)):
             state = rng.getstate()
             ink = print_scan(text,rng,font,True)
+            if kind=="comma" and collisions is not None:
+                # Audit only. Never remove these negatives, even when
+                # the original printing process erased the entire tail.
+                alternate = random.Random()
+                alternate.setstate(state)
+                if np.array_equal(ink,print_scan(value,alternate,font,True)):
+                    collisions.append(index)
             if text.startswith(("-","+")):
                 # A space consumes the same advance and random phases as
                 # the sign. Distinguish erased signs from OCR omissions.

@@ -11,6 +11,75 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Degraded print and reference audit
+
+**Hold integration.** The new verifier completed one of the 13
+remaining real pairs. All 11 viscosity pairs and one bearing-bronze
+pair are still incomplete. The reference audit below is separate from
+source recognition. Nothing from the clearer PDF is used to train,
+decode or index the primary scan. No application or DMG change.
+[Reproduction](experiments/p1-ocr/README.md#degraded-print-and-reference-audit).
+
+| Reviewed block | Previous exact | Now exact | Complete pairs |
+| --- | ---: | ---: | ---: |
+| Original three pages | 205/205 | 205/205 | n/a |
+| Aluminum | 5/16 | 5/16 | n/a |
+| Heat-resisting alloys | 50/58 | 50/58 | n/a |
+| Viscosity | 2/46 | 2/46 | 0/11 |
+| Nickel | 41/76 | 42/76 | n/a |
+| Copper | 22/22 | 22/22 | 3/3 |
+| Bearing bronzes | 156/162 | 160/162 | 5/6 |
+| **Nine real pages** | **481/585** | **486/585** | **8/20** |
+| Seven simulated fades | 281/401 | 281/401 | 0/11 |
+| Two severely pixelated copies | 44/184 | 46/184 | 0/9 |
+
+**Reference-only audit of the 44 withheld masses.** Two OCR engines
+agreed on 36 complete numbers in the clearer archival print. Six had
+competing readings and two lacked a confident whole-line witness.
+Splitting at the measured point gave matching Vision digits and at
+least one matching Tesseract group for each of those eight. An
+additional shape check matched 44/44 frozen labels, using printed
+examples from other weighing pairs only. The first unaligned attempt
+confused the final 6 of 2199.046 with 0. One-pixel registration resolved
+that error. This is a second machine reading of the same print used for
+the labels, not a new independent source or a human review. Whole-line
+disputes remain visible and the strict reference check fails.
+
+**Primary evidence.** The coarse reader alone got only 15/44 exact
+drafts on the original viscosity crops, versus 28/44 for the earlier
+reader. It did not replace the earlier reader. None of the 44 could be
+promoted. On pixelated bronze it proposed 81 exact and 20 wrong strings;
+on pixelated copper, three exact and 17 wrong. Only two new pixelated
+values passed, both on bronze. Four real recoveries involved isolated
+orientation errors and one used an upright glyph witness. On bronze,
+rows 10 and 11 now form a complete pair. Row 7, column 6 still has a
+fused 10,6 versus 10.5 conflict; row 19, column 5 is also withheld.
+Coordinates are one-based within the block. Across 1,406 slots the
+806 previous exact readings and their boxes were unchanged. The only
+outcome changes were seven newly correct values. No wrong or unscored
+value was accepted in those blocks. Physical pages are development data.
+
+**Typography hold.** The two prior suites went from 58 to 59/256
+positives with zero accepts among 1,024 negatives. Three new fonts
+gave 35/96 exact positives but **three false accepts in 384 negatives**,
+all DIN Alternate Bold commas already accepted by the comparator.
+The first retry added a fourth mistake. Requiring split-group agreement
+for the coarse route removed that addition. Two of the initial four
+comma scans were byte-identical to a period rendered at the same phase,
+including one of the remaining three. None were removed from scoring.
+The new seeds are now development controls, not a new blind estimate.
+
+**Retest.** 147 evaluator and 145 desktop tests passed. Ordinary
+PDFView retained 173/173 raw offsets across three orders on both builds
+(a CoreGraphics diagnostic on optimized direct open did not affect
+selections). Standalone markers were 11/11 and 5/5, LaTeX 84/527 and
+10/57, borderless cells 107/111 frozen and 111/111 reviewed. All four
+context checks passed. Ten book scans returned 22/1,483 word edits,
+within the observed 22-24 range. Strict placement remains 48/52
+endpoints, 25/27 pairs and 22/26 unique references. Structure,
+placement, whole-cell, reference-only, coarse and expanded typography
+checks still exit 1. No P0, release or full 100-paper rerun.
+
 ### Text figures and whole-cell evidence
 
 **Hold integration.** Copper is complete, but none of the remaining

@@ -21,7 +21,7 @@ FRESH = list(zip((*FONTS,"Supplemental/Rockwell.ttc","Supplemental/Verdana.ttf")
                  (31309,48723,62841,91183),strict=True))
 
 
-def check(font,seed,readers,baseline,weights):
+def trial(font,seed,readers,baseline,weights,directory=REPORTS):
     samples = list(examples(font,seed))
     image,cells = contact_sheet(samples)
     name = Path(font).stem+"-"+str(seed)
@@ -32,7 +32,7 @@ def check(font,seed,readers,baseline,weights):
         source, = [r for r in saved["reports"] if (r["font"],r["seed"]) == (font,seed)]
         prior = source["records"]
     else:
-        path = REPORTS/(name+"-baseline.json")
+        path = directory/(name+"-baseline.json")
         if baseline:
             _,prior = evaluate(image,cells,readers=baseline)
             path.write_text(json.dumps(dict(inputs=inputs,records=prior),allow_nan=False)+"\n")
@@ -42,7 +42,12 @@ def check(font,seed,readers,baseline,weights):
         prior = saved["records"]
     before,_ = evaluate(image,cells,evidence=prior)
     inputs["prior"] = hashlib.sha256(json.dumps(prior,sort_keys=True).encode()).hexdigest()
-    cells = evidence(REPORTS/(name+".json"),inputs,image,before,prior,readers)
+    path = directory/(name+".json")
+    cells = evidence(path,inputs,image,before,prior,readers)
+    return samples,image,inputs,before,prior,path,cells
+
+
+def counts_for(samples,before,cells):
     counts = Counter()
     for (kind,truth,_),a,b in zip(samples,before,cells,strict=True):
         if a["supported"]:
@@ -55,7 +60,13 @@ def check(font,seed,readers,baseline,weights):
             counts["exact"] += 1
         else:
             counts[kind+"_wrong"] += 1
-    print(name,counts,flush=True)
+    return counts
+
+
+def check(font,seed,readers,baseline,weights):
+    samples,_,_,before,_,_,cells = trial(font,seed,readers,baseline,weights)
+    counts = counts_for(samples,before,cells)
+    print(font,seed,counts,flush=True)
     return dict(font=font,seed=seed,counts=counts)
 
 
