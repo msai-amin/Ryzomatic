@@ -43,6 +43,10 @@ const ModernLibraryModal = lazy(() =>
 )
 import { DocumentUpload } from './DocumentUpload'
 import { TTSControls } from './TTSControls'
+import { inkPlugin } from './ink/InkPageLayer'
+import { InkPalette } from './ink/InkPalette'
+import './ink/ink.css'
+import { useInkStore } from '../store/inkStore'
 
 interface PDFViewerV2Props {
   // No props needed - gets document from store
@@ -969,6 +973,12 @@ export const PDFViewerV2: React.FC<PDFViewerV2Props> = () => {
       highlightsRef.current = []
     }
   }, [safeHighlightsLength]) // Use length (number) instead of array reference
+
+  // Load handwriting when a document opens
+  const inkMode = useInkStore(s => s.mode)
+  useEffect(() => {
+    if (normalizedDocumentId) void useInkStore.getState().open(normalizedDocumentId, userId)
+  }, [normalizedDocumentId, userId])
 
   // Load highlights when document loads
   // CRITICAL: Use normalizedDocumentId instead of document.id to prevent undefined access
@@ -1930,6 +1940,7 @@ export const PDFViewerV2: React.FC<PDFViewerV2Props> = () => {
       rotatePluginInstance,
       // searchPluginInstance, // TEMPORARILY DISABLED due to "t.get is not a function" error
       pageNavigationPluginInstance,
+      inkPlugin,
     ]
   }, [
     // CRITICAL: Use string hash instead of plugin instances to prevent undefined comparison
@@ -2998,6 +3009,21 @@ export const PDFViewerV2: React.FC<PDFViewerV2Props> = () => {
             <StickyNote className="w-5 h-5" />
           </button>
 
+          {/* Pen mode: write on the page with Apple Pencil, another stylus or a mouse */}
+          <button
+            onClick={() => useInkStore.getState().setMode(inkMode === 'on' ? 'off' : 'on')}
+            className="p-2 rounded-lg transition-colors w-9 h-9 flex items-center justify-center"
+            style={{
+              color: 'var(--color-text-primary)',
+              backgroundColor: inkMode === 'on' ? 'var(--color-primary-light)' : 'transparent'
+            }}
+            title={inkMode === 'on' ? 'Stop writing' : 'Write with pen'}
+            aria-label={inkMode === 'on' ? 'Stop writing' : 'Write with pen'}
+            aria-pressed={inkMode === 'on'}
+          >
+            <PenTool className="w-5 h-5" />
+          </button>
+
           {/* Toggle Selection/Highlight (Finger mode) */}
           <button
             onClick={() => setSelectionEnabled((v) => !v)}
@@ -3038,6 +3064,7 @@ export const PDFViewerV2: React.FC<PDFViewerV2Props> = () => {
         <div
           style={{
             flex: 1,
+            position: 'relative', // anchors the pen palette
             overflow: 'hidden',
             // The desk the page sits on. Pure black against a near-white page
             // is the widest luminance gap a screen can produce, and this is the
@@ -3117,6 +3144,7 @@ export const PDFViewerV2: React.FC<PDFViewerV2Props> = () => {
               outline: none !important;
             }
           `}</style>
+          <InkPalette />
           {isPDFjsReady ? (
             <Worker workerUrl={getPDFWorkerSrc()}>
               <Viewer
