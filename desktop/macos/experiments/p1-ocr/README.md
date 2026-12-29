@@ -929,3 +929,53 @@ from stored predictions; it does not rerun the models or optical engines.
 The separate `type-controls.json` records the two unused fonts and
 random seeds, including erased signs. A font with no correct positive
 examples fails even if every non-target was withheld.
+
+## Text figures and whole-cell evidence
+
+Keep the digit weights, page records and type controls above, including
+the failed checks. The following readers use random synthetic examples
+in 15 training faces with additional resampling. The two model-selection
+faces and all control fonts are excluded from training. The checkpoints
+and review forms are experiments only. Run each command separately:
+
+```sh
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/figure_styles.py" groups
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/figure_styles.py" lines
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/figure_gate.py" --run --check
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/figure_gate.py" --check
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/figure_controls.py" --run
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/figure_controls.py" --run --fresh
+"$PY" -B -m unittest discover -s "$S" -p 'test_*.py'
+```
+
+Both page checks currently **exit 1** for incomplete transcriptions.
+The two typography checks pass; omit `--run` to replay either one.
+The original strings share two seeds across fonts. The fresh set uses
+one different seed per font, with two additional typefaces. No page
+labels enter training or recognition. The replay checks the previous
+evidence digest, model weights, image bytes and crop coordinates, then
+compares previously correct cells and pair placement individually.
+
+Only withheld cells are eligible. A secondary point detector requires
+one compact mark at three contrast levels and clear gaps on both sides.
+For text figures the decimal can be higher than the lowest digit.
+Reject ambiguous tails. Require a complete line and split-group match
+from at least one model pair. Do not replace a competing original number
+or sign. A clipped prefix needs the same point and a wider crop; a bare
+fraction needs both original digit groups confirmed at that point.
+
+Both intact Vision renders must read the entire literal. Require a
+matching Tesseract line or, when absent, agreement of both model pairs,
+all four Vision line views, a matching Tesseract group and no competing
+isolated Vision number. A conflicting full numeric reading or Tesseract
+digit vetoes the proposal. Isolated Vision can invert 6 and 9; it is
+not treated as an independent whole word. Repeated views of one engine
+are stability checks, not statistically independent votes.
+
+See `$E/figure-probes/checkpoint.json` for per-page verified results and
+separate proposal scores. For a blind reading use only the PNGs and
+`$E/figure-probes/real-scan-V48.N01.A01.pdf-flat/transcribe.md`. The
+neighboring `observations.json` contains model drafts and optical reads;
+`$E/figure-probes/V48.N01.A01-audit.md` includes references. Do not
+give these last two files to a reviewer before recording their answers.
+The form has no route back into the verifier.

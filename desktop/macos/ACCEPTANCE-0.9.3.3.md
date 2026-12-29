@@ -11,6 +11,69 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Text figures and whole-cell evidence
+
+**Hold integration.** Copper is complete, but none of the remaining
+44 bottle masses in the viscosity table passed independent verification.
+No change to the app, indexing, P0 models or DMGs. The physical documents
+are development controls. The new holdout consists of synthetic strings,
+not newly annotated scans.
+[Reproduction](experiments/p1-ocr/README.md#text-figures-and-whole-cell-evidence).
+
+| Reviewed block | Previous exact | Now exact | Complete pairs |
+| --- | ---: | ---: | ---: |
+| Original three pages | 205/205 | 205/205 | n/a |
+| Aluminum | 5/16 | 5/16 | n/a |
+| Heat-resisting alloys | 50/58 | 50/58 | n/a |
+| Viscosity | 2/46 | 2/46 | 0/11 |
+| Nickel | 41/76 | 41/76 | n/a |
+| Copper | 20/22 | 22/22 | 3/3 |
+| Bearing bronzes | 150/162 | 156/162 | 4/6 |
+| **Nine real pages** | **473/585** | **481/585** | **7/20** |
+| Seven simulated fades | 271/401 | 281/401 | 0/11 |
+| Two severely pixelated copies | 28/184 | 44/184 | 0/9 |
+
+**Retention.** Across 1,406 slots including blanks and unscored
+positions, all 772 previous exact readings retained their literal and
+box. The only changed outcomes were 34 additional correct readings.
+No wrong or unsupported values were accepted in the reviewed regions.
+This does not cover the rest of each page. All 20 real and nine
+pixelated pairs were located. The pixelated gains were all on bronze;
+pixelated copper remains 0/22. Placement is not transcription.
+
+**Viscosity.** On the 44 withheld positions, the earlier line reader
+was exact on 17, wrong on 24 and silent on three. The new one was
+exact on 28 and wrong on 16. Requiring agreement with both views of
+each digit group gave 17 exact drafts and one error, versus six exact
+and two errors previously. Both models misread 2199.046 as 2199.040.
+None of these drafts count as verified. Across both attempts, 25
+positions lacked confident line/group agreement, 16 had conflicting
+readings, two had an uncertain punctuation baseline and one lacked
+whole-cell confirmation. A separate, reference-free transcription
+sheet contains all 44 original crops in shuffled order. No independent
+human adjudication is claimed. The clearer reference PDF was not an
+input to any reader.
+
+**Typography.** In the two existing seeds Athelas rose from 0 to 7/64
+and Cochin from 10 to 14/64. A low-resolution Athelas comma fooled
+both optical engines. Measuring the mark relative to the digit ink
+withheld that case. On four new seeds (32 positives each), Athelas
+improved 3 to 9, Cochin 5 to 6, Rockwell 6 to 8 and Verdana 11 to 14:
+25 to 37/128 overall. Both suites passed the nonzero-per-seed gate.
+No wrong positives or accepted non-targets across 1,024 negative
+controls, including five erased signs. Synthetic coverage remains low.
+
+**Retest.** 138 evaluator and 145 desktop tests passed. Two PDFView
+builds retained 173/173 raw offsets in each of three orders. Standalone
+markers were 11/11 and 5/5, LaTeX 84/527 and 10/57, and borderless
+cells 107/111 frozen and 111/111 reviewed. All four context checks
+passed. Placement remains 48/52 endpoints, 25/27 pairs and 22/26
+unique references. Two native runs and one optimized run on ten book
+scans each produced 24/1,483 word edits, two above the last checkpoint
+but seen in earlier runs. No native code changed. Strict structure,
+placement, numeric, restoration, paired, digit and whole-cell checks
+still exit 1. No P0 or full 100-paper rerun.
+
 ### Digit verification and paired transcription
 
 **Hold integration.** Two of 46 viscosity measurements passed the

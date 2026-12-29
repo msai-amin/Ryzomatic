@@ -43,8 +43,7 @@ def examples(font,seed):
             yield kind,text,255-sample
 
 
-def check(font,readers,seed):
-    samples = list(examples(font,seed))
+def contact_sheet(samples):
     sheet = np.full((len(samples)*36,256),255,np.uint8)
     cells = []
     for i,(_,_,sample) in enumerate(samples):
@@ -53,7 +52,12 @@ def check(font,readers,seed):
         sheet[y:y+20,10:10+w] = sample
         cells.append(dict(grid=0,row=i,column=0,box=[10,y,10+w,y+20],
                           supported=False,vision=[],literal=None))
-    outputs,records = evaluate(Image.fromarray(sheet),cells,readers=readers)
+    return Image.fromarray(sheet),cells
+
+
+def check(font,readers,seed):
+    samples = list(examples(font,seed))
+    outputs,records = evaluate(*contact_sheet(samples),readers=readers)
     counts = Counter()
     for (kind,text,_),cell in zip(samples,outputs,strict=True):
         state = "withheld"

@@ -28,7 +28,7 @@ def audit(report):
     return results
 
 
-def write_audit(paper,report):
+def write_audit(paper,report,out=OUT):
     # Output only: reference values never enter the recognition path.
     lines = ["# "+Path(paper["source"]).name+" / page "+str(paper["page"]),
              "",paper["table"],"",
@@ -50,7 +50,29 @@ def write_audit(paper,report):
                 reason = cell.get("reason","No stable decimal region")
         lines.append("| {} | {} | {} | {} | {} |".format(
             slot["row"]+1,slot["column"]+1,slot["expected"],verified,reason))
-    (OUT/(Path(paper["source"]).stem+"-audit.md")).write_text("\n".join(lines)+"\n")
+    (out/(Path(paper["source"]).stem+"-audit.md")).write_text("\n".join(lines)+"\n")
+
+
+def trials(weights,run=False):
+    names = ("groups","lines")
+    readers = None
+    if run:
+        import torch
+        from synthetic_digits import load
+        torch.set_num_threads(3)
+        readers = {n:load(n) for n in names}
+    for paper,mode,_,png,size,_,before in pages():
+        record = OUT/(mode+"-"+png.stem+".json")
+        inputs = dict(raster=digest(png),models=weights,review_only=True)
+        image = Image.open(png).convert("L")
+        if run:
+            _,evidence = evaluate(image,before,readers=readers)
+            record.write_text(json.dumps(dict(inputs=inputs,records=evidence),allow_nan=False)+"\n")
+        trial = json.loads(record.read_bytes())
+        if inputs != trial["inputs"]:
+            raise ValueError("Changed image or model")
+        cells,_ = evaluate(image,before,evidence=trial["records"])
+        yield paper,mode,png,size,before,cells,record,trial["records"]
 
 
 def main():
@@ -58,26 +80,9 @@ def main():
     cli.add_argument("--run",action="store_true")
     cli.add_argument("--check",action="store_true")
     args = cli.parse_args()
-    names = ("groups","lines")
-    weights = {n:digest(OUT/(n+".pt")) for n in names}
-    readers = None
-    if args.run:
-        import torch
-        from synthetic_digits import load
-        torch.set_num_threads(3)
-        readers = {n:load(n) for n in names}
+    weights = {n:digest(OUT/(n+".pt")) for n in ("groups","lines")}
     results = []
-    for paper,mode,_,png,size,_,before in pages():
-        record = OUT/(mode+"-"+png.stem+".json")
-        inputs = dict(raster=digest(png),models=weights,review_only=True)
-        image = Image.open(png).convert("L")
-        if args.run:
-            _,evidence = evaluate(image,before,readers=readers)
-            record.write_text(json.dumps(dict(inputs=inputs,records=evidence),allow_nan=False)+"\n")
-        trial = json.loads(record.read_bytes())
-        if inputs != trial["inputs"]:
-            raise ValueError("Changed image or model")
-        cells,_ = evaluate(image,before,evidence=trial["records"])
+    for paper,mode,png,size,before,cells,_,_ in trials(weights,args.run):
         r = score(paper,size,before,cells)
         r.update(audit=audit(r),source=paper["sha256"],mode=mode)
         if mode == "real":

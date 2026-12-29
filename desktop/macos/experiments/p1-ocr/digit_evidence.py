@@ -111,7 +111,7 @@ def split_images(record, gray):
     return gray[:,:x],gray[:,z:]
 
 
-def infer(items, readers):
+def infer(items, readers,extra=()):
     from synthetic_digits import decode
     gray = [g for _,g in items]
     parts = [a for record,g in items for view in (g,cv2.GaussianBlur(g,(3,3),1.))
@@ -122,7 +122,7 @@ def infer(items, readers):
     for i,((record,g),line) in enumerate(zip(items,lines,strict=True)):
         a,b,c,d = groups[4*i:4*i+4]
         record.update(line=line,groups=[[a,c],[b,d]])
-        if agreement(record):
+        if agreement(record) or record["index"] in extra:
             candidates.append((record,g))
 
     def optical(item):
