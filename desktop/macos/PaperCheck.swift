@@ -151,9 +151,15 @@ import Vision
 
     // Some PDFKit text streams change with page access order. Check physical
     // identity independently of the stricter raw-offset corpus checkpoint.
-    static func orderCheck(_ url: URL) throws {
+    @MainActor static func orderCheck(_ url: URL) throws {
         let digest = try Maintenance.hash(url)
         let source = try VerifiedStream.requested()
+        let viewer = CommandLine.arguments.contains("--viewer") ? PDFView(frame:NSRect(x:0,y:0,width:768,height:900)) : nil
+        let reuse = CommandLine.arguments.contains("--reuse-document")
+        try check(!reuse || viewer != nil,"Document reuse requires PDFView")
+        let session = reuse ? PDFDocument(url:url) : nil
+        try check(!reuse || session != nil,"Failed to open viewer document")
+        try check(viewer == nil || source != nil,"Viewer test requires the saved archive")
         try check(source == nil || source?.digest == digest,"Mismatched source archive")
         var reference: [String:Int]?
         let book = UUID()
@@ -167,25 +173,28 @@ import Vision
             try check(!baseline.isEmpty,"Missing raw baseline for this document")
         }
         var historical = [String:String]()
+        var identities = [String:String]()
         var rawFailures = [String]()
         var bindingFailures = [String]()
         for order in ["sequential","reverse","direct"] {
-            guard let doc = PDFDocument(url:url) else { throw LocalError("Missing PDF") }
+            guard let doc = session ?? PDFDocument(url:url) else { throw LocalError("Missing PDF") }
             var anchors: [String:Int] = [:]
             var rawHits = 0, moved = 0
             var bindings = Set<String>()
+            var displayed = 0, redirected = 0
             var section = "Body"
             let pages = Array(0..<doc.pageCount)
             for n in order == "reverse" ? pages.reversed() : pages {
                 try autoreleasepool {
-                    guard let input = order == "direct" ? PDFDocument(url:url) : doc,
+                    guard let input = order == "direct" && !reuse ? PDFDocument(url:url) : doc,
                           let originalPage = input.page(at:n) else {
                         throw LocalError("Missing native page")
                     }
-                    let replacement = CommandLine.arguments.contains("--no-stream-retry") ? nil :
+                    let replacement = reuse || CommandLine.arguments.contains("--no-stream-retry") ? nil :
                         try source?.recover(originalPage,digest:digest,url:url)
                     defer { withExtendedLifetime(replacement) {} }
                     let page = replacement?.page(at:n) ?? originalPage
+                    if let viewer, viewer.document !== page.document { viewer.document = page.document }
                     guard let raw = page.string as NSString? else { throw LocalError("Missing native text") }
                     let sheet = try PaperPage.read(page,number:n,digest:digest,section:&section)
                     var spans = sheet.figures.map(\.caption) + (sheet.axisLabels ?? [])
@@ -219,7 +228,21 @@ import Vision
                         let offsetKey = "\(digest):\(n):\(span.start):\(span.end)"
                         if let source {
                             if let range = source.savedRange(span,on:page,digest:digest) {
-                                bindings.insert("\(digest):\(n):\(range.location):\(NSMaxRange(range))")
+                                let address = "\(digest):\(n):\(range.location):\(NSMaxRange(range))"
+                                bindings.insert(address)
+                                if let viewer {
+                                    try check(identities[address] == nil || identities[address] == key,
+                                              "Viewer address changed identity")
+                                    identities[address] = key
+                                    evidence.offset = range.location
+                                    guard let target = ViewerCitation.reveal(evidence,digest:digest,in:viewer),
+                                          target.saved.offset == range.location, target.liveRange == span.range,
+                                          target.selection.bounds(for:page).intersects(span.rect) else {
+                                        throw LocalError("Invalid viewer selection on page \(n+1) at \(span.start)")
+                                    }
+                                    displayed += 1
+                                    if range != target.liveRange { redirected += 1 }
+                                }
                             } else {
                                 print("UNBOUND",n,span.start,span.end)
                             }
@@ -239,6 +262,11 @@ import Vision
             try check(!anchors.isEmpty && anchors == reference,"Changed text or geometry: \(order)")
             print("PASS",order,anchors.values.reduce(0,+),"literal anchors with matching bounds")
             print("METRIC moved saved anchors",moved)
+            if viewer != nil {
+                print("METRIC PDFView",order,displayed,"verified selections",redirected,"live changes")
+                try check(displayed == baseline.count,"Unverified viewer selections")
+                if reuse { try check(moved == 0 && viewer?.document === session,"In-session viewer drift") }
+            }
             if audit {
                 print("METRIC raw",order,rawHits,"of",baseline.count)
                 if source != nil {
@@ -510,8 +538,11 @@ import Vision
         var anchors = 0, pages = 0, hits = 0, seen = 0, expected = 0, spans = 0, crops = 0
         var denseMismatches: [String] = []
         let verifyGroups = CommandLine.arguments.contains("--verified-groups")
-        let reviewMarkers = CommandLine.arguments.contains("--review-markers")
+        let stableMarkers = CommandLine.arguments.contains("--stable-markers")
+        let reviewMarkers = stableMarkers || CommandLine.arguments.contains("--review-markers")
+        if stableMarkers { try MarkerReview.checks() }
         var addedHits = 0, addedSeen = 0
+        var standaloneHits = 0, standaloneSeen = 0
         if verifyGroups {
             let peers = ["12,345"]
             for (raw,across,down,reads,expected) in [
@@ -589,7 +620,19 @@ import Vision
                     if reviewMarkers {
                         let a = try MarkerReview.observe(page,size:3000)
                         let b = try MarkerReview.observe(page,size:2200)
-                        let proposals = MarkerReview.corroborate(a,b,excluding:sheet.equations ?? [],frame:frame)
+                        let proposals: [PaperEquation]
+                        if stableMarkers {
+                            let c = try MarkerReview.observe(page,size:2600)
+                            proposals = MarkerReview.consensus([a,b,c],excluding:sheet.equations ?? [],frame:frame)
+                            for eq in MarkerReview.consensus([a,b,c],excluding:[],frame:frame) {
+                                standaloneSeen += 1
+                                let y = (frame.maxY-eq.source.rect.midY)/frame.height*940
+                                if let number = eq.number.flatMap(Int.init), let printed = sample.tags[number],
+                                   abs(y-Double(printed)) <= 17 { standaloneHits += 1 }
+                            }
+                        } else {
+                            proposals = MarkerReview.corroborate(a,b,excluding:sheet.equations ?? [],frame:frame)
+                        }
                         for eq in proposals {
                             guard eq.imageOnly, eq.latex == nil, let number = eq.number.flatMap(Int.init),
                                   NSImage(data:try eq.crop.png(page)) != nil else {
@@ -640,8 +683,15 @@ import Vision
         }
         print("SCIENCE pages",pages,"anchors",anchors,"of",pages*2,"numbered",hits,"of",expected,"proposals",seen,"image only",crops,"spans",spans)
         if reviewMarkers {
-            print("REVIEW with two-scale markers",hits+addedHits,"of",expected,"proposals",seen+addedSeen)
+            print(stableMarkers ? "REVIEW with consensus" : "REVIEW with two-scale markers",
+                  hits+addedHits,"of",expected,"proposals",seen+addedSeen)
             try check(addedHits == addedSeen,"Unverified supplemental marker")
+            if stableMarkers {
+                print("REVIEW no base detections",standaloneHits,"of",expected,"proposals",standaloneSeen)
+                fflush(stdout)
+                try check(standaloneHits == standaloneSeen && standaloneHits == expected,
+                          "Incomplete or erroneous standalone equation detections")
+            }
         }
         fflush(stdout)
         try check(pages==8 && anchors*10>=pages*2*9 && (hits+addedHits)*5>=expected*4 &&
@@ -954,7 +1004,9 @@ import Vision
     @MainActor static func main() async throws {
         // AppKit initialization itself affects native text order on some PDFs.
         // Keep the isolated archive reader headless, not the UI or Vision tests.
-        if !CommandLine.arguments.contains("--source-archive") { _ = NSApplication.shared }
+        if !CommandLine.arguments.contains("--source-archive") || CommandLine.arguments.contains("--viewer") {
+            _ = NSApplication.shared
+        }
         if CommandLine.arguments.contains("--independent") {
             try await independentChecks()
             return
@@ -986,6 +1038,7 @@ import Vision
         }
         try restorationChecks()
         try streamChecks(root)
+        try MarkerReview.checks()
         try complexTableChecks(root)
         let measurements = try await continuedChecks(library)
         let grouped = try await groupedChecks(library)
@@ -1026,6 +1079,19 @@ import Vision
                                .init(span:PaperSpan(text:"14",start:oldCell.start,box:wide.box),label:"Wrong row")]
         let page = doc.page(at:0)!
         let repaired = moved.reanchored(on:page,digest:hash)
+        let view = PDFView(frame:NSRect(x:0,y:0,width:600,height:800))
+        view.document = doc
+        let session = ViewerCitation.Session(document:doc,book:book.id,digest:hash)
+        let displayed = ViewerCitation.reveal(moved,digest:hash,in:view)
+        try check(session.matches(moved,in:view) && displayed?.liveRange == cell.range &&
+                  displayed?.saved.offset == moved.offset && displayed?.saved.anchorID == ref.anchorID &&
+                  view.currentSelection?.bounds(for:page).intersects(cell.rect) == true,
+                  "Viewer failed to resolve repeated value")
+        try check(ViewerCitation.reveal(moved,digest:"different",in:view) == nil && view.currentSelection == nil,
+                  "Viewer kept invalid citation")
+        view.document = rotatedDoc
+        try check(!session.matches(moved,in:view),"Viewer reused a replaced document")
+        view.document = doc
         try check(repaired?.offset == cell.start && repaired?.anchorID == ref.anchorID &&
                   repaired?.origin?.cells == [.init(span:cell,label:"Treatment")] &&
                   moved.reanchored(on:page,digest:"wrong") == nil &&
@@ -1039,6 +1105,8 @@ import Vision
                   broken.resolve(original:raw as NSString,on:page,digest:hash,book:book.id) == nil,
                   "Saved sidecar used the wrong text stream")
         moved.origin?.boxes = [.init(doc.page(at:0)!.bounds(for:.cropBox))]
+        try check(ViewerCitation.reveal(moved,digest:hash,in:view) == nil,"Viewer accepted ambiguous placement")
+        print("PASS PDFView stable identity, moved duplicate, document change and ambiguity")
         try check(moved.anchorID != ref.anchorID && moved.locate(on:doc.page(at:0)!) == nil,
                   "Ambiguous geometry accepted")
         var duplicateHeader = grid.rows

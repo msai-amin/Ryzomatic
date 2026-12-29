@@ -11,6 +11,84 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Viewer sessions and native corroboration
+
+**Hold integration.** Verified in-session navigation, recovery of 24
+withheld cells with a native text layer and standalone numbered-equation
+detection passed their focused checks. The historical raw-offset gate
+is not stable across builds and the OCR-only coverage gate remains
+open. Reader changes require `P1_VERIFIED_VIEWER`; the shipping builds
+do not enable this flag. No model, index, release or P0 changes.
+[Reproduction](experiments/p1-ocr/README.md#viewer-sessions-and-native-corroboration).
+
+**Viewer.** A citation keeps its original offset and identity. Navigate
+with a separately verified live range, then check the selected page,
+literal and bounds in PDFView. Reuse an existing document for subsequent
+verified jumps only while the book, document object and digest match.
+The ordinary file-hash check still runs before following a citation.
+
+| Same-document PDFView trial | Selections verified across 3 traversals | Movement within session | Raw historical matches per traversal |
+| --- | ---: | ---: | ---: |
+| Debug | 519/519 | 0 | 170/173 |
+| Optimized | 519/519 | 0 | 165/173 |
+
+In an earlier cold-reopening control, live positions changed 3 and 5
+times relative to the first traversal. Even though all displayed
+selections and saved coordinates were correct, **neither session passed
+the historical raw-offset requirement**. Rebinding is not raw credit.
+The negative tests include repeated cell values, changed documents
+and ambiguous geometry. The opt-in reader compiled; the automated UI
+check exercises the PDFView helper, not an entire interactive user session.
+
+The headless 100-paper archive test returned **24,468/24,468** in the
+optimized build and **24,464/24,468** during debug development. The four
+missing addresses were on file pages 29-31 of `1807.06212.pdf`. No
+relocation credit. The previous headless binary still returned 173/173
+for this paper in all three reading orders. Both corpus runs retained
+2,751 pages, 713/713 Markdown tables, 22,784/22,784 cells, 1,666/1,666
+captions, 18 axis labels, 3,883 equation spans and zero placement
+warnings. Saved-library raw offsets: 200/200.
+
+**Borderless tables.** All 87 earlier placements were retained, 86
+correct under the frozen references and one disputed. A separate pass
+using native PDF selections and optical readings recovered the remaining
+24 on these five development pages. Neither references nor supplied
+table rectangles are used for proposals.
+
+| Page | Added | Frozen exact | Reviewed exact |
+| --- | ---: | ---: | ---: |
+| 8ec7ac | 11 | 35/36 | 36/36 |
+| 4b8f75 | 1 | 32/32 | 32/32 |
+| 529eeb | 4 | 10/11 | 11/11 |
+| cf7ccd | 7 | 10/12 | 12/12 |
+| f86995 | 1 | 20/20 | 20/20 |
+| Total | 24 | 107/111 | 111/111 |
+
+**Disputed reference.** The printed minimum is **1: 1.15**, not
+1: 1.5. Ghostscript extracted the same digits independently of PDFKit
+and OCR. Three more mismatches involved a name (hash only), a seven-dot
+leader and a period following a closing quote. All four were checked
+against Poppler renders and independently reproduced from the original
+PDF glyphs. [Review record](experiments/p1-ocr/natural-adjudication.json)
+is separate from the unchanged labels. These are post-hoc technical
+checks, not independent human annotation or evidence of generalization.
+The OCR-only result remains 86/111. No new evidence is indexed.
+
+**Equations.** Three unmasked reads at different scales, with a veto
+for contradictory tags or positions. Debug and optimized runs both
+located 11/11 development and 5/5 holdout markers with zero false
+proposals, including a separate score with all original detections
+removed. In these runs the original detector also found all 16; this
+does not erase its earlier intermittent misses. Page-text anchors:
+15/16 and 16/16. Marker locations are not transcriptions.
+
+**Regression checks.** No lost exact LaTeX IDs: 84/527 prior and
+10/57 recent references. The 252-cell audit, 28 preview positions,
+48/130 corroborated withheld locations and eight row paths remain
+unchanged. 83 evaluator tests, 145 desktop 933 tests, the native PDF
+Studio suite and fallback table check passed. The broader structure
+gate still exits 1 for neighbor and coverage failures.
+
 ### Archived offsets and fresh holdouts
 
 **Hold integration.** The isolated archive reader recovered the historical

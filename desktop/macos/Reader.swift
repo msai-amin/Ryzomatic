@@ -231,6 +231,9 @@ struct Reader: View {
     @State private var additionalQuotes: [Evidence] = []
     @State private var overlays: [PDFAnnotation] = []
     @State private var pendingQuote: Evidence?
+    #if P1_VERIFIED_VIEWER
+    @State private var citationSession: ViewerCitation.Session?
+    #endif
     @State private var ocrQuote: String?
     @State private var tabs: [UUID] = []
     @State private var columns = NavigationSplitViewVisibility.all
@@ -1131,6 +1134,19 @@ struct Reader: View {
     }
     private func showSource(_ source: Evidence, in doc: PDFDocument) {
         guard let p = doc.page(at: source.page) else { problem = "Source page unavailable."; return }
+        #if P1_VERIFIED_VIEWER
+        if !source.scanned, let origin = source.origin, origin.method == "PDFKit",
+           source.offset != nil, !origin.boxes.isEmpty {
+            guard pdf.document === doc,
+                  ViewerCitation.reveal(source,digest:origin.digest,in:pdf) != nil else {
+                problem = "The citation could not be verified against this page."
+                return
+            }
+            accessible = false
+            citationSession = .init(document:doc,book:source.book,digest:origin.digest)
+            return
+        }
+        #endif
         let resolved = source.scanned ? scans[source.book]?[source.page].flatMap { source.locate(in:$0) } : source.locate(on:p)
         guard let range = resolved else {
             problem = "The saved excerpt could not be verified against this page. Check indexing or OCR."
@@ -1156,6 +1172,19 @@ struct Reader: View {
         if !filter.includes(books[i], in: desk) { filter = .all }
         books[i].page = n
         save()
+        #if P1_VERIFIED_VIEWER
+        if selected == id, let quote = pendingQuote, quote.book == id, quote.page == n,
+           let session = citationSession, session.matches(quote,in:pdf), let doc = pdf.document,
+           n >= 0, n < doc.pageCount, let target = doc.page(at:n) {
+            pendingQuote = nil
+            speech.stop()
+            selection = ""
+            page = n
+            passage = target.string?.trimmingCharacters(in:.whitespacesAndNewlines) ?? ""
+            showSource(quote,in:doc)
+            return
+        }
+        #endif
         if selected == id { openBook() } else { selected = id }
     }
     private func save() {

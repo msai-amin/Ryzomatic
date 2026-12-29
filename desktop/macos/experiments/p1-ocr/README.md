@@ -568,3 +568,58 @@ the same unique, physically aligned tag. No tag is copied into the page
 transcript. Report base numbers and the augmented count separately.
 Require all printed tags and no incorrect added proposal in review mode.
 Omit `--review-markers` to test the original page recognizer alone.
+
+## Viewer sessions and native corroboration
+
+Recompile the exporter and paper harness as above. The viewer experiment
+uses the same selection helper as the opt-in Reader build. To compile
+that app variant, add `-D P1_VERIFIED_VIEWER` and
+`experiments/p1-ocr/ViewerCitation.swift` to the Swift compiler inputs in
+the normal app build command and use a separate executable destination.
+Neither edition enables the flag by default. From the same shell as above:
+
+```sh
+"$P" --order-check "$F" --verify-anchors --source-archive "$A" --viewer --no-stream-retry
+"$P" --order-check "$F" --verify-anchors --source-archive "$A" --viewer --reuse-document
+"$P" --science --dev --verified-groups --stable-markers
+"$P" --science --verified-groups --stable-markers
+"$P" --science-ui
+"${E}/export" --natural --native-words "${pages[@]}"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/native_cells.py"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/check_glyphs.py"
+"${PY}" -B -m unittest discover -s "$S" -p 'test_*.py'
+```
+
+The two viewer commands **still fail the historical raw-offset check**
+when any live PDFKit offset differs. They use AppKit and real PDFView
+selections. Reuse keeps one document for the three traversals (the
+direct traversal then jumps within that document). Check current text,
+physical bounds and saved identity after navigation. Do not report a
+verified selection as a matching raw offset. The earlier archive-only
+test remains headless. No baseline should be regenerated.
+
+The marker trial runs unmasked Vision at 3,000, 2,200 and 2,600 pixels.
+Two readings must agree on a unique physical tag. A conflicting third
+observation vetoes the proposal. Check both supplementation of the page
+detector and a second score excluding **all** base detections. Require
+complete coverage and zero false proposals on the standalone check.
+This tests locations, not formula contents.
+
+The native table trial needs the wrapped checkpoint, the original five
+PDFs and their exported rasters, plus the macOS word list for reviewing
+line-end hyphens. It never replaces the OCR-only result. Use PDFKit
+words in confirmed visual bands only for previously unfilled positions.
+Keep their native boxes and ranges in `token.parts`, with per-line optical
+readings in `audit`. Require another Vision reading when confident
+optical readings conflict. Reject incomplete duplicate rows. Mark joined
+words, ratio spacing and paired closing quotes as display interpretations,
+not new raw literals. No output is eligible for indexing.
+
+The score in `$E/native-checkpoint.json` includes both the untouched
+references and a separately reviewed development score. See
+[the four source corrections](natural-adjudication.json). The final
+glyph audit uses Ghostscript (`gs`) and Poppler (`pdfinfo`) against the
+pinned original PDFs, independently of OCR and proposal files. It checks
+printed characters, not positioning spaces; inspect the printed page for
+spacing. It is not a second human annotation. Do not use this adjusted
+score as an independent holdout or as evidence of scanned-page accuracy.

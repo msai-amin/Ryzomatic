@@ -11,7 +11,7 @@ compile() {
     shift
     swiftc -j 8 -target arm64-apple-macosx14.0 "${core[@]}" "$@" -o ".build/930/$name"
 }
-compile paper PaperDesk.swift experiments/p1-ocr/{VerifiedStream,MarkerReview}.swift PaperCheck.swift
+compile paper PaperDesk.swift experiments/p1-ocr/{VerifiedStream,MarkerReview,ViewerCitation}.swift PaperCheck.swift
 .build/930/paper --fixtures
 if [[ "${1:-}" != "--samples" ]]; then
     compile visual VisualizeView.swift VisualizationCheck.swift

@@ -27,13 +27,15 @@ import PDFKit
         let base = URL(fileURLWithPath: ".build/930")
         let natural = CommandLine.arguments.contains("--natural")
         let blind = CommandLine.arguments.contains("--math-blind")
+        let nativeWords = CommandLine.arguments.contains("--native-words")
+        guard !nativeWords || natural else { throw LocalError("Native verification is a separate natural-table control") }
         guard !(natural && blind) else { throw LocalError("Choose one evaluation cohort") }
         let selected = Set(CommandLine.arguments.filter { $0.hasSuffix(".pdf") })
         if natural && selected.isEmpty { throw LocalError("Specify natural table PDFs") }
         let groups = blind ? ["math-blind"] : natural ? ["natural"] : ["tables", "old_scans_math", "arxiv_math"]
         for group in groups {
             let folder = base.appendingPathComponent("independent/\(group)")
-            let output = base.appendingPathComponent("p1-eval/input/\(group)")
+            let output = base.appendingPathComponent(nativeWords ? "p1-eval/native-words" : "p1-eval/input/\(group)")
             try fm.createDirectory(at: output, withIntermediateDirectories: true)
             let files = try fm.contentsOfDirectory(atPath: folder.path).sorted()
             if natural && !selected.isSubset(of: files) { throw LocalError("Missing natural table PDF") }
@@ -45,6 +47,24 @@ import PDFKit
                    fm.fileExists(atPath:path.appendingPathExtension("json").path) { continue }
                 guard let doc = PDFDocument(url: url), doc.pageCount == 1,
                       let page = doc.page(at: 0) else { throw LocalError("Invalid PDF: \(name)") }
+                if nativeWords {
+                    guard page.rotation == 0, let text = page.string, !text.isEmpty else {
+                        throw LocalError("No native word stream: \(name)")
+                    }
+                    let frame = page.bounds(for:.cropBox)
+                    let size = try NSBitmapImageRep(data:Data(contentsOf:base.appendingPathComponent(
+                        "p1-eval/input/natural/\(name).png")))
+                    guard let size else { throw LocalError("Missing original raster") }
+                    let sx = CGFloat(size.pixelsWide)/frame.width, sy = CGFloat(size.pixelsHigh)/frame.height
+                    let words = TableGeometry.tokens(page,text:text,ocr:nil).map { word in
+                        Token(text:word.text,start:word.start,end:word.end,box:[
+                            (word.rect.minX-frame.minX)*sx,(frame.maxY-word.rect.maxY)*sy,
+                            (word.rect.maxX-frame.minX)*sx,(frame.maxY-word.rect.minY)*sy])
+                    }
+                    let input = Input(digest:try Maintenance.hash(url),text:text,tokens:words,regions:[])
+                    try JSONEncoder().encode(input).write(to:path.appendingPathExtension("json"),options:.atomic)
+                    continue
+                }
                 let hints = await TableGeometry.hints(page, forceOCR: true)
                 try autoreleasepool {
                     let digest = try Maintenance.hash(url)

@@ -1,0 +1,26 @@
+{
+  "reference": "a3d83766450e1f99f81c22ef156ff0150d4365ab203115aa7bbff96c770f748d",
+  "entries": [
+    {
+      "digest": "d5b74123e2123a3846b5fe15f38b0e24208a3638591237f9cfc1128baa8bae38",
+      "row": 2, "column": 2, "reading": "1: 1.15",
+      "evidence": "Poppler print crop, Ghostscript txtwrite and native PDF character sequence 1:1.15 at UTF-16 1663. The first decimal digit was omitted."
+    },
+    {
+      "digest": "5256e665f99b0a016ee857dd6480a808edff95809c817ec8fc944ec1d3a3330b",
+      "row": 10, "column": 1,
+      "reading": {"sha256": "e24581b7cea3a3f0adce6bb5d2233987458f1c76bb5f8db38df49c1b87dcb4dc"},
+      "evidence": "Poppler crop at 5200 pixels, both visual readers and native words at offsets 347 and 353. Retain hash only."
+    },
+    {
+      "digest": "3c16ee1f829c15f50f9527b5921551533b64c421c0637e12c4e973988dfb3a6b",
+      "row": 2, "column": 1, "reading": "1 qualifying child .......",
+      "evidence": "Seven distinct printed dots at 5200 pixels; Ghostscript and native word at offset 231 also have seven."
+    },
+    {
+      "digest": "3c16ee1f829c15f50f9527b5921551533b64c421c0637e12c4e973988dfb3a6b",
+      "row": 4, "column": 3, "reading": "$ 5,280\u201d.",
+      "evidence": "Poppler shows a period after the closing quote. Ghostscript and native words at offsets 330 and 332 confirm it."
+    }
+  ]
+}
