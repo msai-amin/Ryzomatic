@@ -69,7 +69,9 @@ def fit(rows):
 def adjust(p,eligible,limit):
     if not 0<=p<=1 or not 0<=limit<=1:
         raise ValueError("Invalid confidence or bound")
-    return min(p,limit) if eligible and p<.9 else p
+    # At the tier ceiling the old gate could not produce a strict increase.
+    # The paired path detects activations by comparing the two forecasts.
+    return min(p,limit) if eligible and p<math.nextafter(.9,0.) else p
 
 
 def rescore(p,before,after,primary,peer,draft):

@@ -84,7 +84,7 @@ def trial_retention(ed,trial,candidate,gate,*,recovered=False):
 def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, conditioned=False,
             recovery=False, scope=False, document=False, anchor=False, consistency=False, guard=False,
             focus=False,boundary=False,revision=None):
-    if revision is not None and (not boundary or revision not in ("aligned","constituent","transfer","fallback","blend","ceiling","support","interval")):
+    if revision is not None and (not boundary or revision not in ("aligned","constituent","transfer","fallback","blend","ceiling","support","interval","counter")):
         raise ValueError("Unknown boundary revision")
     if boundary and not focus:
         raise ValueError("Boundary requires focus comparison")
@@ -199,8 +199,7 @@ def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, c
     if review:
         if recovery:
             trial_retention(ed,rows(root/f"review-{ed}.csv"),new,gate)
-            # Both evidence trials inherit the complete support checkpoint.
-            evidence = revision in ("support","interval")
+            evidence = revision in ("support","interval","counter")
             baselines = [
                 (scope,"recovery","6685779896b427e0f7a08ea284ea827c51f5c3c7cbe81f77fb1fb220ed15b6d7"),
                 (document,"scope","a3376e5302494ead6fde7693b35bef5dc3114067eb60d177ba3a7bb74b4eb979"),
@@ -216,7 +215,8 @@ def compare(ed, ref, science_ref, *, p0=False, review=False, calibrated=False, c
                 (evidence or revision=="ceiling","fallback","0e25b8ea06252df956fb22bb729019db4b5268cc16c1b902315a8de348865076"),
                 (evidence,"blend","1d7966038103e267d42f26fffa3c6aa179768b5e3bd5aa4ccfac30a59e651f50"),
                 (evidence,"ceiling","82662e00967397c5e101f8286080ad2a67b3b2a02f41d55c97c55eb6015f98da"),
-                (revision=="interval","support","6f4624f0f5f61f8f22c2d4a0b54b3e179121a83518aff5739f0a7c4855817f43"),
+                (revision in ("interval","counter"),"support","6f4624f0f5f61f8f22c2d4a0b54b3e179121a83518aff5739f0a7c4855817f43"),
+                (revision=="counter","interval","ba95a13625ce1750dbb58f15d19a83cefaa8a6ca30f2da582f92b7a39de95b37"),
             ]
             for required,label,digest in baselines:
                 if not required:

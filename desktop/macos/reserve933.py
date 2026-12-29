@@ -24,7 +24,7 @@ DRAFT_HASH = "b56f6214f0538a8a6218810d5447ccb2a75664a3f4ed9bb62cf73be55dcef390"
 RESULT_HASH = "5df6853abef9d4234c31cb39c85a4fe5428b651ef76a28b466bf9cfe58dc5ec4"
 
 
-def reference():
+def reference(min_length=850):
     # The previous weak-answer screen only considered passages <=850 characters.
     raw = (ROOT/"train-v2.0.json").read_bytes()
     if hashlib.sha256(raw).hexdigest()!=fresh933.SHA:
@@ -32,7 +32,7 @@ def reference():
     for doc in sorted(json.loads(raw)["data"],key=lambda r:digest(r["title"])):
         for p in doc["paragraphs"]:
             t = p["context"]
-            if not 850<len(t)<=1800:
+            if not min_length<len(t)<=1800:
                 continue
             for q in sorted(p["qas"],key=lambda r:digest(r["id"])):
                 if len(q["question"])<=800 and all(a["text"] in t for a in q["answers"]):
@@ -55,27 +55,36 @@ def narrative(titles,queries,docs):
     return disjoint933.select(sorted(pool,key=lambda r:digest(r["id"])),titles,queries,docs)
 
 
-def sample():
+def sample(*,prior=None,size=SIZE,reference_counts=None):
     seen_titles,queries,docs = disjoint933.exclusions()
     previous = [r for split in fresh933.splits().values() for rows in split.values() for r in rows]
     for domain in ("reference","narrative"):
         previous.extend(weak933.screened(domain)[0])
-    science = support933.science(200+SIZE)
+    start = 200
+    screened = []
+    if prior is not None:
+        previous.extend(row for rows in prior.values() for row in rows)
+        start += len(prior["science"])
+        # Exclude all passages from the earlier short-passage screen, not
+        # just the ones with retained drafts. No screen scores enter selection.
+        screened = list(weak933.pool("reference"))
+    science = support933.science(start+size)
     if digest(json.dumps(science[:200],sort_keys=True))!=support933.SCIENCE_MANIFEST:
         raise ValueError("Changed prior science manifest")
     previous.extend(science)
     seen_titles.update(key(t) for _,_,t in previous)
-    queries.update(key(q["question"]) for q,_,_ in previous)
-    passages = {key(t) for _,t,_ in previous}
+    queries.update(key(q["question"]) for q,_,_ in previous+screened)
+    passages = {key(t) for _,t,_ in previous+screened}
     plots = {key(d["title"]) for split in ("dev","train","test") for d in transfer933.corpus(split)}
     groups = {}
-    for domain,source in (("reference",reference()),
+    for domain,source in (("reference",reference(0 if prior is not None else 850)),
                           ("narrative",narrative(seen_titles.copy(),queries.copy(),docs.copy()))):
         rows = groups[domain] = []
         counts = [0,0]
+        quota = reference_counts if domain=="reference" and reference_counts else (size//2,size//2)
         for q,t,title in source:
             label = int(not q["answers"])
-            if (counts[label]>=SIZE//2 or key(title) in seen_titles or key(t) in passages
+            if (counts[label]>=quota[label] or key(title) in seen_titles or key(t) in passages
                     or key(q["question"]) in queries or domain=="reference" and key(title) in plots
                     or digest(support933.normalized(t)) in docs):
                 continue
@@ -84,11 +93,11 @@ def sample():
             seen_titles.add(key(title))
             queries.add(key(q["question"]))
             passages.add(key(t))
-            if len(rows)==SIZE:
+            if len(rows)==sum(quota):
                 break
-        if len(rows)!=SIZE:
+        if tuple(counts)!=tuple(quota):
             raise ValueError(f"Insufficient reserved {domain} documents: {counts}")
-    groups["science"] = science[200:]
+    groups["science"] = science[start:]
     return groups
 
 
@@ -96,14 +105,15 @@ def fingerprint(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def snapshots():
-    results = blend933.checked(RESULTS,RESULT_HASH)
+def snapshots(path=RESULTS,pin=RESULT_HASH,size=SIZE,reference_size=None):
+    results = blend933.checked(path,pin)
     if set(results)!={"reference","narrative","science"}:
         raise ValueError("Missing reserved source")
     seen = set()
-    for rows,evidence in results.values():
+    for domain,(rows,evidence) in results.items():
+        expected = reference_size if domain=="reference" and reference_size else size
         ids = [r["id"] for r in rows[0]]
-        if (len(rows)!=3 or len(ids)!=SIZE or len(set(ids))!=SIZE or seen.intersection(ids)
+        if (len(rows)!=3 or len(ids)!=expected or len(set(ids))!=expected or seen.intersection(ids)
                 or not set(evidence).issubset(ids)
                 or any(ids!=[r["id"] for r in batch] for batch in rows[1:])):
             raise ValueError("Unpaired reserved data")
@@ -111,8 +121,8 @@ def snapshots():
     return results
 
 
-def paired(groups,cases):
-    drafts = blend933.checked(DRAFTS,DRAFT_HASH)["drafts"]
+def paired(groups,cases,*,source=DRAFTS,pin=DRAFT_HASH,target=RESULTS):
+    drafts = blend933.checked(source,pin)["drafts"]
     if list(drafts)!=[q["id"] for q,_,_ in cases]:
         raise ValueError("Unpaired drafts")
     v,predict = weak933.engine()
@@ -140,9 +150,9 @@ def paired(groups,cases):
                                   attempted=bool(answer and gold),refusal=not answer and not gold))
         results[domain] = [rows,evidence]
         print(domain,len(items),flush=True)
-    with RESULTS.open("x") as out:
+    with target.open("x") as out:
         json.dump(results,out,allow_nan=False)
-    print("Results",fingerprint(RESULTS))
+    print("Results",fingerprint(target))
 
 
 def checked_sample():

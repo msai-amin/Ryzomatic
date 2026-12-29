@@ -4,6 +4,98 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: source intervention audit
+
+**Rejected. P1 remains blocked.** The interval checkpoint stays intact.
+No draft bonus, new scientific model, label edits or desktop changes.
+The trial retained all 1,275 exact IDs, 1,350 attempts, 1,470 correct
+refusals, 30 false accepts including 10 consensus errors, and 787/803
+high-confidence precision. It did not retain calibration.
+
+| Pro replay | ECE | Brier |
+| --- | ---: | ---: |
+| Prior evidence | .662% | .062797 |
+| Interval | 2.288% | .063963 |
+| Source intervention | 2.175% | .064415 |
+
+### Verification method
+
+After selection, use the 505 pre-existing draft-assisted lower-tier
+answers. The probe never sees the generator draft or a label. On a
+temporary passage copy replace a unique whole answer with a stand-in
+(preserve units for numbers). On another copy remove its evidence
+sentence. Require the primary reader to match the original answer after
+normalization and the sentence to have positive relevance. Both readers
+must follow the substitution exactly, both answer margins must drop on
+deletion and at least one must prefer no answer. Empty controls, repeated
+spans and replacement collisions cannot qualify. This tests sensitivity
+to the source location, not independent proof of the answer's meaning.
+
+Of 637 development answers, 97 qualified across 41 documents. One
+exact rate per document with add-one smoothing gave .784496. Only raise
+lower estimates to that rate. Five document-grouped folds improved
+general Brier slightly (.196588 to .196575) but worsened general ECE
+(11.735% to 11.809%). The fit did not use replay or reserve outcomes.
+The frozen trial raised 11 replay forecasts: seven exact, two inexact
+on answerable questions and two false accepts. No selected spans changed.
+
+### Independent validation
+
+Collected 168 more offline Qwen3 8B drafts before scoring. Excluded the
+previous reserve and the prior short-passage screen. The remaining
+reference sample has 32 answerable and eight unanswerable questions,
+narrative 32 of each, and SciQ 64 new literal positives. These are
+held out from calibration, not necessarily from model pretraining.
+All 505 eligible replay decisions and 168 new predictions matched the
+direct rerun. Standard and all five reader-only comparisons passed.
+
+| Generator check | Changes vs interval | ECE interval to trial | Brier interval to trial |
+| --- | ---: | ---: | ---: |
+| Earlier reserve narrative | 1 | 26.968% to 27.049% | .29883 to .30009 |
+| Earlier reserve science | 1 | 7.296% to 7.371% | .08893 to .09005 |
+| New reference | 1 | 10.628% to 10.776% | .13563 to .13789 |
+| New narrative | 0 | 32.539% unchanged | .30745 unchanged |
+| New science | 0 | 10.680% unchanged | .11300 unchanged |
+
+Other historical forecasts matched interval, including its existing
+failures. The three changed external answers all had incorrect boundaries:
+an incomplete parenthetical, a modifier without its noun, and a quoted
+term with extra explanatory text. Replacing the entire span can erase
+the evidence that the boundaries were wrong. Do not reuse these sets
+as fresh validation. The paired replay also exposed one live/cache tie
+in batch 4: the largest float below .9 cannot receive a strict increase.
+Aligned the live interval check, regenerated that batch, and reproduced
+the prior acceptance results without changing answers or thresholds.
+
+### Feasibility check
+
+The broad test (both follow the substitution and at least one reader
+abstains on deletion) covers 119 replay answers. Even allowing each
+to reach .9 adds at most 8.809 expected hits. With all other scores
+fixed, ECE is at least the absolute mean residual:
+`(31.573 - 8.809) / 1380 = 1.650%`, above the 1.5% gate. This bound
+applies only to this upward-only evidence family and the fixed tier.
+The deficit is never a scoring input.
+
+A post-validation diagnostic requiring both original readers to agree
+qualified 74 development answers across 38 documents. A conservative
+Wilson-style estimate (.629807) would change none of the 75 qualifying
+replay or 34 qualifying external forecasts. This is not a second
+independent validation or a fix. More evidence is needed for exact
+boundaries, especially when plausible shorter and longer spans compete.
+
+### Reproduction
+
+Use the pinned local interval and reserve caches. On a new cache run
+`counter933.py drafts`, then `counter933.py paired`, then
+`counter933.py 925 development weak-reference weak-narrative 926 0 1 2 3 4 5 validation science reserve independent`.
+Probe files contain answer digests and reader measurements, not edited
+passages. Use `counterfit933.py --fit` for grouped development,
+`--drafts` for replay and all generator checks, `--diagnostic` for the
+bound, and `--verify` for direct inference. The full `--checkpoint`
+also runs the source audit and reader-only comparisons. Components were
+tested separately. Nonzero development and generator exits are expected.
+
 ## P0: removing nested draft increases
 
 **Independent gains, failed retention. P1 blocked.** No desktop changes,

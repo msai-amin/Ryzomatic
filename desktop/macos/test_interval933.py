@@ -34,6 +34,9 @@ class IntervalTest(unittest.TestCase):
         self.assertFalse(trial.draftgate933.eligible("target",a,a,"retarget"))
 
     def test_never_changes_tiers_or_raises_confidence(self):
+        saturated = math.nextafter(.9,0.)
+        self.assertEqual(trial.adjust(saturated,True,.80),saturated)
+        self.assertEqual(trial.adjust(math.nextafter(saturated,0.),True,.80),.80)
         for i in range(101):
             p = i/100
             adjusted = trial.adjust(p,True,.80)
