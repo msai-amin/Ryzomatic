@@ -425,3 +425,69 @@ display, retains the earlier blockers and requires an exact modern gain.
   `borderless` records a second pass after removing horizontal rules from
   disposable copies. Any changed decision stops replay. These positions
   are not verified axis pairs. Do not export or index them.
+
+## Modern notation and natural tables
+
+Keep the preceding open checkpoint, including `$E/open-checkpoint.json`.
+Recompile the standalone exporter with the command under Reproduce. With
+the same pinned dataset revision, stage **only** the five one-page PDFs
+named in [natural-review.json](natural-review.json) in a separate directory:
+
+```sh
+mkdir -p "$D/natural"
+pages=()
+while IFS= read -r name; do
+  pages+=("$name")
+  curl -fsSL --retry 2 "$BASE/pdfs/tables/$name" -o "$D/natural/$name" || exit 1
+done < <("$PY" -B -c 'import json,sys
+for row in json.load(open(sys.argv[1])): print(row["pdf"])' "$S/natural-review.json")
+"$E/export" --natural "${pages[@]}"
+"$PY" -B -m unittest discover -s "$S" -p 'test_*.py'
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/structure_gate.py" --modern --check
+```
+
+The final command **currently exits 1**. See `$E/modern-checkpoint.json`
+and `$E/natural-retest.json`. The exporter takes filenames only. The gate
+checks source hashes and original URLs for overlap with all preceding
+cohorts. Physical bounds, column cuts and row centers are visual labels
+in top-left pixel coordinates at 1,300 pixels on the longer side. Null
+means a blank cell. The attendee names in the first column are checked
+using SHA-256 of the literal UTF-8 string. No PDF text layer is used as
+input to the recognizer.
+
+- `changes` retains each prior draft and the one serialization scored
+  in its place. No union of alternatives, score normalization changes,
+  splitting of expressions or execution of TeX. The same representation
+  rules are tested on every math split. See `math.*.gained` and `lost`.
+- `natural.automatic` uses the page detector alone. `supplied` uses
+  only the manually measured outer rectangle, never the reference rows
+  or column cuts. For two-column layouts require an explicit header,
+  at least four complete body rows, no rules or projected sections and
+  two physical strips on every line. Existing open trials still require
+  three columns. The scorer requires a literal, a one-based row and
+  column, and a source token center in the right annotated region.
+  Repeated tokens cannot earn duplicate credit. Abstentions count
+  against coverage.
+- `refined` is a development retry after seeing those results. Require
+  one full-page detection, no previously placed tokens, a unique
+  aligned block with a heavier heading on both renders, and a second
+  structure prediction covering the same number of physical rows.
+  For nearly duplicate row boxes (at least 80% intersection over union)
+  require identical nonempty token-center assignments and withhold the
+  entire disputed row. The inferred box never uses the supplied rectangle.
+  A new document-disjoint test is needed before promoting this retry.
+
+Build the native test executable with `bash build-paper-checks.sh --samples`.
+Use the same NIST inputs as the scientific scan checks:
+
+```sh
+.build/930/paper --science --dev --verified-groups
+.build/930/paper --science --verified-groups
+```
+
+The flag enables a separate review value for an unindexed numeric panel.
+Two crop rereads at 3,000 and 3,900 pixels must both match the spaced
+literal at confidence >=0.90, and comma grouping must be corroborated
+on both axes. The raw UTF-16 span is still verified against its source.
+Without the flag, `--science --dev` keeps the original literal-only
+comparison. This mode is a diagnostic, not a change to production OCR.

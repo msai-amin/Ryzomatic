@@ -72,10 +72,10 @@ def row_paths(labels):
     return paths
 
 
-def measure(page, grid, src, alt, shape, saved=None):
+def measure(page, grid, src, alt, shape, saved=None, *, allow_pair=False):
     original = np.asarray(src) < 165
     other = np.asarray(alt.resize(src.size, Image.Resampling.LANCZOS)) < 165
-    cells, groups, marks = consensus(shape, original, other)
+    cells, groups, marks = consensus(shape, original, other, allow_pair)
     labels, positions = [], []
     for (parent, row), rect in groups.items():
         tokens = words_in(page, rect)

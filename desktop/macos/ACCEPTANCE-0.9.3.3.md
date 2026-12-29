@@ -11,6 +11,83 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Modern notation and natural table validation
+
+**Hold integration.** Three additional exact modern expressions, no
+lost exact IDs. The dense scan's numeric interpretation is corroborated
+without changing the source literal. The independent natural-table test
+found inadequate coverage. The combined check still exits 1. No change
+to production extraction, indexing, bundled models or either DMG.
+[Reproduction and evidence](experiments/p1-ocr/README.md#modern-notation-and-natural-tables).
+
+**Math.** Same 84 pages and exact full-expression scorer. One serialization
+per original draft. Preserve the original alongside each change. The
+three new matches were visually checked on separate Poppler renders:
+
+| Reference | Change |
+| --- | --- |
+| `2503.03949_pg1_math_003` | Remove a one-entry array wrapper |
+| `2503.06939_pg20_math_003` | Use an atomic Greek control word as a subscript |
+| `2503.06967_pg8_math_022` | Remove redundant sizing of a flat tuple |
+
+Modern **17 to 20/69**. All three gains were on the development split
+(7 to 10/26). Holdout 1/19, validation 4/12, next 5/12 and historical
+64/458 unchanged. Total **81 to 84/527**. This is representation recovery,
+not a new decoder or a demonstrated holdout gain. A separate two-render
+trial on 525 unvisited inline crops yielded no additional exact matches
+and was excluded. The five prior display drafts, full 252-cell audit,
+eight row paths, four merged column paths, 28 original preview positions
+and 48/130 corroborated withheld positions were preserved.
+
+**Independent natural tables.** Five previously unused, visually selected
+pages from the pinned benchmark, disjoint by PDF digest and original URL.
+The [visual references](experiments/p1-ocr/natural-review.json) were
+transcribed from the printed pages before inference. These are real
+borderless documents, not stripped images. This small sample includes
+administrative and instructional tables; it is not a representative
+scientific-paper holdout or an independent second human annotation.
+
+| Test | Correct placements | Wrong | Unsupported |
+| --- | ---: | ---: | ---: |
+| First automatic pass | 0 | 0 | 111 |
+| Supplied table rectangle | 7 | 0 | 104 |
+| Automatic refinement, development only | 7 | 0 | 104 |
+
+All seven matches are from one table, including three identical values
+in consecutive rows. They are the same seven in the last two rows of
+the report, not 14. The refinement isolated a table from surrounding
+sections. Two near-duplicate boxes described row 9; that entire row
+remains withheld. Incomplete detections, wrapped rows and missing
+headers still cause abstention. Prior neighbor coverage blockers remain.
+No automatic evidence admission.
+
+**Dense scan.** Page 10 of `jresv11n5p691_A2b` prints a gap after the
+comma. Two cell-level Vision passes both returned `206, 360` at 1.0
+confidence. A separate Poppler/Tesseract check also read the two groups.
+The review-only numeric value `206,360` requires the same grouping
+convention in other cells of the row and column. The original string at
+UTF-16 offset 421 is unchanged. No global whitespace removal, digit
+replacement, fixture rewrite or additional indexed cell. The opt-in
+grouped-value check passes; the original raw-only comparison still
+reports the space. Development: 15/16 anchors, 11/11 numbered equations.
+Holdout: 16/16 and 5/5.
+
+**Retests.** 66 evaluator tests, 145 desktop Python 933 tests, the
+original table-only gate, native PDF Studio suite and 200/200 raw
+saved-library citations passed. Both 100-paper runs covered 2,751
+pages, 713/713 Markdown tables, 22,784/22,784 located cells, 1,666/1,666
+captions, 3,883 equation spans and zero placement warnings.
+
+**Strict citation gate failed twice.** Both corpus runs returned
+24,447/24,468 raw anchors (previous checkpoint 24,468). All 21 moved
+keys belong to `1807.06212.pdf`. The corpus verifier relocated 18/21.
+No relocated key counts as a raw hit. In the separate reading-order test,
+all 173 literal anchors had matching bounds in each order. Raw counts
+were 173 sequential, 172 reverse and 173 direct. The pre-change binary
+also showed drift: 167, 167 and 168 raw, 173 physical in each order.
+The saved baseline has not been rewritten. Raw stability and three
+unreconciled corpus offsets remain open. No P0 replay or packaging.
+
 ### Multiline recovery and open table placement
 
 **Hold integration.** The offline trial added one review draft, eight

@@ -1,6 +1,7 @@
 import SwiftUI
 import PDFKit
 import AVFoundation
+import Vision
 
 @main struct PaperCheck {
     static func check(_ ok: Bool, _ reason: String) throws {
@@ -401,6 +402,55 @@ import AVFoundation
               "verified pairs",adjacent,"of",tableRefs.count,"grids",grids,"dense pages",scanned)
     }
 
+    // A review value is not a source span. Accept a single grouping space
+    // only in a numeric panel with matching row and column conventions.
+    static func groupedValue(_ raw: String, row: [String], column: [String], readings: [String]) -> String? {
+        guard let match = raw.wholeMatch(of: #/([1-9][0-9]{0,2}), ([0-9]{3})/#),
+              readings == [raw,raw] else { return nil }
+        for peers in [row,column] {
+            guard peers.contains(where: { $0.wholeMatch(of: #/[1-9][0-9]{0,2},[0-9]{3}/#) != nil }),
+                  peers.allSatisfy({ !$0.contains(",") ||
+                      $0.wholeMatch(of: #/[1-9][0-9]{0,2}, ?[0-9]{3}(\.[0-9]+)?/#) != nil }) else { return nil }
+        }
+        return "\(match.1),\(match.2)"
+    }
+
+    static func groupedReadings(_ page: PDFPage, grid: PaperGrid) throws -> [Int:String] {
+        guard grid.numericOnly == true, grid.indexedCells.isEmpty, page.rotation == 0 else { return [:] }
+        let frame = page.bounds(for:.cropBox)
+        var values: [Int:String] = [:]
+        for (i,row) in grid.rows.enumerated() {
+            for (j,cell) in row.enumerated() {
+                guard let cell, cell.text.contains(", ") else { continue }
+                var readings: [String] = []
+                for side: CGFloat in [3000,3900] {
+                    let thumb = page.thumbnail(of:CGSize(width:side,height:side),for:.cropBox)
+                    guard let image = thumb.cgImage(forProposedRect:nil,context:nil,hints:nil) else { break }
+                    let sx = CGFloat(image.width)/frame.width, sy = CGFloat(image.height)/frame.height
+                    let area = CGRect(x:(cell.rect.minX-frame.minX)*sx,y:(frame.maxY-cell.rect.maxY)*sy,
+                                      width:cell.rect.width*sx,height:cell.rect.height*sy)
+                    let rect = area.insetBy(dx:-4,dy:-2).integral
+                    guard CGRect(x:0,y:0,width:image.width,height:image.height).contains(rect),
+                          let crop = image.cropping(to:rect) else { break }
+                    let request = VNRecognizeTextRequest()
+                    request.recognitionLevel = .accurate
+                    request.usesLanguageCorrection = false
+                    try VNImageRequestHandler(cgImage:crop).perform([request])
+                    guard let results = request.results, results.count == 1,
+                          let word = results[0].topCandidates(1).first, word.confidence >= 0.9 else { break }
+                    readings.append(word.string)
+                }
+                let across = row.indices.filter { $0 != j }.compactMap { row[$0]?.text }
+                let down = grid.rows.indices.filter { $0 != i }.compactMap { grid.rows[$0][j]?.text }
+                if let value = groupedValue(cell.text,row:across,column:down,readings:readings) {
+                    values[cell.start] = value
+                    print("SCIENCE verified grouping",cell.start,cell.text,"value",value)
+                }
+            }
+        }
+        return values
+    }
+
     // Visually transcribed before running Vision. Y coordinates are measured
     // down from the top on a 940-point preview, not from the hidden PDF text.
     static func scienceChecks(_ root: URL, development: Bool) async throws {
@@ -425,6 +475,22 @@ import AVFoundation
         ]
         var anchors = 0, pages = 0, hits = 0, seen = 0, expected = 0, spans = 0, crops = 0
         var denseMismatches: [String] = []
+        let verifyGroups = CommandLine.arguments.contains("--verified-groups")
+        if verifyGroups {
+            let peers = ["12,345"]
+            for (raw,across,down,reads,expected) in [
+                ("21, 450",peers,peers,["21, 450","21, 450"],"21,450" as String?),
+                ("21, 450",[],peers,["21, 450","21, 450"],nil),
+                ("21, 450",peers,["2,50"],["21, 450","21, 450"],nil),
+                ("21, 450",peers,peers,["21, 450","21, 451"],nil),
+                ("21, 450",peers,peers,["21, 450"],nil),
+                ("21, 45",peers,peers,["21, 45","21, 45"],nil),
+                ("21,  450",peers,peers,["21,  450","21,  450"],nil)
+            ] {
+                try check(groupedValue(raw,row:across,column:down,readings:reads)==expected,
+                          "Invalid grouped number decision")
+            }
+        }
         for (name,samples) in (development ? papers.prefix(2) : papers.suffix(2)) {
             let url = URL(fileURLWithPath:".build/930/science/"+name+".pdf")
             let digest = try Maintenance.hash(url)
@@ -495,10 +561,9 @@ import AVFoundation
                             try check(dense.header.count == 8 && dense.rows.count == 6 &&
                                       dense.rows[1][2]==nil && dense.rows[2][6]==nil &&
                                       dense.indexedCells.isEmpty,"Dense scan alignment")
-                            // Keep exact source comparisons strict, but finish checking
-                            // positioning, offsets and equation recall on OCR drift.
+                            let verified = verifyGroups ? try groupedReadings(page,grid:dense) : [:]
                             for (row, col, expectedText) in [(1,1,"206,400"),(1,3,"206,360"),(1,7,"50.10"),(2,7,"21.69")] {
-                                let actual = dense.rows[row][col]?.text
+                                let actual = dense.rows[row][col].map { verified[$0.start] ?? $0.text }
                                 if actual != expectedText {
                                     denseMismatches.append("Dense scan [\(row),\(col)] expected \(expectedText), got \(actual ?? "<empty>")")
                                 }

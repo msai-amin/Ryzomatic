@@ -13,6 +13,7 @@ from audit import fingerprint, judgments
 from checkpoint import cohorts, evaluate
 from context_cells import process
 from independent_cells import agrees, closed_rect, render
+from modern import serialize
 from multiline import reconcile
 from row_context import analyze
 from ruled_headers import lattice, local_span, words_in
@@ -168,15 +169,18 @@ def main():
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--open-layout", action="store_true",
                         help="Compare paired fences and open table evidence to the structure checkpoint")
+    parser.add_argument("--modern", action="store_true", help="Replay the open trial, then score modern notation and natural tables")
     args = parser.parse_args()
+    if args.modern:
+        args.open_layout = True
     groups = cohorts()
     baseline = evaluate(groups)
     previous = json.loads((ROOT/"structure-checkpoint.json").read_bytes()) if args.open_layout else None
     failures = list(baseline["blockers"])
-    math, displays = {}, []
+    math, displays, changes = {}, [], []
     for name, floor in (("math-historical", 63), ("math-extra", 7), ("math-holdout", 1),
                         ("math-validation", 4), ("math-next", 5)):
-        prior, trial = set(), set()
+        prior, trial, opened = set(), set(), set()
         for pdf, refs in groups[name]:
             before, after, attempts = recover(pdf, reconcile if args.open_layout else None)
             if args.open_layout:
@@ -187,6 +191,13 @@ def main():
                         before[entry["index"]] = ""
             displays.extend(attempts)
             prior.update(math_hits(refs, before))
+            opened.update(math_hits(refs, after))
+            if args.modern:
+                for index, draft in enumerate(after):
+                    text = serialize(draft)
+                    if text != draft:
+                        changes.append(dict(pdf=pdf, index=index, prior=draft, latex=text))
+                        after[index] = text
             trial.update(math_hits(refs, after))
         expected = baseline["splits"][name]["exact"]["candidate"]
         if args.open_layout:
@@ -197,6 +208,10 @@ def main():
             expected = saved["candidate"]
         if len(prior) != expected or len(prior) < floor:
             raise ValueError(f"Changed baseline: {name}")
+        if args.modern:
+            if prior - opened:
+                raise ValueError("Lost a prior expression during open replay")
+            prior = opened
         math[name] = compare(prior, trial)
         print(name, len(prior), len(trial))
         if prior-trial:
@@ -220,6 +235,20 @@ def main():
         if (results["counts"]["withheld"]["closed"] != 33
                 or sum(len(h["paths"]) for h in results["headers"]) != 4):
             failures.append("Lost closed-cell or merged header evidence")
+    if args.modern:
+        from natural import validate
+
+        previous = json.loads((ROOT/"open-checkpoint.json").read_bytes())
+        if (not previous["review_only"] or report["row_context"] != previous["row_context"]
+                or displays != previous["displays"] or results != previous["tables"]
+                or any(v["native"] != previous["math"][k]["candidate"] for k, v in math.items())):
+            raise ValueError("Changed open checkpoint evidence")
+        dest = ROOT/"modern-checkpoint.json"
+        report["changes"] = changes
+        natural = report["natural"] = validate(groups)
+        for name in ("automatic", "supplied", "refined"):
+            if natural[name]["errors"] or natural[name]["correct"] < natural[name]["total"]:
+                failures.append(f"natural-{name}: incorrect or unsupported cells")
     dest.write_text(json.dumps(report, indent=2, allow_nan=False)+"\n")
     if args.check and failures:
         raise SystemExit("\n".join(failures))

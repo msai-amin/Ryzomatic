@@ -25,12 +25,17 @@ import PDFKit
         _ = NSApplication.shared
         let fm = FileManager.default
         let base = URL(fileURLWithPath: ".build/930")
-        for group in ["tables", "old_scans_math", "arxiv_math"] {
+        let natural = CommandLine.arguments.contains("--natural")
+        let selected = Set(CommandLine.arguments.filter { $0.hasSuffix(".pdf") })
+        if natural && selected.isEmpty { throw LocalError("Specify natural table PDFs") }
+        for group in natural ? ["natural"] : ["tables", "old_scans_math", "arxiv_math"] {
             let folder = base.appendingPathComponent("independent/\(group)")
             let output = base.appendingPathComponent("p1-eval/input/\(group)")
             try fm.createDirectory(at: output, withIntermediateDirectories: true)
             let files = try fm.contentsOfDirectory(atPath: folder.path).sorted()
+            if natural && !selected.isSubset(of: files) { throw LocalError("Missing natural table PDF") }
             for name in files where name.hasSuffix(".pdf") {
+                if natural && !selected.contains(name) { continue }
                 let url = folder.appendingPathComponent(name)
                 let path = output.appendingPathComponent(name)
                 if CommandLine.arguments.contains("--only-new"),
@@ -63,7 +68,7 @@ import PDFKit
                         return Token(text: span.text, start: span.start, end: span.end, box: box(span.rect))
                     }
                     var words: [Token] = []
-                    if group == "tables" {
+                    if group == "tables" || natural {
                         let scan = try Research.scan(page)
                         guard scan.text.utf16.elementsEqual((raw as String).utf16)
                         else { throw LocalError("OCR changed: \(name)") }

@@ -1,0 +1,99 @@
+[
+  {
+    "pdf": "8ec7ac2f208b3942f460d76e3cb2149616b5_pg1_pg1.pdf",
+    "digest": "5256e665f99b0a016ee857dd6480a808edff95809c817ec8fc944ec1d3a3330b",
+    "bounds": [170, 282, 654, 697],
+    "cuts": [405],
+    "centers": [299, 341, 362, 384, 405, 427, 448, 469, 491, 512, 533, 554, 575, 597, 618, 640, 661, 682],
+    "rows": [
+      ["Name", "Affiliation"],
+      [{"sha256":"a88c2234615cd6add235d2cb4edf3ec7302c0c6d596540eecb5389b3543d3cdf"}, "Transport for London"],
+      [{"sha256":"269a7e91baa1ad2522ab4ef640061685f4730d860f9286e932ce2707de27fa06"}, "LB Merton"],
+      [{"sha256":"bedecc2705c67176b97c5569174180810134e74f0c122c2e0aa5def13732bd5b"}, "LB Wandsworth"],
+      [{"sha256":"a71aea8f28ca72affdf57dce20edee38bdfbdc5479a98f384490d31fae2b8781"}, "Sainsburys"],
+      [{"sha256":"b6a4e6f888c630eefc26529bd9e4d544858e397c97d07a5864087732d34e083c"}, "LB Sutton"],
+      [{"sha256":"c3e34d38a6384db534113be6f8e3b59d6ef3750457308417305e8c031ce624e5"}, "LB Croydon"],
+      [{"sha256":"62f3d400c1d6de38066778269de4f2c4d34a35d4a2431d6638d91a4e28986912"}, "LB Croydon"],
+      [{"sha256":"aee0b8509667eb6e9fe5aafd2c3efec68b2139c149fdc7d175d14e587204433b"}, "South London Business"],
+      [{"sha256":"6047d42ed18cba4e597476d15ce703db800331bdc235f7cf8ddb7c993f96b89d"}, "CSB Logistics"],
+      [{"sha256":"a54d5a6b04bcb00dc12b84d098de48da459f13de4161ff9acc906f1137831de9"}, "LB Croydon"],
+      [{"sha256":"9599c0fa60cea04822a7be926716bd91efd4cd24a71e3374f8ee43a4ee4635a5"}, "London Forum"],
+      [{"sha256":"c32df74e6bbf0ce7ff01042df5c10c0d8a28059da78cbcb75e8c115d5a59b570"}, "P F Whiteheads"],
+      [{"sha256":"1e9e38e331029ab14759412af24cb734c553d9f7ae6381862a1a59069082b611"}, "SELTRANS"],
+      [{"sha256":"0c10a671e34f965d4ef445c85dde4661939b7855ee375f598c03004c403d528c"}, "LB Bromley"],
+      [{"sha256":"2adc269835ec282777c672b129ea36c4c608118fc367140043dbee7268e6e233"}, "TTR"],
+      [{"sha256":"d5d25c031d8d87aa92a198fd31d9335364735b847128cce4a7e861b3718dd0f8"}, "TTR"],
+      [{"sha256":"5e5657555d30231e3593e747cdc49301c3938a58569560611a45d6958252e489"}, "TTR"]
+    ]
+  },
+  {
+    "pdf": "4b8f7517f00de1ee0afd667de828516482a5_pg5_pg1.pdf",
+    "digest": "4ca2f7a5348c6584683ed18b3c7f1f811266e92f6ae33b824b7dc572e68c05cd",
+    "bounds": [107, 309, 672, 705],
+    "cuts": [246],
+    "centers": [325, 371, 394, 416, 439, 461, 484, 506, 529, 552, 575, 597, 620, 642, 665, 688],
+    "rows": [
+      ["Week 1", "Classes begin Meet with supervisor and advisor"],
+      ["Week 2", "Meet with supervisor and advisor"],
+      ["Week 3", "Meet with supervisor and advisor"],
+      ["Week 4", "Meet with advisor"],
+      ["Week 5", "Meet with advisor"],
+      ["Week 6", "Meet with advisor"],
+      ["Week 7", "Meet with advisor"],
+      ["Week 8", "Mid-semester evaluation of report"],
+      ["Week 9", "Meet with advisor"],
+      ["Week 10", "Meet with advisor"],
+      ["Week 11", "Meet with advisor"],
+      ["Week 12", "Meet with advisor"],
+      ["Week 13", "Meet with advisor"],
+      ["Week 14", "Meet with advisor"],
+      ["Week 15", "Meet with advisor"],
+      ["Week 16", "Final Report, Time Sheets and Evaluation"]
+    ]
+  },
+  {
+    "pdf": "529eeb84602e4fba7df7a4b127af6c830f97_pg12.pdf",
+    "digest": "d5b74123e2123a3846b5fe15f38b0e24208a3638591237f9cfc1128baa8bae38",
+    "bounds": [48, 825, 433, 912],
+    "cuts": [245, 340],
+    "centers": [838, 857, 878, 898],
+    "rows": [
+      [null, "Minimum", "Maximum"],
+      ["Minor streets, e.g. mews", "1: 1.5", "1:1"],
+      ["Typical streets", "1: 3", "1: 1.5"],
+      ["Squares", "1: 6", "1: 4"]
+    ]
+  },
+  {
+    "pdf": "cf7ccdf54537a970c960851cf1b07124a8e3_pg248_pg1.pdf",
+    "digest": "3c16ee1f829c15f50f9527b5921551533b64c421c0637e12c4e973988dfb3a6b",
+    "bounds": [243, 353, 759, 488],
+    "cuts": [435, 616],
+    "centers": [376, 420, 440, 478],
+    "rows": [
+      ["In the case of an eligible individual with:", "The earned income amount is:", "The phaseout amount is:"],
+      ["1 qualifying child ......", "$6,330", "$11,610"],
+      ["2 or more qualifying children.", "$8,890", "$11,610"],
+      ["No qualifying children", "$4,220", "$ 5,280\u201d"]
+    ]
+  },
+  {
+    "pdf": "f86995c31dc26c1805d2ba57b3695f4730df_pg3_pg1.pdf",
+    "digest": "f7621bd1854defc6f7fdc54d7e6026bad222a053a6a125d0c1ae3f270890068a",
+    "bounds": [571, 902, 861, 1150],
+    "cuts": [729],
+    "centers": [918, 942, 966, 989, 1013, 1037, 1061, 1085, 1109, 1132],
+    "rows": [
+      ["Cow/Heifer", "Due Date"],
+      ["Lucy", "2/16"],
+      ["Diane", "2/16"],
+      ["Violet", "2/23"],
+      ["Julie", "2/23"],
+      ["Melody", "3/01"],
+      ["Jessica", "3/01"],
+      ["Katrina", "3/26"],
+      ["Cookie", "4/02"],
+      ["Swash", "4/06"]
+    ]
+  }
+]

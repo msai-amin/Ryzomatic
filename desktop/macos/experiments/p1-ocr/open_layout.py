@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 
 from display_structure import runs
-from predict import boxes, crop_box, grid
+from predict import boxes, contains, crop_box, grid
 
 
 def geometry(model, image, page, bounds, frozen):
@@ -14,6 +14,10 @@ def geometry(model, image, page, bounds, frozen):
     objects = list(boxes(model, image.crop(area)))
     if grid(objects, page["tokens"], area) != frozen:
         raise ValueError("Changed structure prediction")
+    return model_shape(objects, area)
+
+
+def model_shape(objects, area):
     rows = sorted((round(t+area[1]), round(b+area[1])) for k, (_, t, _, b) in objects if k == 2)
     cols = sorted((round(l+area[0]), round(r+area[0])) for k, (l, _, r, _) in objects if k == 1)
     sections = {3: [], 4: [], 5: []}
@@ -30,9 +34,39 @@ def separated(intervals):
             and all(b-c <= .2*min(b-a, d-c) for (a, b), (c, d) in zip(intervals, intervals[1:])))
 
 
-def tracks(ink, shape):
+def distinct_rows(objects, area, page):
+    """Reconcile duplicate row geometry, but never emit values from those rows."""
+    def size(box):
+        return max(0, box[2]-box[0])*max(0, box[3]-box[1])
+
+    def source(box):
+        centers = []
+        for token in page["tokens"]:
+            x, y, r, b = token["box"]
+            if contains(box, (x+r)/2-area[0], (y+b)/2-area[1]):
+                centers.append(token["start"])
+        return centers
+
+    rows, withheld = [], []
+    for rect in sorted((box for k, box in objects if k == 2), key=lambda b: b[1]):
+        if rows:
+            old = rows[-1]
+            common = (max(old[0], rect[0]), max(old[1], rect[1]),
+                      min(old[2], rect[2]), min(old[3], rect[3]))
+            if size(common) > 0 and size(common) >= .8*(size(old)+size(rect)-size(common)):
+                tokens = source(common)
+                if tokens and tokens == source(old) == source(rect):
+                    rows[-1] = common
+                    withheld.append(len(rows)-1)
+                    continue
+        rows.append(rect)
+    return [(k, b) for k, b in objects if k != 2] + [(2, b) for b in rows], withheld
+
+
+def tracks(ink, shape, allow_pair=False):
     rows, cols = shape["rows"], shape["cols"]
-    if (len(rows) < 4 or len(cols) < 3 or not separated(rows) or not separated(cols)
+    pair = allow_pair and len(cols) == 2 and len(rows) >= 5 and shape["headers"] == [0] and not shape["parents"]
+    if (len(rows) < 4 or (len(cols) < 3 and not pair) or not separated(rows) or not separated(cols)
             or min(rows[0][0], cols[0][0]) < 0 or rows[-1][1] > ink.shape[0] or cols[-1][1] > ink.shape[1]
             or shape["spanning"] or not shape["headers"] or shape["headers"] != list(range(len(shape["headers"])))):
         return None
@@ -61,6 +95,8 @@ def tracks(ink, shape):
     for a, z in lines:
         strips.append([(l+x, end+x) for l, end in runs(region[a-y:z-y].sum(0)>1, round(height))
                        if end-l >= 2])
+    if pair and (rules or vertical or any(len(strip) != 2 for strip in strips)):
+        return None
     return dict(lines=lines, strips=strips, height=height, vertical=[x+(a+z)//2 for a, z in vertical],
                 rules=[(a+y, z+y) for a, z in rules])
 
@@ -72,6 +108,41 @@ def aligned_columns(body, height):
         if min(max(xs)-min(xs) for xs in anchors) > 1.3*height:
             return False
     return True
+
+
+def pair_region(ink, bounds):
+    """Find a single isolated two-column run with a visibly heavier title line."""
+    x, y, r, b = bounds
+    area = ink[y:b, x:r]
+    blocks, current = [], []
+    for a, end in runs(area.sum(1) > 2, 3):
+        height = end-a
+        if height < 6:
+            continue
+        words = [(l, z) for l, z in runs(area[a:end].sum(0) > 1, height) if z-l >= 2]
+        if len(words) != 2 or (current and a-current[-1][1] > 2.5*height):
+            blocks.append(current)
+            current = []
+        if len(words) == 2:
+            current.append((a, end, words))
+    candidates = []
+    for group in blocks + [current]:
+        if len(group) < 5:
+            continue
+        height = median(z-a for a, z, _ in group)
+        words = [w for _, _, w in group]
+        if (not aligned_columns(words[1:], height)
+                or min(w[1][0] for w in words)-max(w[0][1] for w in words) < 2*height):
+            continue
+        densities = [[area[a:end, l:z].mean() for l, z in pair] for a, end, pair in group]
+        if any(col[0] < median(col[1:])+.05 for col in zip(*densities)):
+            continue
+        pad = round(height/3)
+        rect = [x+min(w[0][0] for w in words)-pad, y+group[0][0]-pad,
+                x+max(w[1][1] for w in words)+pad, y+group[-1][1]+pad]
+        if x <= rect[0] and y <= rect[1] and rect[2] <= r and rect[3] <= b:
+            candidates.append((rect, len(group)))
+    return candidates[0] if len(candidates) == 1 else None
 
 
 def open_rects(shape, measured):
@@ -151,8 +222,9 @@ def parent_rects(shape, measured):
     return result
 
 
-def consensus(shape, original, independent):
-    first_tracks, second_tracks = tracks(original, shape), tracks(independent, shape)
+def consensus(shape, original, independent, allow_pair=False):
+    first_tracks = tracks(original, shape, allow_pair)
+    second_tracks = tracks(independent, shape, allow_pair)
     result = []
     for measure in (open_rects, parent_rects):
         first = measure(shape, first_tracks)
