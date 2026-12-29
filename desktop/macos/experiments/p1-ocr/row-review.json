@@ -1,0 +1,15 @@
+[
+  {
+    "fingerprint": "ecfe4f47d81c09fdc5cdef3cb53357546277eed6139aa0fa5ec22acf2694193c",
+    "paths": [
+      {"parent": 3, "row": 4, "path": ["Topsoil", "Very Short."]},
+      {"parent": 3, "row": 5, "path": ["Topsoil", "Short"]},
+      {"parent": 3, "row": 6, "path": ["Topsoil", "Adequate"]},
+      {"parent": 3, "row": 7, "path": ["Topsoil", "Surplus"]},
+      {"parent": 8, "row": 9, "path": ["Subsoil", "Very Short."]},
+      {"parent": 8, "row": 10, "path": ["Subsoil", "Short"]},
+      {"parent": 8, "row": 11, "path": ["Subsoil", "Adequate"]},
+      {"parent": 8, "row": 12, "path": ["Subsoil", "Surplus"]}
+    ]
+  }
+]

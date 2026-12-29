@@ -383,3 +383,45 @@ PDFs to check stored geometry. See `$E/structure-checkpoint.json`:
   never reads reference answers or visual judgments; the gate joins
   them after inference. It rejects stale proposals, duplicated or missing
   positions, changed measured bounds and conflicts with prior judgments.
+
+## Open layout checkpoint
+
+Run the preceding structure checkpoint first. Its nonzero promotion
+status is expected; keep its report, input PDFs, model predictions and
+readings. From `desktop/macos` with the same variables:
+
+```sh
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/row_context.py"
+"$PY" -B -m unittest discover -s "$S" -p 'test_*.py'
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/structure_gate.py" --open-layout --check
+```
+
+The last command **currently exits 1**. See `$E/open-checkpoint.json`.
+The original gate and `$E/structure-checkpoint.json` are separate. The
+new gate compares the entire earlier cell/header audit and each previous
+display, retains the earlier blockers and requires an exact modern gain.
+
+- `displays`: only an unresolved two-line continuation can use
+  `paired-fences`. Require two complete first-line decodes that differ
+  only by a final square fence after unwrapping a single alignment row.
+  Check tall stems and both arms on each line against PDFKit and a 2x
+  Poppler render. Use a complete second line; reject conflicting complete
+  alternatives. Reuse the whole-expression syntax and balance checks.
+- `$E/row-context`: rerun the frozen structure model and reproduce the
+  exact original proposal. Measure ink tracks on both renders, requiring
+  correspondence to the same model rows and columns. The gate replays
+  stored predictions and OCR, recomputes geometry and source checks, and
+  rejects stale evidence. Only the gate reads the visual judgments.
+- `row_context.evidence[].labels` retains the original tokens and UTF-16
+  ranges plus the measured crops and label ranges. Require a projected
+  parent, repeated indentation and populated child rows. Dot leaders
+  need matching physical runs in both renders. No carry-forward through
+  unreadable parents, duplicate siblings or ambiguous spans.
+- `positions`: require a single complete heading row, at least three
+  complete body rows with recurring alignment and persistent gutters.
+  Skip sparse rows. Require one exact source token at least 80% inside the
+  cell and covering at least 80% of the measured ink box on **each** render.
+  The independent full-cell reading must match at confidence >=80.
+  `borderless` records a second pass after removing horizontal rules from
+  disposable copies. Any changed decision stops replay. These positions
+  are not verified axis pairs. Do not export or index them.

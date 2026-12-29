@@ -13,6 +13,8 @@ from audit import fingerprint, judgments
 from checkpoint import cohorts, evaluate
 from context_cells import process
 from independent_cells import agrees, closed_rect, render
+from multiline import reconcile
+from row_context import analyze
 from ruled_headers import lattice, local_span, words_in
 from score import compare, math_hits
 from structure_review import recover
@@ -114,23 +116,86 @@ def tables(groups):
     return dict(counts=counts, headers=spans, cells=audit)
 
 
+def open_trial(groups, results):
+    # Join to the frozen audit only after replay. An exact reread alone is
+    # not a verified location, and a location is not a pair of axis labels.
+    source = {(c["fingerprint"], c["row"], c["column"]): c for c in results["cells"]}
+    pending = {r["fingerprint"]: r["paths"] for r in records("row-review.json")}
+    counts, evidence = Counter(), []
+    for name, pages in groups.items():
+        if not name.startswith("tables-"):
+            continue
+        for pdf, _ in pages:
+            page, _ = load_page(ROOT/"input"/(pdf+".json"))
+            for row in analyze(pdf):
+                identity = fingerprint(page["digest"], row["proposal"])
+                if row["paths"] != pending.pop(identity, []):
+                    raise ValueError(f"Row paths require visual review: {pdf}")
+                counts["paths"] += len(row["paths"])
+                for cell in row["positions"]:
+                    original = source.pop((identity, cell["row"], cell["column"]))
+                    if original["pdf"] != pdf or original["token"] != cell["token"]:
+                        raise ValueError("Changed original cell")
+                    cell.update(group=original["group"], previous=original["result"])
+                    if cell["supported"]:
+                        counts[original["group"]] += 1
+                        if original["group"] == "withheld":
+                            counts[original["result"]] += 1
+                    else:
+                        counts["abstained"] += 1
+                if row["labels"] or row["positions"]:
+                    evidence.append(dict(pdf=pdf, fingerprint=identity, labels=row["labels"],
+                                         paths=row["paths"], positions=row["positions"],
+                                         borderless=row.get("borderless")))
+    if pending:
+        raise ValueError("Lost a reviewed row hierarchy")
+    return dict(counts=counts, evidence=evidence)
+
+
+def preserve_structure(previous, results, displays):
+    if not previous["review_only"] or results != previous["tables"]:
+        raise ValueError("Changed independent cell or merged header evidence")
+    for old, new in zip(previous["displays"], displays, strict=True):
+        if old == new:
+            continue
+        if (old["latex"] or not new["latex"] or new["method"] != "paired-fences"
+                or old != dict(new, latex="", method="continuation")):
+            raise ValueError("Changed earlier display or source location")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--open-layout", action="store_true",
+                        help="Compare paired fences and open table evidence to the structure checkpoint")
     args = parser.parse_args()
     groups = cohorts()
     baseline = evaluate(groups)
+    previous = json.loads((ROOT/"structure-checkpoint.json").read_bytes()) if args.open_layout else None
     failures = list(baseline["blockers"])
     math, displays = {}, []
     for name, floor in (("math-historical", 63), ("math-extra", 7), ("math-holdout", 1),
                         ("math-validation", 4), ("math-next", 5)):
         prior, trial = set(), set()
         for pdf, refs in groups[name]:
-            before, after, attempts = recover(pdf)
+            before, after, attempts = recover(pdf, reconcile if args.open_layout else None)
+            if args.open_layout:
+                # Replay the preceding structure trial without the new fallback.
+                before = after.copy()
+                for entry in attempts:
+                    if entry["method"] == "paired-fences":
+                        before[entry["index"]] = ""
             displays.extend(attempts)
             prior.update(math_hits(refs, before))
             trial.update(math_hits(refs, after))
-        if len(prior) != baseline["splits"][name]["exact"]["candidate"] or len(prior) < floor:
+        expected = baseline["splits"][name]["exact"]["candidate"]
+        if args.open_layout:
+            saved = previous["math"][name]
+            if (expected != saved["native"] or saved["lost"] or set(saved["gained"]) - prior
+                    or (name == "math-historical" and len(prior) < 64)):
+                raise ValueError(f"Changed structure results: {name}")
+            expected = saved["candidate"]
+        if len(prior) != expected or len(prior) < floor:
             raise ValueError(f"Changed baseline: {name}")
         math[name] = compare(prior, trial)
         print(name, len(prior), len(trial))
@@ -143,7 +208,19 @@ def main():
     if results["counts"]["flagged"]["closed"] or results["counts"]["kept"]["closed"] != 28:
         failures.append("Independent check conflicts with a prior cell judgment")
     report = dict(math=math, displays=displays, tables=results, blockers=failures, review_only=True)
-    (ROOT/"structure-checkpoint.json").write_text(json.dumps(report, indent=2, allow_nan=False)+"\n")
+    dest = ROOT/"structure-checkpoint.json"
+    if args.open_layout:
+        dest = ROOT/"open-checkpoint.json"
+        preserve_structure(previous, results, displays)
+        report["row_context"] = open_trial(groups, results)
+        counts = report["row_context"]["counts"]
+        print("Open layout", counts)
+        if counts["flagged"]:
+            failures.append("Open placement conflicts with a flagged proposal")
+        if (results["counts"]["withheld"]["closed"] != 33
+                or sum(len(h["paths"]) for h in results["headers"]) != 4):
+            failures.append("Lost closed-cell or merged header evidence")
+    dest.write_text(json.dumps(report, indent=2, allow_nan=False)+"\n")
     if args.check and failures:
         raise SystemExit("\n".join(failures))
 

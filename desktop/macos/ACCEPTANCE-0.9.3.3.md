@@ -11,6 +11,64 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Multiline recovery and open table placement
+
+**Hold integration.** The offline trial added one review draft, eight
+hierarchical row paths and evidence for 15 more locations. It did not
+add an exact modern reference match or prove both axes for a new cell.
+The combined gate still exits 1. The native development scan also has a
+literal OCR mismatch. No production extraction, indexing, model or package
+changes. [Reproduction](experiments/p1-ocr/README.md#open-layout-checkpoint).
+
+**Math.** The four previous drafts are unchanged. Five of nine formerly
+unresolved displays now have drafts, including all three modern two-line
+cases in this small subset. On `2503.04993_pg18.pdf`, display index 4,
+one decoder closed a square bracket on line one. The alternate complete
+reading matched except for that closing fence. PDFKit and Poppler show
+the opening bracket on line one and closing bracket on line two. This
+display expands I1; the page's sole scored reference is a different
+equation. No partial or extra credit: **81/527**, 64/458 historical and
+17/69 modern (7/26, 1/19, 4/12, 5/12), zero exact IDs lost.
+
+**Row hierarchy.** The same four labels occur under Topsoil and Subsoil.
+Two projected sections, indentation and separate readings support all
+[eight parent-child paths](experiments/p1-ocr/row-review.json). Six labels
+needed a shorter source range before dot leaders. The original words and
+their ranges remain available. These are label paths only, not corrections
+to the original cell judgments.
+
+**Positions.** Across the same 99 pages and 14 fallback grids, two tables
+with horizontal rules but no vertical rules qualified for placement.
+Of 25 occupied candidates on complete lines, 15 matched the independent
+whole-cell reading and the physical word in both rasters; 10 abstained.
+All 15 were previously withheld (14 literal-only and one unresolved).
+None overlapped the 33 closed matches or the 94 flagged cells. Thus
+**48/130** withheld correct proposals now have positional support; 82
+still lack it. Removing all three horizontal rules from each table in
+memory and rerunning placement and OCR gave the same 25 decisions.
+This is a stress test, not independent validation on naturally borderless
+tables. All 252 prior records, four merged column paths, 28 retained
+positions and four supplementary axis labels are unchanged. No new
+index entries. Numeric preview still lacks eight neighbor IDs versus the
+unfiltered proposals.
+
+**Retests.** 60 evaluator tests, 145 desktop Python 933 tests, original
+table-only gate and native PDF Studio suite passed. Native corpus: 100
+papers, 2,751 pages, 713/713 Markdown tables, zero placement warnings,
+22,784/22,784 cells, 1,666/1,666 captions, 3,883 equation spans and
+24,468/24,468 raw anchors. Saved library: 200/200 raw. Each reading order
+matched 173/173 physical anchors. NIST holdout passed with 16/16 anchors
+and 5/5 numbered equations in this run.
+
+**Native discrepancy.** NIST development: 15/16 anchors and 11/11
+numbered equations. The pre-existing binary failed dense alignment.
+The rebuilt check reports the exact difference on page 10 of
+`jresv11n5p691_A2b`: first data row, fourth column reads `206, 360`
+versus `206,360`. Grid shape, required gaps, source ranges, continuation
+and zero indexed values passed. The same four literal comparisons
+remain mandatory and the development test still fails. No whitespace
+normalization or fixture change. P0 replay and packaging were not run.
+
 ### Display structure and independent cell review
 
 **Hold integration.** One additional exact determinant identity. No

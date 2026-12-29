@@ -116,7 +116,7 @@ def reconstruct(image, layout, readings):
     return ""
 
 
-def recover(pdf):
+def recover(pdf, retry_multiline=None):
     path = ROOT / "input" / (pdf+".json")
     page, key = load_page(path)
     base, run, before = review(pdf)
@@ -127,12 +127,22 @@ def recover(pdf):
         raise ValueError(f"Changed display structure: {pdf}")
     after = before.copy()
     attempts = []
+    alternate = None
     for layout, readings in zip(saved["plans"], saved["readings"], strict=True):
         index = layout["index"]
         text = reconstruct(image, layout, readings)
+        method = layout["method"]
+        if retry_multiline and not text and method == "continuation":
+            from independent_cells import render
+
+            if alternate is None:
+                alternate = render(pdf, image.size)
+            text = retry_multiline(layout, readings, image, alternate)
+            if text:
+                method = "paired-fences"
         if after[index] or (text and not consistent(text)):
             raise ValueError(f"Invalid replacement: {pdf}")
         after[index] = text
-        attempts.append(dict(pdf=pdf, index=index, method=layout["method"], latex=text,
+        attempts.append(dict(pdf=pdf, index=index, method=method, latex=text,
                              box=base["regions"][index]["box"]))
     return before, after, attempts

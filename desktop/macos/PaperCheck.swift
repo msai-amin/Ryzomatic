@@ -424,6 +424,7 @@ import AVFoundation
                 .init(4,"linear interpolation","42",[4:114]),.init(5,"coefficients","remarks")])
         ]
         var anchors = 0, pages = 0, hits = 0, seen = 0, expected = 0, spans = 0, crops = 0
+        var denseMismatches: [String] = []
         for (name,samples) in (development ? papers.prefix(2) : papers.suffix(2)) {
             let url = URL(fileURLWithPath:".build/930/science/"+name+".pdf")
             let digest = try Maintenance.hash(url)
@@ -492,10 +493,16 @@ import AVFoundation
                                 throw LocalError("Missed dense scan")
                             }
                             try check(dense.header.count == 8 && dense.rows.count == 6 &&
-                                      dense.rows[1][1]?.text=="206,400" && dense.rows[1][2]==nil &&
-                                      dense.rows[1][3]?.text=="206,360" && dense.rows[1][7]?.text=="50.10" &&
-                                      dense.rows[2][6]==nil && dense.rows[2][7]?.text=="21.69" &&
+                                      dense.rows[1][2]==nil && dense.rows[2][6]==nil &&
                                       dense.indexedCells.isEmpty,"Dense scan alignment")
+                            // Keep exact source comparisons strict, but finish checking
+                            // positioning, offsets and equation recall on OCR drift.
+                            for (row, col, expectedText) in [(1,1,"206,400"),(1,3,"206,360"),(1,7,"50.10"),(2,7,"21.69")] {
+                                let actual = dense.rows[row][col]?.text
+                                if actual != expectedText {
+                                    denseMismatches.append("Dense scan [\(row),\(col)] expected \(expectedText), got \(actual ?? "<empty>")")
+                                }
+                            }
                             for span in dense.rows.joined().compactMap({$0}) {
                                 try check(raw.substring(with:span.range).utf16.elementsEqual(span.text.utf16) &&
                                           frame.intersects(span.rect),"Missing dense evidence")
@@ -517,6 +524,7 @@ import AVFoundation
         fflush(stdout)
         try check(pages==8 && anchors*10>=pages*2*9 && hits*5>=expected*4 && hits*10>=seen*9,
                   "Scientific page anchors, number location or precision below gate")
+        try check(denseMismatches.isEmpty,denseMismatches.joined(separator:"; "))
     }
 
     static func continuedChecks(_ library: Library) async throws -> Book {
