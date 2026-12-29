@@ -23,6 +23,9 @@ WEIGHTS = {
     "PP/decoder_model_merged.onnx": "32bacaf0d3d5a2de4847e20b91e67b40cccbe3d8aa19a7c9ef3e4e57d4ed201c",
     "PP/encoder.onnx": "4b749a6ffe6f2053c9684d2e50120413e8023c99f21e51518e6c8d0f575ba404",
     "PP/tokenizer.json": "2811d82701ec97c192fa256aa2b4516929373870ae660326cc5b1dc879b95ff2",
+    "MFR/encoder_model.onnx": "080a3f660f08bc9ebcacdd96e34be6b6400f8c7e62d7cd0dd8251badc37f610b",
+    "MFR/decoder_model.onnx": "917deb98e91a0453c5f234f58a0f32f9fb037de8527c7eb4ed394daf9e692f2a",
+    "MFR/tokenizer.json": "4ffbeb2143e6a38324bb6111b7a8109530d38a076a8439aa5777535f0a32758a",
 }
 
 

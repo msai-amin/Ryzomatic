@@ -25,9 +25,14 @@ def main():
     from matplotlib.mathtext import math_to_image
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--pp", action="store_true")
+    models = parser.add_mutually_exclusive_group()
+    models.add_argument("--pp", action="store_true")
+    models.add_argument("--mfr", action="store_true")
     args = parser.parse_args()
-    if args.pp:
+    if args.mfr:
+        from specialist import MathRecognizer
+        model = MathRecognizer()
+    elif args.pp:
         from formula_net import FormulaNet
         model = FormulaNet()
     else:
@@ -37,10 +42,13 @@ def main():
         png = io.BytesIO()
         math_to_image("$" + expression + "$", png, dpi=240, format="png")
         image = ImageOps.expand(Image.open(png).convert("RGB"), border=12, fill="white")
-        output = model.decode(image)[0] if args.pp else model(image, {"regions": [(0, 0, *image.size)]})["math"][0]
+        if args.pp or args.mfr:
+            output = model.decode(image)[0]
+        else:
+            output = model(image, {"regions": [(0, 0, *image.size)]})["math"][0]
         exact = "".join(output.split()) == "".join(expression.split())
         results.append(dict(expression=expression, output=output, exact=exact))
-    path = ROOT / ("controls-pp.json" if args.pp else "controls.json")
+    path = ROOT / ("controls-mfr.json" if args.mfr else "controls-pp.json" if args.pp else "controls.json")
     path.write_text(json.dumps(results, indent=2) + "\n")
     print("Synthetic exact:", sum(r["exact"] for r in results), "of", len(results))
 

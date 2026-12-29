@@ -1,0 +1,26 @@
+[
+  {
+    "pdf": "tables/3f788302136f334144111826a6f04b5c3da7_pg30_pg1.pdf",
+    "fingerprint": "5cd79c874663168e8d10aafc01c7a59c8107ae97713ebb4a45b91946ca9c65f8",
+    "rows": ["......","E..E..",".E.E..","E....E","E....E","......","......","......","...X.."],
+    "note": "Year 7. The final Task 3 teamwork cell contains a check mark, not 1 followed by a comma."
+  },
+  {
+    "pdf": "tables/3f788302136f334144111826a6f04b5c3da7_pg30_pg1.pdf",
+    "fingerprint": "7d6c1fe43313ff996267dd22ff35a9e44180f15149d8ab1e17df54015dc79951",
+    "rows": ["......","E..E..","...E..","E....E","E....E","......","......","......"],
+    "note": "Year 8. Printed Task 3 is Energy, Research. Both rightmost tokens belong to Task 5."
+  },
+  {
+    "pdf": "tables/66aa22ac70dd3480f89737d77b79bc31ec46_pg6.pdf",
+    "fingerprint": "9c504401c9a510271c17e7450e32e0c2132e840ca36499d6b165a7a97970128d",
+    "rows": ["RRR","RRR"],
+    "note": "Table 2. Missing X1/X2 header shifts both body rows up. The first data row cannot serve as a header."
+  },
+  {
+    "pdf": "tables/cefac431f08bd4639137ee792e7922be2e71_pg49.pdf",
+    "fingerprint": "bd1c3ccbe9150f110ffed8e7f4b79fb783e994c5e0262a3c51a724f75e7034b4",
+    "rows": ["PP","P.","P.","P.","P.","P.","..","P.","P.","P.","..","..","..","PP","..","P.","P.","P.","..","P.","P.","P.","P.","..","P.","P."],
+    "note": "Two different asset tables fused, each missing the printed first (#) column. All tokens are one column too far left."
+  }
+]

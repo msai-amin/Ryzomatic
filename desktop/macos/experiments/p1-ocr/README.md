@@ -263,3 +263,74 @@ Use `--render` on the audit to regenerate independent Poppler crops.
   The audit gate requires zero unverified admissions and no lost verified
   cells. A pass in the original unfiltered table trial is insufficient.
   These scripts do not write to the app's index.
+
+## Specialist fallback and contextual verification
+
+Start from the preceding checkpoint. Stage the pinned
+[Pix2Text MFR 1.5 export](https://huggingface.co/breezedeus/pix2text-mfr-1.5/tree/1cef9f0bdcd6a4c63df7de1311fb0894593340cc)
+and additional public PDFs. The adapter verifies the ONNX and tokenizer
+hashes in `predict.py`. The network is only needed for staging.
+
+```sh
+curl -fsSL --retry 2 --create-dirs \
+  'https://huggingface.co/breezedeus/pix2text-mfr-1.5/resolve/1cef9f0bdcd6a4c63df7de1311fb0894593340cc/{preprocessor_config.json,generation_config.json,tokenizer.json,encoder_model.onnx,decoder_model.onnx}' \
+  -o "$E/MFR/#1"
+"$PY" -B "$S/checkpoint.py" --list | while IFS= read -r pdf; do
+  test -f "$D/$pdf" || curl -fsSL --retry 2 --create-dirs "$BASE/pdfs/$pdf" -o "$D/$pdf" || exit 1
+done
+"$E/export" --only-new
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/predict.py" tables --only-new
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/formula_net.py" detected --only-new
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/segments.py" --only-new
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/reconstruct.py" --only-new
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/extend.py" --only-new
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/scientific.py"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/controls.py" --mfr
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/specialist.py"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/verify_cells.py" --only-new
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/context_cells.py"
+"$PY" -B -m unittest discover -s "$S" -p 'test_*.py'
+"$PY" -B "$S/checkpoint.py" --check --render
+```
+
+The last command currently exits nonzero. Inspect `$E/checkpoint.json`
+for prior/new comparisons, source boxes, accepted label positions,
+newly eligible data positions and blockers. Omit `--render` to skip
+Poppler renders under `$E/source-math`. Network-denied inference never
+receives dataset labels or audit decisions. Neither edition reads these
+experimental artifacts.
+
+- Add arXiv pages 37-48. Independently rank verified table pages with
+  neighbor labels by count and path, excluding every previously selected
+  numeric page and previously seen source URL. Take the first 12. Keep
+  their mixed-format targets separate from the 215 numeric references.
+- MFR runs on CPU (384-square bicubic RGB, normalization to [-1,1],
+  greedy full-prefix decoding, start 1, end 2, 192-token cap). No text
+  on incomplete, blank or unknown output. Retry abstentions only, never
+  parents with accepted children. Add at most eight disjoint inline
+  boxes ranked by confidence times width (confidence at least 0.55,
+  width at least 2.5% of the page and 1.35 times height). Preserve all
+  completed scientific drafts byte for byte. Only new drafts receive
+  the single-cell array and atomic-script cleanup in `math_review.py`.
+  Score one hypothesis per crop. All strings remain untrusted.
+- The context pass reruns every original cell check against the source
+  pixels. Refuse changes. Only try empty axis positions in supported
+  layouts. Require two to four vertically stacked alphabetic words, one
+  per line, each at least 80% inside its cell and tied to its own literal
+  UTF-16 span. The second engine must return the whole ordered sequence,
+  each confidence at least 80. Keep each word's evidence, never the text
+  between noncontiguous spans. No imputed values or relaxed thresholds.
+- The separate source review adds one-based axis coordinates to
+  `review.json` and four grids to `context-review.json` (`R` = wrong
+  row). Reject a changed grid, missing review, flagged admission or
+  loss of any prior preview position. Compare target and neighbor IDs
+  against native, complete proposals and prior preview independently.
+  Correct cells withheld or no neighbor gain still block promotion.
+
+Run the unrelated 933 suite using the desktop dependencies, not the
+older OCR model runtime. With the local Research Pro install:
+
+```sh
+APP_SITE=".build/927/installed/Ryzomatic Research Pro.app/Contents/Resources/Offline/Piper/runtime/lib/python3.12/site-packages"
+PYTHONPATH="$APP_SITE" "$PY" -B -m unittest discover -p 'test*933.py'
+```

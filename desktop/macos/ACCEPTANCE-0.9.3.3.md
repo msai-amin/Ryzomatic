@@ -11,6 +11,89 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Specialist math and contextual verification
+
+**Hold integration.** More exact math and ten more verified numeric
+values, but no additional neighbor matches. The combined checkpoint
+returned nonzero. No change to the app, desktop dependencies, index,
+confidence, weights shipped or DMGs.
+[Offline reproduction](experiments/p1-ocr/README.md#specialist-fallback-and-contextual-verification).
+
+**Math.** Compare on identical inputs, counting case-sensitive whole
+expressions ignoring whitespace only. Preserve the prior scientific draft
+whenever one exists. An initial attempt to compact existing letter
+subscripts lost four exact historical IDs and was discarded. Additional
+formatting applies only to new hypotheses. No reference-based selection.
+
+| Split | Previous | With MFR fallback | References | Prior IDs lost |
+| --- | ---: | ---: | ---: | ---: |
+| Historical | 59 | 63 | 458 | 0 |
+| First arXiv | 4 | 7 | 26 | 0 |
+| Previous arXiv holdout | 0 | 1 | 19 | 0 |
+| Previous arXiv validation | 4 | 4 | 12 | 0 |
+| Additional arXiv | 3 | 5 | 12 | 0 |
+| Total | 70 | 80 | 527 | 0 |
+
+The previous 515 references alone improved from 67 to 75. MFR 1.5
+scored 15/20 on clean synthetic crops versus 18/20 for PP-FormulaNet.
+It is not a replacement. Added 406 previously skipped inline regions
+and retried 16 abstentions. 406 new drafts in total; just one of ten
+display retries produced a draft. **All ten new exact hits were new
+inline crops**, including the first on the 19-reference holdout. Visual
+review against independent Poppler renders confirmed those ten printed
+expressions. That is a check of gains, not a precision estimate for all
+drafts. No evidence yet of better exact complex display recognition.
+
+**Tables.** Re-reading each original cell reproduced its saved OCR
+decision. Four previously missing multiline axis labels passed exact
+word, position, confidence, uniqueness and source review checks on one
+correlation table. The preview retained all 18 prior positions and
+recovered ten additional values; 20 values plus 12 labels now qualify.
+Four labels are newly reconstructed and counted separately from the
+original 209 proposals. No inferred numeric values or merged source
+ranges. On the original 87 table pages:
+
+| Metric | Native | Unfiltered | Prior preview | Context preview |
+| --- | ---: | ---: | ---: | ---: |
+| Targets / 215 | 128 | 146 | 131 | 131 |
+| Neighbors / 215 | 108 | 119 | 111 | 111 |
+| Correct original cells withheld / 143 | n/a | n/a | 125 | 115 |
+
+No native or prior preview hits lost. No admission of the 66 flagged
+cells. Still 15 targets and eight neighbor matches below unfiltered
+review. The ten recovered values were outside the sparse neighbor labels.
+
+**Additional table check.** Keep 12 new mixed-format pages separate.
+Audited all 43 proposed cells on four grids against the printed source
+before inspecting verification results: 15 correct, one wrong reading,
+six wrong rows and 21 wrong columns. All withheld for unsupported layout.
+Five apparent neighbor gains came from a missing header and two merged
+tables with a missing column. Native and preview remained at 28/78
+targets and 24/78 neighbors versus 35 and 29 unfiltered.
+[Source judgments](experiments/p1-ocr/context-review.json). Across both
+sets, none of 94 flagged cells were admitted, but 130/158 correct original
+cells were withheld. Reviews are assistant checks, not human annotation.
+
+All 183 PDFs had distinct bytes. Additional URLs did not overlap the
+prior inputs. All are from the same pinned dataset, not a guarantee of
+paper-level or pretraining independence. Inference ran network-denied.
+
+**Regressions.** 36 evaluator tests, the original table-only check and
+native PDF Studio suite passed. 100 papers, 2,751 pages, 713/713 Markdown
+tables, 22,784/22,784 cells, zero placement warnings, 1,666/1,666
+captions, 3,883 equation spans, 24,468/24,468 original raw anchors.
+Saved library 200/200 raw. Reading-order test 173/173 physical anchors
+in all orders (167, 167, 168 raw). NIST development and holdout:
+15/16 and 16/16 anchors, 11/11 and 4/5 numbered equations.
+
+The 145 Python 933 tests passed with the local Research Pro desktop
+dependencies (ONNX Runtime 1.32.0). In the isolated OCR environment
+(1.22.1), one failed reproducibly: the Toulouse conflict was refused
+with zero confidence but the reason was "Answer type mismatch" instead
+of the required population distinction and quote. Keep runtimes separate.
+This comparison does not isolate which dependency caused the difference.
+P0 replay and packaging were not rerun.
+
 ### Multiline equations and pre-index verification
 
 **Hold integration.** No lost prior exact equation IDs, but one arXiv

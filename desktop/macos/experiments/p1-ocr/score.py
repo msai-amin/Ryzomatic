@@ -19,7 +19,7 @@ LABELS = {
 DIRECTIONS = {"up": (-1, 0), "down": (1, 0), "left": (0, -1), "right": (0, 1)}
 
 
-def select(name):
+def select(name, *, numeric=True):
     data = (DATA / f"{name}.jsonl").read_bytes()
     if hashlib.sha256(data).hexdigest() != LABELS[name]:
         raise ValueError(f"Unexpected reference revision: {name}")
@@ -29,7 +29,7 @@ def select(name):
         if ref.get("checked") != "verified":
             continue
         if name == "table_tests":
-            if not re.fullmatch(r"[+-]?[0-9]+(?:\.[0-9]+)?", ref.get("cell") or ""):
+            if not ref.get("cell") or (numeric and not re.fullmatch(r"[+-]?[0-9]+(?:\.[0-9]+)?", ref["cell"])):
                 continue
             if not any(ref.get(k) is not None for k in DIRECTIONS):
                 continue

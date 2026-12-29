@@ -20,6 +20,7 @@
   {
     "pdf": "tables/58feed658a770073c88cb54453b21a056796_pg42.pdf",
     "fingerprint": "8f0f1047ac92ab15dfa451031f29519972bb3218f3a12271207678cca47db00e",
+    "axes": {"1,4":"Monitoring Devices","1,5":"Information Technology","4,1":"Monitoring Devices","5,1":"Information Technology"},
     "rows": [".EE..EE","EED..D.","EEE....",".EE....",".EEEED.","EEEEEE.","EEEEEEE"],
     "note": "Table 4: three printed long dash placeholders. Neither zeros nor numeric minus signs."
   },

@@ -16,7 +16,7 @@ from verify_cells import checked_tables
 
 STATUS = {
     "E": "verified", "D": "typography", "X": "wrong_text", "P": "wrong_column",
-    "F": "fragment", "U": "uncertain",
+    "F": "fragment", "U": "uncertain", "R": "wrong_row",
 }
 
 

@@ -1,5 +1,6 @@
 """Image-only second pass for long, multiline and wide mathematics."""
 
+import argparse
 import json
 import time
 
@@ -77,6 +78,9 @@ def extend(image, base, detector, decoder):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--only-new", action="store_true")
+    args = parser.parse_args()
     detector, decoder = Detector(), FormulaNet()
     for group in ("old_scans_math", "arxiv_math"):
         target = ROOT / "extended" / group
@@ -89,6 +93,11 @@ def main():
             base = json.loads((ROOT / "segmented" / group / path.name).read_bytes())
             if base["fingerprint"] != fingerprint or base["digest"] != page["digest"]:
                 raise ValueError(f"Stale segmentation: {path}")
+            if args.only_new and (target / path.name).exists():
+                prior = json.loads((target / path.name).read_bytes())
+                if prior["fingerprint"] != fingerprint or prior["digest"] != page["digest"]:
+                    raise ValueError(f"Stale extension: {path}")
+                continue
             image = Image.open(path.with_suffix(".png")).convert("RGB")
             start = time.perf_counter()
             result = extend(image, base, detector, decoder)
