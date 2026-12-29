@@ -11,6 +11,73 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Offline OCR candidates: both blocked
+
+Ran [isolated CPU experiments](experiments/p1-ocr/README.md) with network
+access denied during model inference. No desktop code, app environment,
+bundle or saved baseline was changed. On frozen inputs, two runs produced
+identical drafts and grid contents on all 84 pages, excluding timings.
+Reused the local verified olmOCR-Bench criteria below. Added 12 previously
+unused arXiv math pages and the next 12 table pages before prediction.
+The candidates ran independently of each other and the native scores.
+Require a primary metric gain on each split and no previously correct
+reference lost, including table targets. These are necessary conditions,
+not sufficient evidence to publish output automatically.
+
+| Math sample | Verified | Native drafts / exact | RapidLaTeXOCR drafts / exact |
+| --- | ---: | ---: | ---: |
+| Historical scans | 458 | 48 / 0 | 114 / 0 |
+| Additional arXiv | 26 | 15 / 0 | 43 / 0 |
+
+**Reject automatic transcription.** Nine historical pages had no equation
+regions. At one draft per region even a perfect decoder could match at most
+114/458 historical and 23/26 additional references on those pages. Some
+crops contained prose or fragments. Separately, only 9/20 clean synthetic
+formula crops matched exactly. Some misses were formatting only, others
+changed meaning (e.g. theta equals two pi became theta equals two n).
+Do not interpret sparse page-label matches as per-crop precision.
+Next isolate equation detection and evaluate a different decoder on
+independently boxed, transcribed expressions before further app work.
+
+| Tables | Tests | Native targets / pairs | Table Transformer targets / pairs | Pairs gained / lost |
+| --- | ---: | ---: | ---: | ---: |
+| Development | 60 | 23 / 16 | 31 / 23 | 9 / 2 |
+| Reserve | 40 | 31 / 28 | 34 / 30 | 5 / 3 |
+| Additional | 36 | 29 / 23 | 32 / 25 | 3 / 1 |
+
+**Reject replacement.** Exact adjacency rose from 67 to 78 of 136, but
+six prior relationships and eight target IDs were lost. Every lost pair
+lacked at least one literal in the candidate grids. Two involved multi-word
+neighbors; the adapter does not assemble fragmented OCR. All 1,370 emitted
+cell spans passed literal, UTF-16 offset and token box checks. Provenance
+does not guarantee a correct row or column. Next evaluate missing-table
+proposals without replacing native evidence, and audit contradictory
+placements on fresh pages. No reference-guided union was scored.
+
+Approximate model files: 183 MiB math, 224 MiB detection plus structure.
+On this ARM64 host the two timed runs took 132-134 s for math and 5-7 s
+for tables. Excludes load, PDF rendering, Vision, image reads and scoring;
+other regression work ran concurrently. Not end-to-end latency.
+
+### Native recheck at this checkpoint
+
+**Strict raw-offset gate failed twice.** Both runs matched 24,459/24,468
+baseline keys, with two of nine verified relocations. The first reported
+misses were in `1807.06212.pdf`. Its separate sequential, reverse and direct
+order tests passed 173/173 literal anchors with matching bounds each.
+This is not a substitute for exact raw offsets. Do not refresh the baseline.
+Both runs covered 100 papers and 2,751 pages: 713/713 Markdown tables,
+zero placement warnings, 22,784/22,784 located cells, 1,666/1,666 captions
+and 3,883 located equation spans.
+
+The optimized ARM64 build, native workflow suite, 145 Python 933 tests
+and five evaluator tests passed. Scientific development retained 15/16
+text anchors and 11/11 numbered locations; holdout retained 16/16 and
+4/5 with no false proposals. Historical scans retained 47/4,281 errors
+by default and 46/4,281 with shadow correction. The Swift independent
+diagnostic reproduced both prior splits below. CoreGraphics warnings
+were retained, no pages dropped. No P0 replay or release qualification.
+
 ### Transcription and dense scans
 
 **Partial P1 result. Existing regression checks passed. Complex scan

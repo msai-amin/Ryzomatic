@@ -1,0 +1,195 @@
+"""Score frozen outputs, never import a model or execute generated LaTeX."""
+
+import argparse
+import hashlib
+import json
+import re
+from collections import Counter, defaultdict
+
+from artifacts import ROOT, load_page
+
+DATA = ROOT.parent / "independent"
+LABELS = {
+    "arxiv_math": "5c1ba4770168a2312bf248c8b0125ed2279ec9f664ce64ba7cb52e3c41e4987c",
+    "old_scans_math": "aa514fb0c4c06aa077cadf316c2aede9716f62088ea1011683e059f7be67a8bd",
+    "table_tests": "e37a99bd60de56c62cd3f4c1b7910b603641901c15ae119f849ffefa86cde120",
+}
+DIRECTIONS = {"up": (-1, 0), "down": (1, 0), "left": (0, -1), "right": (0, 1)}
+
+
+def select(name):
+    data = (DATA / f"{name}.jsonl").read_bytes()
+    if hashlib.sha256(data).hexdigest() != LABELS[name]:
+        raise ValueError(f"Unexpected reference revision: {name}")
+    pages = defaultdict(list)
+    for line in data.splitlines():
+        ref = json.loads(line)
+        if ref.get("checked") != "verified":
+            continue
+        if name == "table_tests":
+            if not re.fullmatch(r"[+-]?[0-9]+(?:\.[0-9]+)?", ref.get("cell") or ""):
+                continue
+            if not any(ref.get(k) is not None for k in DIRECTIONS):
+                continue
+        elif ref["type"] != "math" or not ref.get("math"):
+            continue
+        pages[ref["pdf"]].append(ref)
+    return [(key, pages[key]) for key in sorted(pages, key=lambda k: (-len(pages[k]), k))]
+
+
+def splits():
+    tables = select("table_tests")
+    return {
+        "tables-dev": tables[:12],
+        "tables-reserve": tables[12:24],
+        "tables-extra": tables[24:36],
+        "math-historical": select("old_scans_math"),
+        "math-extra": select("arxiv_math")[:12],
+    }
+
+
+def math_hits(refs, drafts):
+    remaining = Counter("".join(text.split()) for text in drafts)
+    hits = set()
+    for ref in refs:
+        value = "".join(ref["math"].split())
+        if remaining[value]:
+            remaining[value] -= 1
+            hits.add(ref["id"])
+    return hits
+
+
+def table_hits(refs, grids):
+    targets, pairs = set(), set()
+    for grid in grids:
+        def at(r, c):
+            if 0 <= r < len(grid) and 0 <= c < len(grid[r]) and grid[r][c]:
+                return grid[r][c]["text"]
+            return None
+
+        for i, row in enumerate(grid):
+            for j, cell in enumerate(row):
+                if not cell:
+                    continue
+                for ref in refs:
+                    if ref["cell"] != cell["text"]:
+                        continue
+                    targets.add(ref["id"])
+                    if all(ref.get(k) is None or at(i+y, j+x) == ref[k]
+                           for k, (y, x) in DIRECTIONS.items()):
+                        pairs.add(ref["id"])
+    return targets, pairs
+
+
+def evidence(page, grids, candidate):
+    raw = page["text"].encode("utf-16-le")
+    tokens = {t["start"]: t for t in page["tokens"]}
+    count = 0
+    for grid in grids:
+        for row in grid:
+            for token in row:
+                if token is None:
+                    continue
+                left, top, right, bottom = token["box"]
+                a, b = 2*token["start"], 2*token["end"]
+                if not (0 <= a < b <= len(raw) and left < right and top < bottom
+                        and raw[a:b] == token["text"].encode("utf-16-le")
+                        and (not candidate or tokens.get(token["start"]) == token)):
+                    raise ValueError("Untraceable cell")
+                count += 1
+    return count
+
+
+def compare(native, predicted):
+    return {"native": len(native), "candidate": len(predicted),
+            "lost": sorted(native - predicted), "gained": sorted(predicted - native)}
+
+
+def blockers(name, report):
+    reasons = []
+    primary = "exact" if name.startswith("math") else "adjacent"
+    for metric in [primary] + (["targets"] if primary == "adjacent" else []):
+        lost = len(report[metric]["lost"])
+        if lost:
+            reasons.append(f"{name}: lost {lost} {metric} IDs")
+    if report[primary]["candidate"] <= report[primary]["native"]:
+        reasons.append(f"{name}: no {primary} improvement")
+    return reasons
+
+
+def score(name, pages):
+    math = name.startswith("math")
+    result = Counter(pages=len(pages))
+    hits, targets = [set(), set()], [set(), set()]
+    ids = set()
+    for pdf, refs in pages:
+        path = ROOT / "input" / (pdf + ".json")
+        page, fingerprint = load_page(path)
+        native = json.loads(path.with_suffix(".native").read_bytes())
+        predicted = json.loads((ROOT / "predictions" / (pdf + ".json")).read_bytes())
+        digest = hashlib.sha256((DATA / pdf).read_bytes()).hexdigest()
+        if predicted["fingerprint"] != fingerprint or not all(
+                obj["digest"] == digest for obj in (page, native, predicted)):
+            raise ValueError(f"Wrong source: {pdf}")
+        ids.update(ref["id"] for ref in refs)
+        result["references"] += len(refs)
+        result["seconds"] += predicted["seconds"]
+        if math:
+            if len(predicted["math"]) != len(page["regions"]):
+                raise ValueError(f"Missing prediction: {pdf}")
+            result["regions"] += len(page["regions"])
+            result["no_regions"] += not page["regions"]
+            result["region_ceiling"] += min(len(refs), len(page["regions"]))
+        for i, output in enumerate((native, predicted)):
+            key = "candidate" if i else "native"
+            if math:
+                hits[i].update(math_hits(refs, output["math"]))
+                result[key+"_drafts"] += sum(bool(d) for d in output["math"])
+            else:
+                grids = output["grids"]
+                result[key+"_spans"] += evidence(page, grids, i == 1)
+                result[key+"_grids"] += len(grids)
+                cells, pairs = table_hits(refs, grids)
+                targets[i].update(cells)
+                hits[i].update(pairs)
+    if len(ids) != result["references"]:
+        raise ValueError(f"Duplicate test IDs: {name}")
+    report = dict(result)
+    report["exact" if math else "adjacent"] = compare(*hits)
+    if not math:
+        report["targets"] = compare(*targets)
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--list", action="store_true", help="List selected PDF paths before staging")
+    parser.add_argument("--check", action="store_true", help="Exit nonzero on candidate regressions or no gain")
+    args = parser.parse_args()
+    groups = splits()
+    if args.list:
+        for pages in groups.values():
+            for pdf, _ in pages:
+                print(pdf)
+        return
+    reports = {name: score(name, pages) for name, pages in groups.items()}
+    failures = [reason for k, v in reports.items() for reason in blockers(k, v)]
+    for name, (n, refs, targets, pairs) in {
+        "tables-dev": (12, 60, 23, 16), "tables-reserve": (12, 40, 31, 28),
+        "tables-extra": (12, 36, 29, 23), "math-historical": (36, 458, 0, 0),
+        "math-extra": (12, 26, 0, 0),
+    }.items():
+        row = reports[name]
+        if (row["pages"], row["references"]) != (n, refs):
+            raise ValueError(f"Unexpected evaluation sample: {name}")
+        if targets and (row["targets"]["native"] < targets or row["adjacent"]["native"] < pairs):
+            failures.append(f"{name}: native regression")
+    output = json.dumps(reports, indent=2)
+    (ROOT / "scores.json").write_text(output + "\n")
+    print(output)
+    if args.check and failures:
+        raise SystemExit("\n".join(failures))
+
+
+if __name__ == "__main__":
+    main()
