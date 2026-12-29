@@ -4,6 +4,79 @@
 notarized. Strict Academic Mode 3.0 is an English-first preview, not the
 default. Use a backup library and quit the other edition before switching.
 
+## P0: reader alignment and literal phrases
+
+**P1 blocked. Neither candidate promoted.** No desktop, threshold or label
+changes. Run aligned933.py, then constituent933.py (or --check for each
+cached replay). The second gate also checks the pinned aligned CSV.
+All four rows below use the same 3,000 Pro questions, 1,350/1,500
+answerable attempts, 30 false accepts, 10 consensus false accepts and
+1,380 literal traces. No lost exact, attempt, refusal or high-correct IDs.
+
+| Offline trial | Exact / 1500 | High correct | ECE | Brier |
+| --- | ---: | ---: | ---: | ---: |
+| Guard | 1256 | 785/803 | 0.925% | .06912 |
+| Previous boundary | 1260 | 785/803 | 0.915% | .06784 |
+| Aligned | 1260 | 785/803 | 0.900% | .06781 |
+| Constituent | 1275 | 787/803 | 1.877% | .06337 |
+
+Aligned keeps all four recoveries. When two positive readers disagree
+and neither matches the returned span, do not transfer the draft's
+agreement with a discarded span. Permit pooling when the peer and draft
+both support the final span. This removes the only change on the 208
+questions. The aligned replay fails only the 1,275 exact target.
+
+Constituent adds 15 exact matches by selecting nested literal phrases
+on supported single-passage answers, never by accepting refused cases.
+It preserves the larger span for inspection. For low forecasts on
+changed answers, the 925 proxies are nested peer proposals (324/479)
+and nested drafts (253/411) with positive peer margin, add-one smoothed.
+These proxies do not estimate the success rate of the individual rules.
+The replay is underconfident by about 25.9 expected correct answers.
+It fails both the 1.5% ECE ceiling and paired non-regression. No global
+offset: a separate no-draft pilot (batch 5, 400 questions) found the
+opposite direction below .9 (83 correct vs 89.16 expected). The pilot
+used an earlier experimental revision and is not a release check.
+
+Run reference933.py --paired alone and with --validation, --final and
+--boundary separately. Against guard, both trials passed all four.
+ECE on 64/128/208/200 questions was 17.644/3.127/3.594/5.142 percent,
+Brier .16877/.07765/.06389/.09450. No answer changes, respectively
+0/4/0/2 changed forecasts. The 208 check retained 83 exact, 90 attempts,
+101 correct refusals and 48/49 high precision. These are reused diagnostics.
+
+**Reader-only non-regression failed for both candidates.** Against guard
+on the newly evaluated batch 6 (reference933.py --reader-check; 400
+question-disjoint cases on shared articles), ECE rose from 4.336% to
+4.507%, Brier .11048 to .11169. Exact 152, attempts 170, refusals 186,
+high 70/72. On the previously used 235-question external DuoRC sample
+(reference933.py --external) ECE rose from 22.211% to 22.719%, Brier
+.24566 to .25005. Exact 52, attempts 74, refusals 107, high 27/33.
+Three forecast changes on each set, zero answer changes. Neither sample
+validates the new span rules. Do not reuse batch 6 as fresh validation.
+
+### Independent source review
+
+Run audit_spans933.py, optionally with --additional. Qwen3 14B
+(digest bdbd181c33f2) saw only the passage and question, not labels
+or proposed answers. This is a second model of the same family, not
+human adjudication or new independent ground truth. The original four
+all match published spans. The reviewer agreed in substance on all four:
+one identical answer (CYCLADES), two omitted leading words ("that" and
+"by"), one added the imperial equivalent (120 m / 390 ft). The fee
+description is conditional on billable services.
+
+The additional 15 are replay-guided, not independent accuracy gains.
+One of the 19 recovered normalized question/passage pairs also appears
+in 925: Rankine cycle heat rejection. 925 marks it unanswerable;
+926 and the blind reader say "in the condenser", literally in the text.
+Keep both labels and report the conflict. The additional review also
+found alternate targets for physician interests and protest goals,
+an abstention on the policy question, a nonliteral reconstructed river
+name by the reviewer and a citation-needed aviation claim. Do not use
+these reviewer outputs as labels. Independently annotated new passages
+covering these transformations are still needed.
+
 ## P0: rescoring shortened answers
 
 **Experimental only. P1 blocked.** Run boundary933.py after guard933.py

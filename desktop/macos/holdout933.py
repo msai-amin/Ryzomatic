@@ -37,7 +37,7 @@ def evaluate(cases=None,trials=(candidate933,scope933),*,drafts=None):
     v = Verifier(".build/922/proModels",".build/ranker92")
     v.models["secondary"] = Verifier(".build/921").models["qa"]
     fit,gate,profiles = map(load,["confidence927-pro.json","verifier928-pro.json","span933-pro.json"])
-    results = [[],[]]
+    results = [[] for _ in trials]
     for i,(q,text,title) in enumerate(sample() if cases is None else cases,1):
         question = q["question"][:800]
         a,b = v.span(question,text),v.secondary(question,text)
@@ -54,6 +54,14 @@ def evaluate(cases=None,trials=(candidate933,scope933),*,drafts=None):
                              confidence=d["confidence"],answer=answer))
         if i%100==0:
             print(i,flush=True)
+    checks = []
+    for trial,rows in zip(trials[1:],results[1:],strict=True):
+        print(trial.__name__)
+        checks.append(compare((results[0],rows)))
+    return bool(checks) and all(checks)
+
+
+def compare(results):
     passed = True
     for name,test in [("exact",lambda r:r["exact"]),("attempts",lambda r:r["attempted"]),
                       ("refusals",lambda r:r["refusal"]),

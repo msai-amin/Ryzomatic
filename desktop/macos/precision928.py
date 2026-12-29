@@ -325,5 +325,21 @@ def decide928(v, q, texts, proposal, fit, gate, books=None, digests=None, reader
             and not (academic and academic[0]) and category=="Supported"):
         best["confidence"] = trial.rescore(best["confidence"],before_focus,best["span"],
                                            originals[0],second,proposal)
+    if (strict30 and len(texts)==1 and gate["edition"]=="pro" and hasattr(trial,"constituent")
+            and not verified and category=="Supported" and not (academic and academic[0])
+            and before_focus==best["span"]):
+        phrase = trial.constituent(q,texts[0],before_focus,proposal,second)
+        if (phrase and phrase!=before_focus and phrase in texts[0]
+                and (phrase in before_focus or before_focus in phrase)
+                and not admissible(q,texts[0],phrase,strict29=True,strict30=True)
+                and not specialist.premise(q,texts[0],phrase)
+                and not specialist.incomplete_number(texts[0],phrase)
+                and not trial.relation_issue(q,evidence_unit(q,texts[0],phrase)[0],phrase,texts[0])):
+            evidence = max((before_focus,phrase),key=len)
+            best["confidence"] = trial.phrase_confidence(best["confidence"],phrase,
+                                                          originals[0],second,proposal)
+            best.update(span=phrase,evidence=evidence,generated=phrase==proposal,
+                        extracted=phrase==originals[0]["span"])
+            audit.append("Selected a nested literal answer phrase")
     return dict(best, answer=best["span"], category=category,
                 second=other["index"] if verified else None, audit=audit)

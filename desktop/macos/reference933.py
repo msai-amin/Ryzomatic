@@ -56,6 +56,11 @@ def collect(batch):
 
 if __name__=="__main__":
     batch = 3 if "--boundary" in sys.argv else 2 if "--final" in sys.argv else int("--validation" in sys.argv)
+    if "--reader-check" in sys.argv or "--external" in sys.argv:
+        import guard933,aligned933,constituent933,disjoint933
+        cases = disjoint933.sample() if "--external" in sys.argv else holdout933.sample(6)
+        passed = holdout933.evaluate(cases,(guard933,aligned933,constituent933))
+        sys.exit(0 if passed else 1)
     if "collect" in sys.argv:
         collect(batch)
     else:
@@ -77,5 +82,15 @@ if __name__=="__main__":
         if "--rescore" in sys.argv:
             import boundary933,guard933
             baseline,trial = guard933,boundary933
-        passed = holdout933.evaluate(cases,(baseline,trial),drafts=drafts)
+        if "--aligned" in sys.argv:
+            import aligned933,guard933
+            baseline,trial = guard933,aligned933
+        if "--constituent" in sys.argv:
+            import constituent933,guard933
+            baseline,trial = guard933,constituent933
+        trials = (baseline,trial)
+        if "--paired" in sys.argv:
+            import guard933,aligned933,constituent933
+            trials = (guard933,aligned933,constituent933)
+        passed = holdout933.evaluate(cases,trials,drafts=drafts)
         sys.exit(0 if passed else 1)
