@@ -28,18 +28,31 @@ def dot(tile):
     return "point" if len(marks)==1 else "unknown"
 
 
-def read(run):
+def distance_view(tile):
+    # Interpolate signed distances between ink and paper instead of
+    # interpolating brightness. Preserve every native sample's sign.
+    ink = np.pad((tile==0).astype("uint8"),1)
+    distance = cv2.distanceTransform(ink,cv2.DIST_L2,5)-cv2.distanceTransform(
+        1-ink,cv2.DIST_L2,5)
+    field = cv2.resize(distance,None,fx=8,fy=8,interpolation=cv2.INTER_CUBIC)
+    return np.clip(128-175*field,0,255).astype("uint8")
+
+
+def read(run,distance=False):
     page = np.asarray(Image.open(BytesIO(extract("pgmraw","-r96"))))
     slots = list(layout(page))
     items = []
     for meta,tile in slots:
         if meta["kind"]=="body":
+            if distance:
+                items.append((dict(meta,mark=dot(tile)),distance_view(tile)))
+                continue
             # Preserve spacing and punctuation. Interpolate the entire
             # line, then compensate for heavy ink uniformly.
             enlarged = cv2.resize(tile,None,fx=10,fy=9,interpolation=cv2.INTER_LINEAR)
             view = cv2.dilate(enlarged,np.ones((2,2),np.uint8))
             items.append((dict(meta,mark=dot(tile)),np.pad(view,6,constant_values=255)))
-    path = OUT/"pixel-only.json"
+    path = OUT/("pixel-distance.json" if distance else "pixel-only.json")
     if run:
         path.write_text(json.dumps(dict(source=SHA,reads=capture(items)),allow_nan=False)+"\n")
     data = json.loads(path.read_bytes())
@@ -54,7 +67,9 @@ def read(run):
 def main():
     cli = argparse.ArgumentParser()
     cli.add_argument("--run",action="store_true")
-    reads = read(cli.parse_args().run)
+    cli.add_argument("--distance",action="store_true")
+    args = cli.parse_args()
+    reads = read(args.run,args.distance)
     paper,_,png,size,_,before = next(t for t in coarse_trials()
                                       if t[0]["sha256"]==SHA and t[1]=="real")
     cells = reread(paper,png,before,False)

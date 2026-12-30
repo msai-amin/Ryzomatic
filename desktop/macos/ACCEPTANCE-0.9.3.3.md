@@ -11,6 +11,57 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Whole-cell witnesses and scan variability
+
+**Hold integration.** Experimental only. No new indexed values or
+production OCR changes. [Reproduction](experiments/p1-ocr/README.md#whole-cell-and-stage-checks).
+
+**Table 24.** The distance-field trial interpolates the signed distance
+to ink rather than raw brightness. It uses the same primary raster,
+not the embedded text or drafts. Vision matched 7/46 numbers in at
+least one view (previously 3); Tesseract matched none at the existing
+floor (previously 1). Both found 42 candidate points using the same
+geometry. Do not replace the previous path. No new approvals: 2/46
+verified numbers and 0/11 verified pairs, 11/11 placed. Separate
+document-assisted review remains 44/44 drafts and 11/11 pairs.
+
+**Punctuation, development only.** Two intact views each from Vision
+and Tesseract confirmed the three commas (93,000; 1,443; 1,542) and
+two points (5990.6; 3.382). All 127 integer controls remained withheld.
+The two dense-table marks still fail the optical rule. No prior
+accepted mark was rewritten. These crops were explored during
+development; this is not a new blind test.
+
+**Separate contextual review.** In the [hydrocarbon table, p. 3](https://nvlpubs.nist.gov/nistpubs/jres/43/jresv43n1p37_A1b.pdf#page=3),
+both 3,165 and 2,852 have a literal comma reading from Tesseract
+and the independent whole-cell reader. Their paired wavelengths are
+3.160 and 3.506 micrometres. Only the grouped readings fit the
+reciprocal units at printed precision. No alternative left cell
+passed among 192 attempted mismatches, including unreadable controls.
+The page, columns and units are supplied. This does not verify
+the marks in isolation or restore the lost comma in the frozen gate.
+
+**Scan variability.** Repeated the ten hash-checked TIFF scans in
+fresh processes. Initially six debug runs had 22 edits and two
+optimized runs 24. The same rebuilt debug executable subsequently
+produced both 24 and 22. In this comparison the first different
+fingerprints were the PDFKit thumbnails of a006 and b013, before
+cleanup or Vision. Only b013 changed transcript and reopened words
+(7 to 5 edits); the angle was unchanged. In earlier runs f012 and
+g006 also varied by one edit in opposite directions. This localizes
+the first observed divergence, not its cause. Both totals remain
+below the 10% threshold on 1,483 words. Stability remains open.
+
+**Retest.** 206 evaluator and 145 desktop tests passed. Prior 814
+values and nine verified pairs retained. Assisted synthetic check
+228/228, zero negative accepts. Both viewer builds retained 173/173
+anchors across three orders. Consensus markers 11/11 and 5/5.
+LaTeX 84/527 and 10/57; borderless 107/111 frozen, 111/111 reviewed;
+four context checks passed. Placement still 48/52 endpoints,
+25/27 pairs and 22/26 unique references. Structure, single-image
+controls, pixel-only verification and dense completion still fail.
+No P0 or full 100-paper rerun.
+
 ### Pixel-only pairs and dense punctuation
 
 **Hold integration.** Isolated test code only. No changes to app,

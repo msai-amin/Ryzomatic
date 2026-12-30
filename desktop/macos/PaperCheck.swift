@@ -396,6 +396,9 @@ import CryptoKit
                 let truth = words(reference), output = words(text)
                 try check(!truth.isEmpty && !output.isEmpty,"No words: \(id)")
                 let n = edits(truth,output)
+                #if SCAN_TRACE
+                print("REOPEN",id,SHA256.hash(data:Data(output.joined(separator:" ").utf8)))
+                #endif
                 print("SCAN",id,"errors",n,"of",truth.count,"output",output.count)
                 fflush(stdout)
                 errors += n

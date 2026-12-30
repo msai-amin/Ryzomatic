@@ -1,6 +1,9 @@
 import PDFKit
 import Vision
 import CoreImage
+#if SCAN_TRACE
+import CryptoKit
+#endif
 
 struct RevisionPage: Identifiable, Sendable {
     struct Run: Sendable {
@@ -56,6 +59,22 @@ struct RevisionPage: Identifiable, Sendable {
 }
 
 enum ScanRestore {
+    #if SCAN_TRACE
+    // Hash visible bytes only: provider row padding is not image evidence.
+    static func fingerprint(_ image: CGImage) throws -> String {
+        guard let data = image.dataProvider?.data, let start = CFDataGetBytePtr(data),
+              CFDataGetLength(data) >= image.height*image.bytesPerRow
+        else { throw LocalError("Missing scan pixels") }
+        defer { withExtendedLifetime(data) {} }
+        var hash = SHA256()
+        for y in 0..<image.height {
+            hash.update(bufferPointer:UnsafeRawBufferPointer(
+                start:start.advanced(by:y*image.bytesPerRow),
+                count:(image.width*image.bitsPerPixel+7)/8))
+        }
+        return hash.finalize().map { String(format:"%02x",$0) }.joined()
+    }
+    #endif
     static func consensus(_ angles: [Double]) -> Double {
         let samples = angles.filter { abs($0) < 0.2 }.sorted()
         guard samples.count >= 2 else { return 0 }
@@ -135,6 +154,12 @@ enum ScanRestore {
                 request.recognitionLevel = .accurate
                 request.automaticallyDetectsLanguage = true
                 try VNImageRequestHandler(cgImage:image).perform([request])
+                #if SCAN_TRACE
+                let transcript = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+                print("TRACE",destination.lastPathComponent,angle,
+                      try fingerprint(raw),try fingerprint(preview),try fingerprint(image),
+                      SHA256.hash(data:Data(transcript.joined(separator:"\n").utf8)))
+                #endif
                 context.setTextDrawingMode(.invisible)
                 for observation in request.results ?? [] {
                     guard let candidate = observation.topCandidates(1).first else { continue }

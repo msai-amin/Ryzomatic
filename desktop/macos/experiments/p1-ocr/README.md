@@ -1327,3 +1327,37 @@ of at least 0.95 on the separator, one original literal must agree,
 and parsed original digits must not conflict. These are correlated
 views, not multiple acquisitions. `dense-confirmation.json` records
 each stage on the two new scans, including intermediate losses.
+
+## Whole-cell and stage checks
+
+Requires the saved physical-mark, rescue and dense confirmation
+reports above. Run in order, separately. The first two commands
+exit 1 for incomplete optical results. Omit `--run` for replay.
+
+```sh
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/pixel_pairs.py" --distance --run
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/whole_marks.py" --run
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/reciprocal_review.py"
+"$PY" -B -m unittest discover -s "$S" -p 'test_*.py'
+```
+
+Only unknown marks including integers are retried. Both engines
+must agree on both 60 and 48 pixel views, with the original Tesseract
+floor and one matching earlier literal. Original digits must agree.
+The review-only reciprocal check uses registered columns on a single
+pinned page and tests whether the product interval includes 10,000.
+Never infer a missing number or pass these readings to the image gate.
+Inspect `physical-marks/whole-marks.json` and `physical-marks/reciprocal.json`.
+
+To locate variation, run this diagnostic from desktop/macos:
+
+```sh
+swiftc -D SCAN_TRACE -j 8 -target arm64-apple-macosx14.0 PageLayout.swift PaperLayout.swift BM25.swift Verification.swift Citations.swift Workspace.swift Models.swift Knowledge.swift Integrity.swift Academic.swift Ranking.swift Maintenance.swift GraphTools.swift Extraction.swift Discussion.swift Lab.swift Project.swift Intelligence.swift Review.swift Local.swift Audiobook.swift Narration.swift Research.swift Visualization.swift PaperTools.swift PaperDesk.swift experiments/p1-ocr/{VerifiedStream,MarkerReview,ViewerCitation,RawAudit}.swift PaperCheck.swift -o .build/930/scan-trace
+.build/930/scan-trace --fresh-scans
+```
+
+Repeat in separate processes, optionally compiling with `-O`. Compare
+TRACE by page: deskew angle, SHA-256 of visible thumbnail, preview
+and final raster bytes (excluding row padding), then Vision top lines.
+REOPEN hashes normalized words after the PDF round trip. Only
+`-D SCAN_TRACE` builds emit these diagnostics.
