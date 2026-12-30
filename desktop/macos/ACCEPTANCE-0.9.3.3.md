@@ -11,6 +11,75 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Primary PDF registration and frozen scan checks
+
+**Hold integration.** All three remaining drafts improved with the
+primary PDF's own embedded text. No new value meets the pixel-only
+verification rule. No runtime, indexing, model or packaging changes.
+[Reproduction](experiments/p1-ocr/README.md#primary-registration-and-scan-confirmation).
+
+| Table 24, p. 25 | Result |
+| --- | ---: |
+| Registered positions (46 numbers and 20 printed leaders) | 66/66 |
+| Image-only drafts matching the reference | 41/44 |
+| Document-assisted drafts matching the reference | 44/44 |
+| Pairs complete in image-only / assisted review | 8/11 / 11/11 |
+| Optically verified numbers / complete pairs | 2/46 / 0/11 |
+
+The [primary PDF](https://nvlpubs.nist.gov/nistpubs/jres/048/1/V48.N01.A01.pdf#page=25)
+contains a separate OCR layer. A second grid measured from a 96 dpi
+bilevel render located all 11 pairs. Registration uses the same
+horizontal correction within a column. Six brace-centered entries
+would map closer to a printed leader than to the number. Allow the
+larger baseline offset only if the mate is visibly a leader. Neither
+the archived copy nor the answer key is used to read or place values.
+All positions matched the frozen reference after assignment.
+
+| Row | Bottle | Image draft | Document-assisted proposal |
+| ---: | ---: | --- | --- |
+| 7 | 3 | 2199.040 | 2199.046 |
+| 12 | 6 | 2291.802 | 2291.302 |
+| 21 | 25 | 2401.162 | 2401.163 |
+
+The new intact optical pass used no text hints. Vision matched 4/46
+values in at least one view, 2/46 in both. Tesseract matched none at
+the existing confidence floor. These crops are another read of the
+same source, not an independent acquisition. The provenance of the
+embedded OCR is unknown. This assisted result on a known document
+does not transfer to image-only PDFs or authorize indexing.
+
+**Fresh physical scans.** Labels and regions were supplied visually,
+not independently annotated by a second human. Results measure
+punctuation, not digit accuracy or automatic table detection.
+
+| First test of each frozen rule | Correct marks | Withheld | Swaps | Integers withheld |
+| --- | ---: | ---: | ---: | ---: |
+| [Hardness](https://nvlpubs.nist.gov/nistpubs/jres/5/jresv5n1p19_A2b.pdf#page=13) and [fatigue](https://nvlpubs.nist.gov/nistpubs/jres/37/jresv37n2p123_A1b.pdf#page=7), previous detector | 79/81 | 1 | 1 | 30/30 |
+| [Wave numbers](https://nvlpubs.nist.gov/nistpubs/jres/44/jresv44n5p521_A1b.pdf#page=5), single-scale veto | 42/68 | 24 | 2 | 9/9 |
+| [Methane](https://nvlpubs.nist.gov/nistpubs/jres/041/jresv41n6p615_a1b.pdf#page=4), final rule | 107/110 | 3 | 0 | 55/55 |
+| [Alcohols](https://nvlpubs.nist.gov/nistpubs/jres/048/jresv48n4p281_A1b.pdf#page=3), final rule | 27/32 | 5 | 0 | 32/32 |
+| [Iron, body text](https://nvlpubs.nist.gov/nistpubs/jres/16/jresv16n2p105_a1b.pdf#page=11), final rule | 12/12 | 0 | 0 | n/a |
+
+**Development replay only.** Withhold a single-scale conflict or a
+mark opposed by two strong whole reads. Do not invert a conflicting
+mark. All three original swaps (93,000; 1,867; 2,667) are now withheld.
+The two earlier faint commas were recovered. Across eight development
+papers: 397/407 commas, 249/249 points, 51/51 integers withheld, no
+swaps or lost correct marks. The final three unseen papers scored
+146/154 marks, all 87 integers withheld, no swaps. Their commas are
+in prose, so fresh dense-table comma validation remains open.
+
+**Regression replay.** 196 evaluator and 145 desktop tests passed.
+Retained 814 values across 1,406 slots and nine verified pairs;
+assisted synthetic controls 228/228 with 0/3,072 negative accepts.
+Both PDFView builds retained 173/173 anchors in all three orders.
+Book scans: 22 edits in 1,483 words. Consensus markers 11/11 and
+5/5. LaTeX 84/527 and 10/57. Borderless 107/111 frozen, 111/111
+reviewed; four context checks passed. Placement still fails at 48/52
+endpoints, 25/27 pairs and 22/26 unique references. Structure,
+single-image controls, pixel verification and mark completion still
+fail. No P0 or full 100-paper rerun.
+
 ### Independent OCR and faint punctuation
 
 **Hold integration.** Two of the five errors improved in review only.

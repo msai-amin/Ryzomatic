@@ -1,0 +1,36 @@
+[
+  {
+    "source":"https://nvlpubs.nist.gov/nistpubs/jres/041/jresv41n6p615_a1b.pdf",
+    "sha256":"4fc84802da8c571c55210ea9695ce0d9389dc0fd7a5ac5f7636722d25920d1b1",
+    "page":4,
+    "table":"Methane, table 1, complete left group of three columns.",
+    "regions":[
+      {"y":[162,985],"columns":[[491,535],[546,590],[603,648]],"rows":55,"marks":[".",".","-"]}
+    ]
+  },
+  {
+    "source":"https://nvlpubs.nist.gov/nistpubs/jres/048/jresv48n4p281_A1b.pdf",
+    "sha256":"f4cdfe8347643642c2395de1721ccc0b8e7bc011714342327eb06a0be0708455",
+    "page":3,
+    "table":"Alcohols, table 1, first wavelength and wave number columns.",
+    "regions":[
+      {"y":[164,293],"columns":[[148,201],[213,260]],"rows":13,"marks":[".","-"]},
+      {"y":[334,438],"columns":[[148,201],[213,260]],"rows":10,"marks":[".","-"]},
+      {"y":[477,571],"columns":[[148,201],[213,260]],"rows":9,"marks":[".","-"]}
+    ]
+  },
+  {
+    "source":"https://nvlpubs.nist.gov/nistpubs/jres/16/jresv16n2p105_a1b.pdf",
+    "sha256":"53325a3a482c18943dc89750e31dfb24eb4d9d1f08327573015359cc99845bd9",
+    "page":11,
+    "table":"Iron, 12 single-comma stress values in body text, not a table.",
+    "regions":[
+      {"y":[91,112],"columns":[[506,562],[596,654]],"rows":1,"marks":[",",","]},
+      {"y":[112,130],"columns":[[344,403],[440,497]],"rows":1,"marks":[",",","]},
+      {"y":[199,218],"columns":[[557,615]],"rows":1,"marks":[","]},
+      {"y":[217,235],"columns":[[94,151],[428,484],[532,588]],"rows":1,"marks":[",",",",","]},
+      {"y":[836,853],"columns":[[401,458],[488,544]],"rows":1,"marks":[",",","]},
+      {"y":[853,871],"columns":[[208,254],[285,331]],"rows":1,"marks":[",",","]}
+    ]
+  }
+]

@@ -1235,3 +1235,59 @@ The fifth page has 24 rows in nine supplied columns, rotated clockwise.
 Use `physical-marks/corroborated.json` and `physical-marks/fresh-tail.json`.
 Keep `counts` separate from `development`: the latter includes the
 dense-row follow-up designed after inspecting the fifth page.
+
+## Primary registration and scan confirmation
+
+Requires the preceding challenge, physical and fresh-tail reports,
+Ghostscript (tested with 10.07.1), the pinned primary PDF, the existing
+OCR tools and the same offline sandbox. Stage the public scans first:
+
+```sh
+NIST=https://nvlpubs.nist.gov/nistpubs/jres
+for doc in 5/jresv5n1p19_A2b 37/jresv37n2p123_A1b 44/jresv44n5p521_A1b \
+  041/jresv41n6p615_a1b 048/jresv48n4p281_A1b 16/jresv16n2p105_a1b; do
+  curl -fsSL "$NIST/$doc.pdf" -o "$E/physical-marks/${doc#*/}.pdf"
+done
+```
+
+Run each command separately. Omit `--run` to replay. Registration
+reuses saved Vision and Tesseract evidence on replay. The punctuation
+checks reuse the page renders and repeat inference or verify cropped
+evidence. The strict checks after registration currently exit 1;
+continue through each to inspect its own incomplete cases.
+
+```sh
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/primary_register.py" --run
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/primary_pairs.py"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/mark_confirmation.py" --run
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/mark_recheck.py"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/mark_spectra.py" --run
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/mark_conflicts.py"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/mark_final.py" --run
+"$PY" -B -m unittest discover -s "$S" -p 'test_*.py'
+```
+
+**Primary-only inputs.** In the supplied extent of Table 24, the
+continuous center column supplies the two-line row bands. The outer
+cells must show a numeric body or a repeated leader, never a guessed
+blank. Capture two intact optical views per body before opening the
+embedded text. The register rejects incomplete occupancy, fragmented
+literals, unstable column offsets and ambiguous assignments.
+
+`print-check/primary-pairs.md` shows the three disagreements. The
+JSON records the image draft and document-assisted proposal separately.
+One fractional digit may change only on an unverified draft with a
+matching prefix and point. The independent optical rule is unchanged.
+Text-layer agreement is not evidence of pixel-only recovery. Do not
+use these reports to train, seed or verify image-only OCR.
+
+**Punctuation.** `physical-marks/confirmation.json` and `spectra.json`
+retain the earlier first-test outcomes. The padded retry requires
+identical digits and punctuation on three views, two separator scores
+at least 0.95 and three aligned component detections. A strong
+opposing read on both views vetoes a decision without reversing it.
+An unknown comma requires two strong whole reads and a consistent
+tail at three lighter cuts. `mark-recheck.json` and `conflicts.json`
+are development replays. `final.json` contains only the final unseen
+papers. Never change pinned thresholds or labels to pass an existing
+holdout. Use new documents for the next independent test.
