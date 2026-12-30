@@ -11,6 +11,41 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Independent microfilm audit
+
+**Hold integration.** [Reproduction](experiments/p1-ocr/README.md#independent-microfilm-audit).
+Internet Archive SIM microfilm, reel IA1630027-03, scanned in Cebu at
+400 ppi. These are separate physical images, not renders of the NIST
+PDFs. The tables and disputes are known, not a fresh accuracy benchmark.
+
+[January 1952, printed page 25](https://archive.org/details/sim_united-states-national-bureau-of-standards-journal_1952-01_48_1/page/n24/mode/1up):
+microfilm-only consensus matched 46/46 values and 20/20 leaders across
+11/11 pairs. Count each engine once; require at least one literal point
+reading. Six zero-based slots have competing digit readings (8, 19, 25,
+28, 37, 46). Only 30/46 values and pairs 1, 10 and 11 pass both intact
+Vision and both Tesseract reads without digit conflict. Consensus does
+not authorize indexing.
+
+All four intact reads and both PP-OCR digit strings support 2199.046
+and 2291.302. Cross-scan review changed only slots 18 and 34, reaching
+322/322 digits. Primary alone remains 320/322, 9/11 digit-only pairs and
+0/11 verified pairs. The reference joins only after draft generation.
+
+[July 1949, printed page 39](https://archive.org/details/sim_united-states-national-bureau-of-standards-journal_1949-07_43_1/page/n42/mode/1up):
+mark 183 extends two pixels below the leading numeral at all three
+thresholds, supporting a comma in 3,165. Mark 193 has depths -1, 0, -1
+pixels, supporting the earlier point-like reading despite the contextual
+grouping 2,852. Do not silently normalize either. Of 30 other separators,
+23 shape calls agreed with column labels, seven abstained. One film
+frame is not proof of the original typesetter's intent.
+
+223 OCR and 145 desktop tests passed. Both rendering cohorts repeated
+without trace changes or scored page regressions. Both viewer builds
+retained 173/173 anchors, marker consensus 11/11 and 5/5, source replay
+814 correct readings, nine complete pairs and equation holdouts 10/57.
+Placement, structure, single-image punctuation, primary optical and film
+verification checks remain red. No production or packaging changes.
+
 ### Shared digits and external rendering
 
 **Hold integration.** [Reproduction](experiments/p1-ocr/README.md#shared-digits-and-external-rendering).

@@ -1443,3 +1443,27 @@ writes print-check/fusion.json and exits 1 on remaining errors. It cannot
 verify a literal. The baseline diagnostic measures descent at three
 thresholds against the same local numeral baseline. It writes
 physical-marks/baseline-marks.json, not a punctuation approval.
+
+## Independent microfilm audit
+
+Run after fusion.py. Obtain the two SIM issue JP2 bundles, not the OCR
+text or NIST article mirrors. Frame SHA256 checks precede decoding.
+
+```sh
+mkdir -p "$E/external"
+id=sim_united-states-national-bureau-of-standards-journal_1949-07_43_1
+curl -fsSL "https://archive.org/download/$id/${id}_jp2.zip" -o "$E/external/sim0.zip"
+id=sim_united-states-national-bureau-of-standards-journal_1952-01_48_1
+curl -fsSL "https://archive.org/download/$id/${id}_jp2.zip" -o "$E/external/sim1.zip"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/microfilm.py" --run
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/microfilm.py"
+```
+
+Run separately; both currently exit 1. The first captures live reads
+in external/film-reads.json; the second checks crop identities and
+replays. Both produce external/film-audit.json. Fixed table geometry on
+frames 0042 and 0024, not general page detection. Microfilm predictions
+precede the comparison with the primary and reference. Two views per
+engine are stability checks. A comma may support digits but cannot
+establish a point. The four-read comparison is separate from the original
+source gate. Never feed this report to the primary reader or index.
