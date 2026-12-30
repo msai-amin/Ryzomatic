@@ -1467,3 +1467,25 @@ precede the comparison with the primary and reference. Two views per
 engine are stability checks. A comma may support digits but cannot
 establish a point. The four-read comparison is separate from the original
 source gate. Never feed this report to the primary reader or index.
+
+## Restored film and separator review
+
+Requires the preceding microfilm artifacts. Stage the isolated English
+weights and Tesseract TSV configuration once. Do not replace system data.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/main/eng.traineddata -o "$E/external/eng.traineddata"
+ln -s /opt/homebrew/share/tessdata/configs "$E/external/configs"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/film_restore.py" --run
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/film_restore.py"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/film_separator.py"
+```
+
+Run separately. Both restoration commands intentionally exit 1 while
+incomplete. Capture checks the model digest; replay verifies restored
+crop hashes. See external/film-confirm.json and film-review.json. Fixed
+views use scales 2.2 and 2.35 after 18 Richardson-Lucy iterations. Two
+additional Tesseract scales can veto conflicting readings but cannot
+fill a missing fixed view for acceptance. Retry counts are diagnostic.
+The separator comparison saves external/separator-review.json using
+native film pixels and JPEG pixels only, without OCR text or units.

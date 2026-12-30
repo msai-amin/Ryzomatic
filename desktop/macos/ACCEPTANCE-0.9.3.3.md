@@ -11,6 +11,40 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Restored film and separator review
+
+**Hold integration.** [Reproduction](experiments/p1-ocr/README.md#restored-film-and-separator-review).
+Development on known errors, not a new holdout. No production changes.
+
+| Film evidence | Values | Pairs |
+| --- | ---: | ---: |
+| Prior fixed whole reads | 30/46 | 3/11 |
+| Restored fixed views alone | 32/46 | 4/11 |
+| Prior plus fixed restored views | 39/46 | 6/11 |
+| Prior plus restored views with retries, diagnostic | 41/46 | 7/11 |
+
+Both live captures reproduced the counts. Both restored Vision views
+matched all values. Of six conflicts only slot 37 cleared both fixed
+Tesseract views as well. Slots 8 and 28 needed retries; 19 has matching
+original Tesseract reads but only one qualified restored read. Slot 25
+has a new competing 2201.294 and 46 has no qualified Tesseract read.
+Slots 26 and 40 also lack fixed confirmation. All prior intact cells
+retained. Cross-scan consensus remains 322/322 digits; the primary-only
+gate is unchanged at 0/11 verified pairs.
+
+**Separator 193:** transcribe the visible mark as a point (2.852).
+Keep the inferred grouped value 2,852 separate, never automatically parse
+the literal as a decimal measurement. Both scans show a compact mark
+without a descending tail. In the four right-hand blocks 39 of 106
+other controls had concordant shape calls, all consistent with column
+conventions; 67 abstained. This adjudicates appearance, not printer intent.
+
+229 experiment and 145 desktop tests passed. Both scan suites repeated;
+no scored page regressions. Both PDFView builds retained 173/173 anchors,
+marker consensus 11/11 and 5/5, 814 source readings and 10/57 equation
+holdouts. Earlier structure, placement, punctuation and optical gates
+remain open blockers.
+
 ### Independent microfilm audit
 
 **Hold integration.** [Reproduction](experiments/p1-ocr/README.md#independent-microfilm-audit).
