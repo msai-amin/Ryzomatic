@@ -1178,3 +1178,60 @@ engines on two views; the original evidence gate never receives
 neighbor or reranked values. See `print-check/native-witness.json`
 and the post-scoring `print-check/paired-review.md` and JSON. Do not
 use scored files or the archival transcript as inputs for a blind read.
+
+## Third-reader checks
+
+Use the native-grid, archival and physical artifacts above. This is
+offline evaluation only. Stage the [English PP-OCRv5 ONNX model](https://huggingface.co/reyrodrigues/PP-OCRv5-Mobile-EN-ONNX)
+and the fifth paper separately. Their SHA-256 digests are pinned in
+`third_reader.py` and `tail_witness.py`. No weights are bundled.
+
+```sh
+curl -fsSL --create-dirs https://huggingface.co/reyrodrigues/PP-OCRv5-Mobile-EN-ONNX/resolve/main/en_PP-OCRv5_rec_mobile.onnx -o "$E/third-reader/en_PP-OCRv5_rec_mobile.onnx"
+curl -fsSL "$NIST/9/jresv9n4p509_A2b.pdf" -o "$E/physical-marks/jresv9n4p509_A2b.pdf"
+for set in primary archive fractions physical; do
+  sandbox-exec -p "$OFFLINE" "$PY" -B "$S/third_reader.py" "$set" --run
+done
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/archive_pairs.py"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/tail_witness.py"
+"$PY" -B -m unittest discover -s "$S" -p 'test_*.py'
+```
+
+Run these two strict checks separately. Both currently exit 1. Omit
+`--run` for replay: the fifth document reuses its render but repeats
+inference. The other sets recheck crop coordinates, shapes and hashes
+before using stored reads.
+
+```sh
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/tail_witness.py" --fresh --run
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/primary_challenge.py"
+```
+
+The new reader uses the full model alphabet with greedy CTC decoding.
+It receives no suggested text. Archival numbers need two identical
+whole reads, all character scores at least 0.8 on one read and prior
+corroboration. A prior conflict requires a separate counter decision.
+Printed leaders need geometric support and no digits. Inspect
+`edition-check/reference-pairs.md`. Never supply this to the primary
+reader. Different renders of a page are not separate acquisitions.
+
+The primary intact reads are scored separately. For development only,
+compare single substitutions where four earlier readers produced at
+least three different digits in one position. Require the closest
+and pooled synthetic fits to agree across 4,000 and 12,000 layouts,
+each with at least four times the original weight. These weights are
+not probabilities. A competing whole decimal needs an observed point,
+the same prefix, a Vision suffix match and two strong isolated suffix
+reads. These rules were explored on the five known errors. Inspect
+`print-check/challenge.md` and its JSON for the earlier drafts and
+disagreements. The primary verification rule never receives these votes.
+
+For missing commas, require two agreeing intact strings (ignoring
+spacing immediately after the mark), both separator scores at least
+0.95, and overlapping tail evidence at two lighter contrast cuts.
+For dense rows the follow-up measures the baseline from full-height
+components and requires at least two consistent overlapping marks.
+The fifth page has 24 rows in nine supplied columns, rotated clockwise.
+Use `physical-marks/corroborated.json` and `physical-marks/fresh-tail.json`.
+Keep `counts` separate from `development`: the latter includes the
+dense-row follow-up designed after inspecting the fifth page.

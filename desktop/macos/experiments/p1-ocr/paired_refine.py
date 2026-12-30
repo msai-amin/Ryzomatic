@@ -124,8 +124,8 @@ def challenge(c,record):
                 words=[number(optical(v)) for v in record["words"]])
 
 
-def review(result,proposals,evidence,prior):
-    old = {tuple(v["box"]):v["ranked"] for p in prior["pairs"] for v in p["withheld"]}
+def review(result,proposals,evidence,prior,prior_field="ranked"):
+    old = {tuple(v["box"]):v[prior_field] for p in prior["pairs"] for v in p["withheld"]}
     if proposals.keys()!=old.keys():
         raise ValueError("Changed review coverage")
     counts = Counter()
@@ -176,9 +176,8 @@ def sheet(report):
     return "\n".join(lines)+"\n"
 
 
-def main():
+def probe():
     import torch
-    from synthetic_digits import WEIGHTS
     torch.set_num_threads(3)
     witnesses = observations()
     paper,_,png,size,_,before = next(
@@ -188,7 +187,14 @@ def main():
         raise ValueError("Misaligned witness crops")
     evidence = {tuple(c["box"]):challenge(c,witnesses[tuple(c["box"])]) for c in cells}
     large = detail(paper,OUT/(png.stem+"-detail.png"),False)
-    proposals = read(Image.open(png).convert("L"),large,cells)
+    image = Image.open(png).convert("L")
+    proposals = read(image,large,cells)
+    return paper,png,size,before,cells,evidence,proposals,image,large
+
+
+def main():
+    from synthetic_digits import WEIGHTS
+    paper,png,size,before,cells,evidence,proposals,_,_ = probe()
     # Frozen scores and references join only after both passes finish.
     earlier = json.loads((OUT/"lattice-review.json").read_bytes())
     if not earlier["review_only"] or any(

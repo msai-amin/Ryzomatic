@@ -35,7 +35,10 @@ def render(paper,run):
     with Image.open(path) as im:
         if max(im.size)!=1150*SCALE:
             raise ValueError("Changed render scale")
-        return np.asarray(im.convert("L")),digest(path)
+        gray = np.asarray(im.convert("L"))
+        if paper.get("clockwise"):
+            gray = cv2.rotate(gray,cv2.ROTATE_90_CLOCKWISE)
+        return gray,digest(path)
 
 
 def tiles(gray,regions):
@@ -46,9 +49,22 @@ def tiles(gray,regions):
         # labels or predicted strings are used to determine row positions.
         mass = sum((gray[y:b,x:z]<150).sum(1) for x,z in columns)
         lines = [(l,r) for l,r in runs(mass>=5,3) if r-l>=3*SCALE]
+        if len(lines)<region["rows"]:
+            # Closely set type can leave no fully empty scanline below
+            # a descender. Split at the ink minimum between digit bodies.
+            bodies = [(l,r) for l,r in runs(mass>=.1*mass.max(),3) if r-l>=3*SCALE]
+            if len(bodies)==region["rows"]:
+                lines = bodies
+                edges = [y]
+                for first,second in zip(lines,lines[1:]):
+                    gap = mass[first[1]:second[0]]
+                    cuts = np.flatnonzero(gap==gap.min())
+                    edges.append(y+first[1]+int(cuts[len(cuts)//2]))
+                edges.append(b)
+        else:
+            edges = [y]+[y+(p[1]+q[0])//2 for p,q in zip(lines,lines[1:])]+[b]
         if len(lines)!=region["rows"]:
             raise ValueError(f"Expected {region['rows']} rows, observed {len(lines)}")
-        edges = [y]+[y+(a[1]+b[0])//2 for a,b in zip(lines,lines[1:])]+[b]
         for t,d in zip(edges,edges[1:]):
             for x,z in columns:
                 yield [x,t,z,d],gray[t:d,x:z]

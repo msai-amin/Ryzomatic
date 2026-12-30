@@ -11,6 +11,70 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Independent OCR and faint punctuation
+
+**Hold integration.** Two of the five errors improved in review only.
+The new reader corroborated the archival print, not the degraded scan.
+No runtime, indexing, confidence or package changes.
+[Reproduction](experiments/p1-ocr/README.md#third-reader-checks).
+
+| Table 24, page 25 | Previous | Current |
+| --- | ---: | ---: |
+| Correct drafts among withheld values | 39/44 | 41/44 |
+| Complete pairs including drafts | 7/11 | 8/11 |
+| Placed pairs | 11/11 | 11/11 |
+| Verified primary values | 2/46 | 2/46 |
+| Fully verified primary pairs | 0/11 | 0/11 |
+
+**Primary scan.** All 39 earlier correct drafts survived. Two synthetic
+print trials favored 2401.156 over 2401.166 (row 13, bottle 25).
+Row 14, bottle 6 now shows a competing whole read of 2291.302 alongside
+2291,802. The point and suffix have support, but Vision disagrees on
+the prefix. These are development results on the known table. The
+unprompted intact reader matched only 10/46 numbers in at least one
+of three views and none across all three. Neither drafts nor archival
+values count as primary evidence.
+
+| Pair | Row | Bottle | Remaining draft | Reference (scoring only) |
+| ---: | ---: | ---: | --- | --- |
+| 4 | 7 | 3 | 2199.040 | 2199.046 |
+| 6 | 12 | 6 | 2291.802 | 2291.302 |
+| 11 | 21 | 25 | 2401.162 | 2401.163 |
+
+**[Archival print](https://nvlpubs.nist.gov/nistpubs/jres/048/jresv48n1p1_A1b.pdf#page=25).**
+A separate OCR engine matched all 46 numbers on both views. Together
+with 20 printed leaders identified by geometry and no contrary digits,
+that gives 66/66 positions and 11/11 complete archival pairs. The
+earlier counter check still arbitrates the conflicting OCR at row 12.
+This is an independent reader on the reference PDF, not a new physical
+acquisition or independent human annotation.
+
+**Punctuation.** The supplemental check resolved all five previously
+withheld commas without changing the old detector: 152/152 commas,
+139/139 points, all 12 integer controls withheld. No swaps. The
+[fifth paper, table 3, p. 8](https://nvlpubs.nist.gov/nistpubs/jres/9/jresv9n4p509_A2b.pdf#page=8)
+used separate, manually supplied columns. Only the first row below
+is a holdout result. The follow-up used that page to improve baseline
+estimation. Two commas still failed the two-view score floor of 0.95.
+
+| New paper | Commas | Points | Withheld | Swaps |
+| --- | ---: | ---: | ---: | ---: |
+| Frozen punctuation rule | 100/144 | 58/72 | 58 | 0 |
+| Dense-row follow-up (development) | 142/144 | 72/72 | 2 | 0 |
+
+**Retest.** 185 evaluator and 145 desktop tests passed. All 814
+correct values retained across 1,406 slots (487 physical, 281 faded,
+46 pixelated), with all nine previously verified pairs. Assisted
+synthetic controls: 228/228 retained, 0/3,072 negative accepts.
+Single-image alternatives still fail. Both PDFView builds retained
+173/173 anchors in each of three orders. Scans: 24/1,483 word edits.
+Markers: 11/11 and 5/5 with consensus (base 4/11 and 5/5). LaTeX:
+84/527 and 10/57, no losses. Borderless: 107/111 frozen, 111/111
+reviewed; four context checks passed. Placement still fails at 48/52
+endpoints, 25/27 pairs and 22/26 unique references. Structure, paired
+verification and fresh punctuation remain incomplete. No P0 or full
+100-paper rerun.
+
 ### Native-grid drafts and physical punctuation
 
 **Hold integration.** Eight of the 13 incorrect review drafts improved.
