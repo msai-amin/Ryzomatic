@@ -1361,3 +1361,30 @@ TRACE by page: deskew angle, SHA-256 of visible thumbnail, preview
 and final raster bytes (excluding row padding), then Vision top lines.
 REOPEN hashes normalized words after the PDF round trip. Only
 `-D SCAN_TRACE` builds emit these diagnostics.
+
+## Fixed render and ink trials
+
+Use the preceding compiler command twice, adding `-D FIXED_SCAN`
+alongside `-D SCAN_TRACE`. Set the output to `.build/930/fixed-scan`
+for debug and add `-O` with output `.build/930/fixed-scan-opt` for
+optimized. The repeat check launches each twice with `--inward`.
+It requires exact stage traces and no per-page losses relative to
+one earlier 22-edit run. Default rounding is nearest; `--outward`
+selects the other comparator. Limited to this scan harness.
+
+```sh
+"$PY" -B "$S/scan_repeat.py" .build/930/fixed-scan .build/930/fixed-scan-opt
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/ink_trials.py" --run
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/jpeg_marks.py" --run
+"$PY" -B -m unittest discover -s "$S" -p 'test_*.py'
+```
+
+The first three commands currently exit 1. Run separately. Omit
+`--run` to replay saved observations. The ink trial uses four new
+views per engine for prerequisite checks and reserves two more for
+confirmation. It reports eligibility, never promotes proposed values
+or discards original evidence. The JPEG reader requires qpdf, the
+hash-checked hydrocarbon PDF and the dense-confirmation boxes. It
+decodes the original page image, not the text layer or contextual
+proposals. Reports: `print-check/ink-trials.json` and
+`physical-marks/jpeg-marks.json`.

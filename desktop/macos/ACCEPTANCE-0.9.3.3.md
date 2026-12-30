@@ -11,6 +11,55 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Fixed raster and independent ink trials
+
+**Hold integration.** The fixed render is compiled only for diagnostic
+builds. No app or package changes. [Reproduction](experiments/p1-ocr/README.md#fixed-render-and-ink-trials).
+
+**Repeatability.** Explicit sRGB bitmap, white background, PDFKit
+page draw, 2,400-pixel long edge and inward rounding. On this machine
+all three debug and two optimized launches matched exactly on all ten
+pages: raw, cleaned and deskewed pixels, angles, Vision transcripts,
+reopened word hashes and counts. Not a cross-machine guarantee.
+
+| Page | Previous 22-edit reference | Inward |
+| --- | ---: | ---: |
+| b013 | 5 | 7 |
+| d011 | 2 | 0 |
+| g006 | 3 | 2 |
+| i012 | 3 | 4 |
+| All (1,483 words) | 22 | 22 |
+
+Other pages unchanged. The per-page gate fails despite the equal
+total. Nearest rounding gave 24 edits, outward 23. Rejected other
+pilots included a native-resolution run (34) and direct Core Graphics
+draws with unsearchable pages. This is development on a known cohort.
+
+**Image-only findings.** The primary bilevel image matches the 96 dpi
+render after removing two top rows and a right column. Different
+renderings do not supply new samples. Among the 44 withheld values,
+none can satisfy the earlier whole-read prerequisite even before the
+confirmation pass. Two new stroke profiles produced at least one
+exact Vision read for 12/46 values and Tesseract for 2/46 (four
+opportunities per engine, not comparable to single-view accuracy).
+None met the joint threshold. No weaker rule or replacement of old
+conflicts: 2/46 verified, 11/11 placed, 0/11 pixel-verified pairs.
+Assisted review retained 44/44 and 11/11 pairs.
+
+The separate original JPEG audit on all 32 marks in the last spectral
+block confirmed 13/16 points and 12/16 commas, no swaps. Both disputed
+commas remain unknown optically. Contextual support remains separate:
+2/2 with zero accepts on 192 mismatch controls. All five earlier
+recoveries and 127 withheld integer controls remain intact.
+
+**Retest.** 209 evaluator and 145 desktop tests passed. All 814
+values and nine verified pairs retained. Assisted synthetic controls
+228/228 with no negative accepts. Both ordinary viewer builds retained
+173/173 anchors across three orders, with PDF diagnostics. Consensus
+markers 11/11 and 5/5. LaTeX 84/527 and 10/57, borderless 107/111
+frozen and 111/111 reviewed. Placement, structure and single-image
+controls remain incomplete. No P0 or full 100-paper rerun.
+
 ### Whole-cell witnesses and scan variability
 
 **Hold integration.** Experimental only. No new indexed values or

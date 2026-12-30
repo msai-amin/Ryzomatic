@@ -60,6 +60,32 @@ struct RevisionPage: Identifiable, Sendable {
 
 enum ScanRestore {
     #if SCAN_TRACE
+    static func fixedRaster(_ page: PDFPage, scale: CGFloat) throws -> CGImage {
+        let bounds = page.bounds(for:.cropBox)
+        let size = CGSize(width:bounds.width*scale,height:bounds.height*scale)
+        guard size.width.isFinite, size.height.isFinite,
+              size.width > 0, size.height > 0, max(size.width,size.height) <= 4096,
+              let space = CGColorSpace(name:CGColorSpace.sRGB)
+        else { throw LocalError("Invalid scan geometry") }
+        let rounding: FloatingPointRoundingRule = CommandLine.arguments.contains("--inward")
+            ? .down : (CommandLine.arguments.contains("--outward") ? .up : .toNearestOrAwayFromZero)
+        let width = max(1,Int(size.width.rounded(rounding)))
+        let height = max(1,Int(size.height.rounded(rounding)))
+        guard let surface = CGContext(data:nil,width:width,height:height,bitsPerComponent:8,
+                                      bytesPerRow:width*4,space:space,
+                                      bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { throw LocalError("Missing bitmap context") }
+        let rect = CGRect(x:0,y:0,width:width,height:height)
+        surface.setFillColor(gray:1,alpha:1)
+        surface.fill(rect)
+        surface.clip(to:rect)
+        surface.interpolationQuality = .default
+        surface.scaleBy(x:CGFloat(width)/bounds.width,y:CGFloat(height)/bounds.height)
+        page.draw(with:.cropBox,to:surface)
+        guard let image = surface.makeImage() else { throw LocalError("Missing scan raster") }
+        return image
+    }
+
     // Hash visible bytes only: provider row padding is not image evidence.
     static func fingerprint(_ image: CGImage) throws -> String {
         guard let data = image.dataProvider?.data, let start = CFDataGetBytePtr(data),
@@ -130,8 +156,12 @@ enum ScanRestore {
                 guard let page = doc.page(at:pageIndex) else { throw LocalError("Missing page.") }
                 let bounds = page.bounds(for:.cropBox)
                 let scale = 2400 / max(1,bounds.width,bounds.height)
+                #if SCAN_TRACE && FIXED_SCAN
+                let raw = try fixedRaster(page,scale:scale)
+                #else
                 let thumb = page.thumbnail(of:CGSize(width:bounds.width*scale,height:bounds.height*scale),for:.cropBox)
                 guard let raw = thumb.cgImage(forProposedRect:nil,context:nil,hints:nil) else { throw LocalError("Cannot rasterize page.") }
+                #endif
                 let oriented = CIImage(cgImage:raw).oriented(rotation == 90 ? .right : rotation == 180 ? .down : rotation == 270 ? .left : .up)
                 let adjusted = clean(oriented,contrast:contrast,levelShadows:levelShadows)
                 guard let preview = ci.createCGImage(adjusted,from:adjusted.extent) else { throw LocalError("Cannot clean scan.") }
