@@ -11,6 +11,58 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Source grid, microprint and glyphs
+
+**Scan gate passed on the development cohort; hold integration.**
+[Reproduction](experiments/p1-ocr/README.md#source-grid-microprint-and-glyphs).
+
+For the 300 dpi fixtures, round the target grid outward for reductions
+and inward for enlargements. For at most ten recognized lines, retry
+at double resolution. Retain the first pass unless line counts match
+and corresponding boxes overlap. No page IDs or reference words enter
+these decisions. The two flags are diagnostic only.
+
+| Page | Previous reference | Inward | Candidate |
+| --- | ---: | ---: | ---: |
+| b013 | 5 | 7 | 5 |
+| d011 | 2 | 0 | 0 |
+| g006 | 3 | 2 | 2 |
+| i012 | 3 | 4 | 3 |
+| All ten / 1,483 words | 22 | 22 | 19 |
+
+No page lost against either comparator. Two debug and two optimized
+launches matched in angle, all three raster fingerprints, Vision
+transcript, reopened words and edit counts on this machine. The
+source-grid pass alone scored 20 but missed i012. Both 1.5x and 2x
+scored 19 overall; only 2x met every page threshold. This is selection
+on known pages, not evidence for other resolutions or unseen documents.
+
+**Microprint.** Trained on 120,000 synthetic random seven-digit
+strings at native pitch. Final synthetic exact 942/2,048 on separate
+fonts. The pinned primary image yielded 313/322 individual digits,
+37/46 strings and 4/11 complete digit pairs (2, 3, 9, 10). No reference,
+neighbor, embedded text or draft input. The fixed-layout reader cannot
+validate punctuation. No optical promotion: 2/46 verified values and
+0/11 verified pairs. Assisted drafts remain 44/44 and 11/11.
+
+**Native glyphs.** Compared the final block with 130 optically
+corroborated samples from other blocks of the same original JPEG.
+The test supported the other 30 marks with no swaps. Neither disputed
+glyph met the criteria. The 8 x 10 mark in 3,165 had mixed neighbors
+(best point .976 vs comma .968). The 6 x 8 mark in 2,852 had five point
+neighbors (.981 vs .961), insufficient margin and conflicting intact
+reads. Do not change either label or infer a literal point. Both
+remain supported by context only (zero accepts on 192 mismatch controls).
+
+**Retest.** 212 evaluator and 145 desktop tests passed. All 814
+verified values and nine verified pairs retained. Prior five marks
+recovered, all 127 integers withheld. Assisted synthetic 228/228,
+zero negative accepts. Both viewer builds retained all 173 anchors
+in three orders. LaTeX 84/527 and 10/57, borderless 107/111 frozen
+and 111/111 reviewed. Placement 48/52 endpoints, 25/27 pairs and
+22/26 unique references. Structure, single-image controls and optical
+completion remain blocked. No P0 or 100-paper rerun.
+
 ### Fixed raster and independent ink trials
 
 **Hold integration.** The fixed render is compiled only for diagnostic

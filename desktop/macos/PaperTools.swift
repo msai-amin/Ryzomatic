@@ -67,8 +67,15 @@ enum ScanRestore {
               size.width > 0, size.height > 0, max(size.width,size.height) <= 4096,
               let space = CGColorSpace(name:CGColorSpace.sRGB)
         else { throw LocalError("Invalid scan geometry") }
-        let rounding: FloatingPointRoundingRule = CommandLine.arguments.contains("--inward")
-            ? .down : (CommandLine.arguments.contains("--outward") ? .up : .toNearestOrAwayFromZero)
+        let rounding: FloatingPointRoundingRule
+        if CommandLine.arguments.contains("--source-grid") {
+            // These fixtures are authored at 300 dpi. Avoid rounding a
+            // second time in the direction of the resampling operation.
+            rounding = scale < 300.0/72 ? .up : .down
+        } else {
+            rounding = CommandLine.arguments.contains("--inward")
+                ? .down : (CommandLine.arguments.contains("--outward") ? .up : .toNearestOrAwayFromZero)
+        }
         let width = max(1,Int(size.width.rounded(rounding)))
         let height = max(1,Int(size.height.rounded(rounding)))
         guard let surface = CGContext(data:nil,width:width,height:height,bitsPerComponent:8,
@@ -184,14 +191,36 @@ enum ScanRestore {
                 request.recognitionLevel = .accurate
                 request.automaticallyDetectsLanguage = true
                 try VNImageRequestHandler(cgImage:image).perform([request])
+                #if SCAN_TRACE && FIXED_SCAN
+                var observations = request.results ?? []
+                // Sparse pages have room for a larger recognition pass.
+                // Uniform scaling preserves normalized Vision coordinates.
+                if CommandLine.arguments.contains("--sparse"), let lines = request.results,
+                   !lines.isEmpty, lines.count <= 10 {
+                    let scaled = CIImage(cgImage:image).applyingFilter("CILanczosScaleTransform",
+                        parameters:[kCIInputScaleKey:2.0,kCIInputAspectRatioKey:1.0])
+                    guard let enlarged = ci.createCGImage(scaled,from:scaled.extent.integral)
+                    else { throw LocalError("Missing sparse scan") }
+                    let retry = VNRecognizeTextRequest()
+                    retry.recognitionLevel = .accurate
+                    retry.automaticallyDetectsLanguage = true
+                    try VNImageRequestHandler(cgImage:enlarged).perform([retry])
+                    if let second = retry.results, second.count == lines.count,
+                       zip(lines,second).allSatisfy({ $0.boundingBox.intersects($1.boundingBox) }) {
+                        observations = second
+                    }
+                }
+                #else
+                let observations = request.results ?? []
+                #endif
                 #if SCAN_TRACE
-                let transcript = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+                let transcript = observations.compactMap { $0.topCandidates(1).first?.string }
                 print("TRACE",destination.lastPathComponent,angle,
                       try fingerprint(raw),try fingerprint(preview),try fingerprint(image),
                       SHA256.hash(data:Data(transcript.joined(separator:"\n").utf8)))
                 #endif
                 context.setTextDrawingMode(.invisible)
-                for observation in request.results ?? [] {
+                for observation in observations {
                     guard let candidate = observation.topCandidates(1).first else { continue }
                     let box = observation.boundingBox.applying(CGAffineTransform(scaleX:rect.width,y:rect.height))
                     // Scale the whole run, including glyph advances. Stretching

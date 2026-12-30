@@ -34,11 +34,14 @@ def check(output):
 def main():
     cli = argparse.ArgumentParser()
     cli.add_argument("executables",nargs="+")
+    cli.add_argument("--candidate",action="store_true")
+    args = cli.parse_args()
+    flags = ["--source-grid","--sparse"] if args.candidate else ["--inward"]
     first = None
     failed = False
-    for name in cli.parse_args().executables:
+    for name in args.executables:
         for _ in range(2):
-            data = subprocess.check_output([name,"--fresh-scans","--inward"],text=True)
+            data = subprocess.check_output([name,"--fresh-scans",*flags],text=True)
             trace,worse = check(data)
             if first is None:
                 first = trace

@@ -18,7 +18,7 @@ from third_reader import recognizer
 from whole_marks import decide
 
 
-def images():
+def images(full=False):
     p = PAPERS[0]
     path = OUT/Path(p["source"]).name
     if digest(path)!=p["sha256"]:
@@ -31,7 +31,7 @@ def images():
     old = json.loads((OUT/"dense-confirmation.json").read_bytes())["reports"][0]["initial"]
     if old["source"]!=p["sha256"]:
         raise ValueError("Wrong source")
-    rows = p["regions"][-1]["rows"]
+    rows = sum(group["rows"] for group in p["regions"]) if full else p["regions"][-1]["rows"]
     for i,r in enumerate(old["records"][-2*rows:]):
         x,y,z,b = [round(k*len(raw)/6900) for k in r["box"]]
         image = raw[y:b,x:z]

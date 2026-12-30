@@ -1388,3 +1388,28 @@ hash-checked hydrocarbon PDF and the dense-confirmation boxes. It
 decodes the original page image, not the text layer or contextual
 proposals. Reports: `print-check/ink-trials.json` and
 `physical-marks/jpeg-marks.json`.
+
+## Source grid, microprint and glyphs
+
+Rebuild both fixed binaries as above. The candidate is specific to
+the 300 dpi scan fixtures. The repeat check compares two launches
+per executable with per-page reference edit counts. The optical
+checks exit 1 until every required position passes. Run separately.
+
+```sh
+"$PY" -B "$S/scan_repeat.py" --candidate .build/930/fixed-scan .build/930/fixed-scan-opt
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/microprint.py" --train
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/microprint.py"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/glyph_audit.py"
+"$PY" -B -m unittest discover -s "$S" -p 'test_*.py'
+```
+
+Skip training for replay. Training updates only `digit-probes/microprint.pt`.
+The seven-position model has no punctuation output. Use
+`print-check/microprint.json` for digit-only results and weight hash.
+The glyph audit compares original-resolution grayscale crops
+from the JPEG with nearby examples outside the final block. Allow
+two pixels of translation; no resizing or column/value inference.
+Require unanimous top five, correlation >= .97 and margin >= .025
+in addition to a matching previous optical decision. Inspect
+`physical-marks/glyph-audit.json` for crops, scores and donor indices.
