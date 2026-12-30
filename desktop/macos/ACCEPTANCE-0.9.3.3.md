@@ -11,6 +11,38 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Paired film confirmation
+
+**Combined film check passed on this table; hold integration.**
+[Reproduction](experiments/p1-ocr/README.md#paired-film-confirmation).
+Settings were selected on known errors and screened against this same
+table. This is not document-disjoint validation.
+
+| Evidence | Values | Complete pairs |
+| --- | ---: | ---: |
+| Earlier fixed reads | 39/46 | 6/11 |
+| New fixed reads alone | 45/46 | 10/11 |
+| Combined, no losses | 46/46 | 11/11 |
+
+Recovered zero-based slots 8, 19, 25, 26, 28, 40 and 46. Only slot 24
+needed its earlier fixed verification. All 20 leaders retained. Two live
+captures and replay gave identical review SHA256
+0605318b17b924e581353fa8f7ed2ca73dd85d97c8886fe8f20431ea6caf874a.
+Both Vision views and both mandatory views from a single Tesseract
+profile must agree on the whole decimal. Per-word minimum remains 80;
+extra views can veto but never fill a gap. No confident rival in the new
+capture. Historical disagreements remain flagged, including slot 25.
+The old restoration check still fails in isolation. No change to the
+original low-resolution PDF (320/322 digits and 0/11 verified pairs).
+
+234 experiment and 145 desktop tests passed. Both builds retained
+173/173 PDFView anchors. Both rendering cohorts repeated with no scored
+page losses. Raw numbered holdout detections varied from 4/5 to 5/5;
+consensus retained 5/5 and development 11/11. Source replay retained 814
+values, equation holdouts 10/57, reviewed borderless 111/111. Structure,
+placement, primary optical and single-image punctuation gates still fail.
+Keep this experiment out of runtime and packages.
+
 ### Restored film and separator review
 
 **Hold integration.** [Reproduction](experiments/p1-ocr/README.md#restored-film-and-separator-review).

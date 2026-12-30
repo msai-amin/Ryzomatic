@@ -1489,3 +1489,27 @@ additional Tesseract scales can veto conflicting readings but cannot
 fill a missing fixed view for acceptance. Retry counts are diagnostic.
 The separator comparison saves external/separator-review.json using
 native film pixels and JPEG pixels only, without OCR text or units.
+
+## Paired film confirmation
+
+Stage the restored film inputs above and the Homebrew English weights at
+/opt/homebrew/share/tessdata/eng.traineddata. Both weight hashes are
+pinned in film_paired.py. Run from the macOS directory:
+
+```sh
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/film_paired.py" --run
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/film_paired.py"
+"$PY" -B -m unittest discover -s "$S" -p 'test_*.py'
+```
+
+Capture uses fresh Vision observations and separate Tesseract processes
+per crop. Both profiles see every cell, with four pixels of paper before
+resampling and no second border. The first two views of each profile are
+mandatory as a pair; neither splicing nor a retry can verify a value.
+The two weight sets are not independent engines. The prior fixed result
+is retained only absent a new confident contradiction. Earlier conflicts
+are recorded separately. The combined check scores against the frozen
+reference after recognition. Inspect external/paired-film-review.json
+for the per-cell evidence and external/paired-film-tight-*.json for raw
+confidence scores. The capture replaces these local reports. No scan
+or model data belongs in Git.
