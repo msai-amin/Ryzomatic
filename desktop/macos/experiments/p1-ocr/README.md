@@ -1291,3 +1291,39 @@ tail at three lighter cuts. `mark-recheck.json` and `conflicts.json`
 are development replays. `final.json` contains only the final unseen
 papers. Never change pinned thresholds or labels to pass an existing
 holdout. Use new documents for the next independent test.
+
+## Pixel-only and dense retry
+
+Use the preceding real-scan artifacts, including conflicts and final.
+Stage the two new papers before going offline:
+
+```sh
+for doc in 43/jresv43n1p37_A1b 46/jresv46n1p38_A1b; do
+  curl -fsSL "$NIST/$doc.pdf" -o "$E/physical-marks/${doc#*/}.pdf"
+done
+```
+
+Run separately. Omit `--run` on replay. All three checks currently
+exit 1 because coverage or verification is incomplete.
+
+```sh
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/pixel_pairs.py" --run
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/mark_rescue.py"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/dense_confirmation.py" --run
+"$PY" -B -m unittest discover -s "$S" -p 'test_*.py'
+```
+
+`print-check/pixel-only.json` contains unprompted Vision and Tesseract
+views keyed by raster crop hash. The reader never invokes text
+registration. A separate small baseline component is necessary but not
+sufficient; the existing whole-cell evidence rule still decides.
+
+`physical-marks/rescue.json` covers the six papers with outstanding
+marks. For unknowns, group connected components by horizontal overlap
+over 15 contrast cuts. Require a unique persistent location, four
+supporting cuts and a two-thirds majority. Try padded point crops or
+gamma-adjusted comma crops. Two intact readings must agree with scores
+of at least 0.95 on the separator, one original literal must agree,
+and parsed original digits must not conflict. These are correlated
+views, not multiple acquisitions. `dense-confirmation.json` records
+each stage on the two new scans, including intermediate losses.

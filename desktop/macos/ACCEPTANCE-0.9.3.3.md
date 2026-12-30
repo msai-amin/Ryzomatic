@@ -11,6 +11,52 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Pixel-only pairs and dense punctuation
+
+**Hold integration.** Isolated test code only. No changes to app,
+index, confidence, weights or installers.
+[Reproduction](experiments/p1-ocr/README.md#pixel-only-and-dense-retry).
+
+**Primary Table 24.** The separate bilevel pass reads no embedded
+strings, archive or draft reports. A 96 dpi raster supplies 46 bodies
+and 20 leaders. The new component test found 42 possible points.
+Across two whole-cell views, Vision matched three numbers at least
+once and Tesseract one at the existing confidence floor. No new
+value met the full optical rule. All 11 pairs placed; 2/46 numbers
+and 0/11 complete pairs verified. Assisted review remains 44/44
+drafts and 11/11 pairs, strictly separate from optical support.
+
+**Development.** The retry changes only unknown marks. On the six
+affected papers, recovered 7/10 commas and 6/8 points. Final:
+120/123 commas, 178/180 points and 126/126 integers withheld, no
+swaps. The other five papers retained 296 commas, 211 points and
+12 integer controls. The former holdouts are development data now.
+
+**New dense scans.** Frozen rule, manually supplied bands and visual
+labels. First numeric column pair in each of nine blocks on the
+hydrocarbon page; both numeric columns on the cellulose page.
+
+| Paper | Commas | Points | Swaps | Integers withheld |
+| --- | ---: | ---: | ---: | ---: |
+| [Hydrocarbons, p. 3](https://nvlpubs.nist.gov/nistpubs/jres/43/jresv43n1p37_A1b.pdf#page=3) | 95/97 | 97/97 | 0 | n/a |
+| [Cellulose, p. 4](https://nvlpubs.nist.gov/nistpubs/jres/46/jresv46n1p38_A1b.pdf#page=4) | 17/17 | 18/18 | 0 | 1/1 |
+
+The earlier conflict check withheld three correct marks on the first
+page. The retry restored both points but not the comma in 3,165.
+The comma in 2,852 also remains withheld. Aggregate counts alone hide
+the lost comma. After the initial audit stopped on loss, the evaluation
+harness recorded every transition before failing; no detector or label
+changes. No claim of automatic table location or numeric transcription.
+
+**Retest.** 201 evaluator and 145 desktop tests passed. All 814
+verified values and nine previously verified pairs retained. Assisted
+synthetic check 228/228, zero negative accepts; single-image variants
+still fail. PDFView 173/173 anchors across three orders in both builds;
+book scans 24/1,483 word edits (previous run 22). Consensus markers
+11/11 and 5/5. LaTeX 84/527 and 10/57. Borderless 107/111 frozen and
+111/111 reviewed. Four context checks passed. Placement incomplete:
+48/52 endpoints, 25/27 pairs, 22/26 unique. No P0 or 100-paper rerun.
+
 ### Primary PDF registration and frozen scan checks
 
 **Hold integration.** All three remaining drafts improved with the
