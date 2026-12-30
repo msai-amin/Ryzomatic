@@ -11,6 +11,45 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Shared digits and external rendering
+
+**Hold integration.** [Reproduction](experiments/p1-ocr/README.md#shared-digits-and-external-rendering).
+This is development on known errors, not independent numerical validation.
+
+| Pixel-only draft | Correct digits | Complete strings | Digit-only pairs |
+| --- | ---: | ---: | ---: |
+| Original | 313/322 | 37/46 | 4/11 |
+| Shared convolution | 314/322 | 38/46 | 7/11 |
+| Combined, twice | 320/322 | 44/46 | 9/11 |
+
+Seven corrections, no lost original digits or previously correct challenge
+strings. Pair 4 still reads 2199040 instead of 2199046; pair 6 reads
+2291802 instead of 2291302. No separator assumed. All 11 placements and
+assisted pairs retained. The intact optical gate still verifies 2/46
+values and **0/11 pairs**. Neither embedded text nor the reference can
+authorize an indexed cell.
+
+Independent baseline measurement on the same JPEG, not a second physical
+scan: 112/192 control shapes called, none conflicting, 80 withheld.
+Mark 183 descends 5.6–8.3% of numeral height (inconclusive); 193 descends
+0–2.8% (point-like, consistent with the five nearest shapes). Both
+contextual groupings survive, but neither literal comma is confirmed.
+
+Three new NIST documents, two launches each of debug and optimized:
+identical trace and reopened text per page (451, 646 and 558 output
+words). Repeatability only; no reference transcripts. MP 240 page 8
+failed searchability in both builds with 0.13% dark pixels; reported
+separately, replaced by page 9 for the three text-page comparisons.
+The ten earlier pages retained 19/1,483 edits in all four runs with no
+per-page regression.
+
+217 experiment and 145 desktop tests passed. Both PDFView builds retained
+173/173 anchors; marker consensus 11/11 and 5/5. Source replay retained
+814 readings and nine complete pairs across the broader corpus. Reviewed
+borderless placements 111/111, frozen 107/111. Equation holdouts 10/57.
+Structure, placement (25/27 pairs), single-image punctuation and optical
+gates still fail. No runtime model or package changes.
+
 ### Source grid, microprint and glyphs
 
 **Scan gate passed on the development cohort; hold integration.**

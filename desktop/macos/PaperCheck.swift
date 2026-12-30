@@ -336,10 +336,26 @@ import CryptoKit
     static func scanChecks(_ root: URL, development: Bool) throws {
         let fresh = CommandLine.arguments.contains("--fresh-scans")
         try check(!fresh || !development,"Fresh and development scans must be scored separately")
-        let dir = URL(fileURLWithPath:fresh ? ".build/930/p1-eval/unseen-books" : ".build/930/scans")
-        let ids = fresh ? "a006 b013 c015 d011 e009 f012 g006 h011 i012 j006" : development
+        var dir = URL(fileURLWithPath:fresh ? ".build/930/p1-eval/unseen-books" : ".build/930/scans")
+        var ids = fresh ? "a006 b013 c015 d011 e009 f012 g006 h011 i012 j006" : development
             ? "a014 a018 a087 b017 b028 b030 c017 c020 c053 d015 d018 d054"
             : "e011 e022 e066 f014 f021 f055 g008 g017 g041 h017 h020 h050 i014 i020 i037 j008 j012 j074"
+        var suffix = ".tiff"
+        #if SCAN_TRACE
+        let external = CommandLine.arguments.contains("--external-scans")
+        if external {
+            try check(!fresh && !development,"Run external scans separately")
+            dir = URL(fileURLWithPath:".build/930/p1-eval/external")
+            ids = "nbsreport4274 mp240p9 nbsspecialpublication305supp1"
+            suffix = ".tif"
+            var hash = SHA256()
+            for id in ids.split(separator:" ") {
+                hash.update(data:try Data(contentsOf:dir.appendingPathComponent(String(id)+suffix)))
+            }
+            try check(hash.finalize().map { String(format:"%02x",$0) }.joined() ==
+                      "b2cb0570113fe9714299de785240b61371dac8e6c7e5389c08e4336c6b956098","External scans changed")
+        }
+        #endif
         if fresh {
             var hash = SHA256()
             for id in ids.split(separator:" ") {
@@ -369,7 +385,7 @@ import CryptoKit
         var errors = 0, count = 0, pages = 0
         for id in ids.split(separator:" ").map(String.init) {
             try autoreleasepool {
-                let url = dir.appendingPathComponent(id+".tiff")
+                let url = dir.appendingPathComponent(id+suffix)
                 guard let src = CGImageSourceCreateWithURL(url as CFURL,nil),
                       let image = CGImageSourceCreateImageAtIndex(src,0,nil) else { throw LocalError("Missing scan \(id)") }
                 let pdf = root.appendingPathComponent(id+".pdf")
@@ -392,13 +408,20 @@ import CryptoKit
                       selection.bounds(for:result).intersects(result.bounds(for:.cropBox))
                 else { throw LocalError("Not searchable: \(id)") }
                 try check(try Maintenance.hash(pdf)==digest,"Changed original \(id)")
-                let reference = try String(contentsOf:dir.appendingPathComponent(id+".txt"),encoding:.utf8)
-                let truth = words(reference), output = words(text)
-                try check(!truth.isEmpty && !output.isEmpty,"No words: \(id)")
-                let n = edits(truth,output)
+                let output = words(text)
+                try check(!output.isEmpty,"No words: \(id)")
                 #if SCAN_TRACE
                 print("REOPEN",id,SHA256.hash(data:Data(output.joined(separator:" ").utf8)))
+                if external {
+                    print("EXTERNAL",id,output.count)
+                    pages += 1
+                    return
+                }
                 #endif
+                let reference = try String(contentsOf:dir.appendingPathComponent(id+".txt"),encoding:.utf8)
+                let truth = words(reference)
+                try check(!truth.isEmpty,"No reference: \(id)")
+                let n = edits(truth,output)
                 print("SCAN",id,"errors",n,"of",truth.count,"output",output.count)
                 fflush(stdout)
                 errors += n
@@ -406,6 +429,9 @@ import CryptoKit
                 pages += 1
             }
         }
+        #if SCAN_TRACE
+        if external { try check(pages==3,"Incomplete external scans"); return }
+        #endif
         print("METRIC scans",pages,"errors",errors,"of",count,"WER",Double(errors)/Double(count))
         try check(count > 0 && errors*10 < count,"Restored PDF word error rate reached 10%")
     }

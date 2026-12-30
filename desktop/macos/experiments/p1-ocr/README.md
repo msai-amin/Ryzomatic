@@ -1413,3 +1413,33 @@ two pixels of translation; no resizing or column/value inference.
 Require unanimous top five, correlation >= .97 and margin >= .025
 in addition to a matching previous optical decision. Inspect
 `physical-marks/glyph-audit.json` for crops, scores and donor indices.
+
+## Shared digits and external rendering
+
+Use the fixed binaries rebuilt from this revision. Download the following
+PDFs under `$E/external` from https://nvlpubs.nist.gov/nistpubs/Legacy/
+and rasterize with `pdftoppm -f N -l N -singlefile -r 300 -tiff -tiffcompression deflate input.pdf stem`
+in that directory. PaperCheck pins the combined TIFF digest.
+
+| Relative PDF | N | Stem |
+| --- | ---: | --- |
+| RPT/nbsreport4274.pdf | 8 | nbsreport4274 |
+| MP/nbsmiscellaneouspub240.pdf | 9 | mp240p9 |
+| SP/nbsspecialpublication305supp1.pdf | 8 | nbsspecialpublication305supp1 |
+
+```sh
+"$PY" -B "$S/scan_repeat.py" --candidate --external .build/930/fixed-scan .build/930/fixed-scan-opt
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/shared_digits.py"
+env PYTHONPATH="$E/decoder-deps" sandbox-exec -p "$OFFLINE" "$PY" -B "$S/fusion.py"
+sandbox-exec -p "$OFFLINE" "$PY" -B "$S/baseline_marks.py"
+```
+
+Skip shared_digits.py for replay. It trains on 100,000 synthetic strips
+(927/2,048 exact on synthetic unseen fonts at epoch 12). Tested weight SHA256
+465ff58f996081e7434bcf39d2bb16312f11281caf6158f480fd0d4aa21065c2.
+Fusion requires the previous microprint weights, paired crop observations
+and fraction reads. It recomputes the optical challenge before scoring,
+writes print-check/fusion.json and exits 1 on remaining errors. It cannot
+verify a literal. The baseline diagnostic measures descent at three
+thresholds against the same local numeral baseline. It writes
+physical-marks/baseline-marks.json, not a punctuation approval.
