@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Scheme LastUpgradeVersion="2600" version="1.7">
+   <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES"><BuildActionEntries>
+      <BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="30524DE31DE118E3D5E0651C" BuildableName="Ryzomatic.app" BlueprintName="Ryzomatic" ReferencedContainer="container:Ryzomatic.xcodeproj"/></BuildActionEntry>
+   </BuildActionEntries></BuildAction>
+   <TestAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" shouldUseLaunchSchemeArgsEnv="YES"><Testables>
+      <TestableReference skipped="NO"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="DDC80AF10B48B6B29A013265" BuildableName="RyzomaticTests.xctest" BlueprintName="RyzomaticTests" ReferencedContainer="container:Ryzomatic.xcodeproj"/></TestableReference>
+      <TestableReference skipped="NO"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="699E0D46B81AF074C2481384" BuildableName="RyzomaticUITests.xctest" BlueprintName="RyzomaticUITests" ReferencedContainer="container:Ryzomatic.xcodeproj"/></TestableReference>
+   </Testables></TestAction>
+   <LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" launchStyle="0" useCustomWorkingDirectory="NO" allowLocationSimulation="YES"><BuildableProductRunnable runnableDebuggingMode="0"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="30524DE31DE118E3D5E0651C" BuildableName="Ryzomatic.app" BlueprintName="Ryzomatic" ReferencedContainer="container:Ryzomatic.xcodeproj"/></BuildableProductRunnable></LaunchAction>
+   <ProfileAction buildConfiguration="Release" shouldUseLaunchSchemeArgsEnv="YES" useCustomWorkingDirectory="NO"><BuildableProductRunnable runnableDebuggingMode="0"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="30524DE31DE118E3D5E0651C" BuildableName="Ryzomatic.app" BlueprintName="Ryzomatic" ReferencedContainer="container:Ryzomatic.xcodeproj"/></BuildableProductRunnable></ProfileAction>
+   <AnalyzeAction buildConfiguration="Debug"/>
+   <ArchiveAction buildConfiguration="Release" revealArchiveInOrganizer="YES"/>
+</Scheme>

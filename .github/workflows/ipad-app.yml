@@ -1,0 +1,51 @@
+name: iPad app
+
+on:
+  pull_request:
+    paths: ['desktop/ipad/**', 'desktop/macos/*.swift', '.github/workflows/ipad-app.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ipad-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build and test on iPad simulator
+    # GitHub's arm64 Macs were out of capacity. The Intel pool has the same Xcode and simulators.
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project desktop/ipad/Ryzomatic.xcodeproj -scheme Ryzomatic \
+            -destination 'platform=iOS Simulator,name=iPad (A16)' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO | tee build.log | grep -E 'error:|warning: .*(ipad|macos)|BUILD' || { tail -40 build.log; exit 1; }
+      - name: Test
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project desktop/ipad/Ryzomatic.xcodeproj -scheme Ryzomatic \
+            -destination 'platform=iOS Simulator,name=iPad (A16)' -derivedDataPath build \
+            -parallel-testing-enabled NO -resultBundlePath ipad.xcresult | tee test.log | grep -E 'error:|OVERLAY|Test Case|Executed|TEST'
+      - name: Collect screenshots
+        if: always()
+        run: xcrun xcresulttool export attachments --path ipad.xcresult --output-path screenshots || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ipad-screenshots
+          path: |
+            screenshots
+            *.log
+          if-no-files-found: ignore
+  mac:
+    name: Mac app still builds
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash desktop/macos/build.sh
