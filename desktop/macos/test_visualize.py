@@ -9,6 +9,21 @@ from visualize import candidates, function, sample
 
 
 class Visualization(unittest.TestCase):
+    def test_equations_in_running_text(self):
+        self.assertEqual(candidates("Here 𝑓(𝑥) = sin(𝑥) and g(x) = cos(x)."), ["f(x) = sin(x)", "g(x) = cos(x)"])
+        self.assertEqual(candidates("The function x² + 2x is shown."), ["x² + 2x"])
+        self.assertEqual(candidates("y = -2x +\n3"), ["y = -2x + 3"])
+        self.assertEqual(candidates("We plot y = x² + 1 (3.4)"), ["y = x² + 1"])
+        self.assertEqual(candidates(r"Use $y = \sqrt{x}$; h(t) = 2t² [4]"), [r"y = \sqrt{x}", "h(t) = 2t²"])
+        self.assertEqual(candidates("y = x + unknown\nx² + z\nf(x) = x /"), [])
+
+    def test_formula_values(self):
+        for formula, expected in [("𝑓(𝑥) = 𝑥² + 1",5), ("y = |x − 4|",2),
+                                  ("sin²(x) + cos²(x)",1), (r"\(\tfrac{x^2}{2}\)",2),
+                                  ("h(t) = 2t²",8), (r"\sin^{2}(x)",math.sin(2)**2)]:
+            with self.subTest(formula=formula):
+                self.assertAlmostEqual(function(formula)[0](2),expected)
+
     def test_source_order_and_de_duplication(self):
         source = "In this section f(x) = x². Next we see:\n" + r"$y = \sqrt{x}$" + "\nf(x) = x²\ng(t) = sin(2t)"
         self.assertEqual(candidates(source), ["f(x) = x²", r"y = \sqrt{x}", "g(t) = sin(2t)"])

@@ -3,6 +3,7 @@ import Foundation
 struct VisualSource: Identifiable {
     let id = UUID()
     let title, location, text: String
+    var pageText: String? = nil
 }
 
 enum VisualMode: String, CaseIterable {

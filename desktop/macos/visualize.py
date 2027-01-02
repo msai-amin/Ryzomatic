@@ -6,6 +6,7 @@ import math
 import operator
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 FUNCTIONS = {k: getattr(math, k) for k in
@@ -16,37 +17,58 @@ BINARY = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
 POWERS = "⁰¹²³⁴⁵⁶⁷⁸⁹"
 SUPERSCRIPT = str.maketrans(POWERS + "⁻", "0123456789-")
 DISPLAY = str.maketrans("−–×·⋅÷", "--***/")
-EQUATION = re.compile(r"(?<![\w.])(?:y|[a-zA-Z]\s*\(\s*([xt])\s*\))\s*=\s*(.+)", re.I)
+EQUATION = re.compile(r"(?<![\w.])(?:y|[a-z]\s*\(\s*([xt])\s*\))\s*:?=\s*(.+)", re.I)
+INLINE = re.compile(r"\${1,2}([^$\n]+)\${1,2}|\\\((.+?)\\\)|\\\[(.+?)\\\]")
+LABEL = re.compile(r"\s+(?:\((?:eq\.?\s*)?\d+(?:\.\d+)*[a-z]?\)|\[\d+\])$", re.I)
+MATH_FONT = re.compile(r"[\U0001D400-\U0001D7FF\uFF01-\uFF5E]")
 N = 480
+
+
+def plain(text):
+    # Normalize mathematical italics and full-width punctuation, but keep
+    # superscript digits distinct: NFKC on the entire string would turn x² into x2.
+    return MATH_FONT.sub(lambda m: unicodedata.normalize("NFKC", m[0]), text).translate(
+        {0x200b: None, 0x2061: None, 0x2062: "*", 0x00ad: None, 0xa0: " "})
 
 
 def normalize(formula):
     if not 0 < len(formula) <= 220:
         raise ValueError("Choose a formula of up to 220 characters.")
-    expr = formula.strip().strip("$").strip()
+    expr = plain(formula).strip()
+    wrapper = INLINE.fullmatch(expr)
+    if wrapper:
+        expr = next(filter(None,wrapper.groups())).strip()
     lhs = EQUATION.fullmatch(expr)
     if lhs:
         expr = lhs[2]
         if (lhs[1] or "").lower() == "t":
             if re.search(r"\bx\b", expr, re.I):
                 raise ValueError("Use only one independent variable.")
-            expr = re.sub(r"(?<![a-zA-Z])t\b", "x", expr, flags=re.I)
+            expr = re.sub(r"(?<![a-zA-Z])t(?![a-zA-Z])", "x", expr, flags=re.I)
     expr = expr.lower().replace("π", "pi").translate(DISPLAY)
-    expr = re.sub(r"\\(?:left|right)(?=[()])", "", expr)
+    expr = re.sub(r"\\(?:left|right)\s*(?=[()|])", "", expr)
+    expr = re.sub(r"\\(?:lvert|rvert|vert)\b", "|", expr)
+    expr = re.sub(r"\|([^|]+)\|", r"abs(\1)", expr)
     expr = re.sub(r"\\(?:times|cdot)\b", "*", expr)
-    expr = re.sub(r"\\(sin|cos|tan|ln|exp|log|pi)\b", r"\1", expr)
+    expr = re.sub(r"\\(sin|cos|tan|ln|exp|log|pi|sinh|cosh|arcsin|arccos|arctan)\b", r"\1", expr)
+    expr = re.sub(r"\barc(sin|cos|tan)\b", r"a\1", expr)
+    expr = re.sub(r"\blog_\{?10\}?", "log10", expr)
     expr = re.sub(r"\\[,!;]", " ", expr)
     expr = re.sub(r"[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+", lambda m: "^(" + m[0].translate(SUPERSCRIPT) + ")", expr)
     for _ in range(8):
         prior = expr
-        expr = re.sub(r"\\(?:d?frac)\s*\{([^{}]+)\}\s*\{([^{}]+)\}", r"((\1)/(\2))", expr)
+        expr = re.sub(r"\\[dt]?frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}", r"((\1)/(\2))", expr)
         expr = re.sub(r"\\sqrt\s*\{([^{}]+)\}", r"sqrt(\1)", expr)
         expr = re.sub(r"\^\s*\{([^{}]+)\}", r"^(\1)", expr)
         if expr == prior:
             break
     expr = re.sub(r"√\s*\(", "sqrt(", expr)
     expr = re.sub(r"√\s*(x|\d+(?:\.\d+)?)", r"sqrt(\1)", expr)
-    expr = re.sub(r"\b(sin|cos|tan|ln|log|exp)\s+x\b(?!\s*\^)", r"\1(x)", expr)
+    # A positive integer power on a trig name applies to the result.
+    # Never interpret inverse-function notation sin^-1 as a reciprocal.
+    expr = re.sub(r"(sin|cos|tan)\s*\^\s*(?:\(([1-9])\)|([1-9]))\s*(\([^()]+\)|x\b(?!\s*\^))",
+                  lambda m: "(" + m[1] + "(" + m[4] + "))^" + (m[2] or m[3]), expr)
+    expr = re.sub(r"(?<![a-z])(sin|cos|tan|ln|log|log10|exp)\s+x\b(?!\s*\^)", r"\1(x)", expr)
     expr = re.sub(r"(?<!log10)(?<=\d)\s*(?=x|pi\b|[a-z]+\s*\(|\()", "*", expr)
     expr = re.sub(r"(\)|\bx|\bpi)\s*(?=\(|x\b|pi\b|[a-z]+\s*\()", r"\1*", expr)
     return expr.replace("^", "**").strip()
@@ -92,35 +114,45 @@ def function(formula):
     return visit(tree.body), display
 
 
+def formula_lines(source):
+    lines = [s.strip() for s in plain(source[:24000]).splitlines()[:500]]
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        i += 1
+        while line and len(line) <= 220 and i < len(lines) and lines[i]:
+            tail = lines[i]
+            if "=" in tail or not (line[-1] in "=+-−×*/÷^" or line.count("(") > line.count(")")
+                                   or line.count("{") > line.count("}") or tail[0] in "+−×*/÷-"):
+                break
+            if tail[0] in "+−×*/÷-" and re.match(r"^.\s*[a-z]{3,}\s+[a-z]+",tail,re.I):
+                break
+            if line[-1] not in "=+-−×*/÷^({" and tail[0] in "+−×*/÷-":
+                try:
+                    function(line + " " + tail)
+                except ValueError:
+                    break
+            line += " " + tail
+            i += 1
+        if line:
+            yield line
+
+
 def candidates(source):
     found = []
-    # PDFKit can place the baseline after a raised power on a new line.
-    # Join only an operator continuation; don't absorb a subsequent equation.
-    lines = source[:24000].splitlines()[:500]
-    for i, line in enumerate(lines):
-        line = line.strip()
-        if not line:
-            continue
-        while i + 1 < len(lines) and line[-1] in POWERS and len(line) <= 220:
-            continuation = lines[i+1].strip()
-            if not re.match(r"^[+\-−×*/÷]", continuation) or "=" in continuation:
-                break
-            try:
-                function(line + " " + continuation)
-            except ValueError:
-                break
-            line += " " + continuation
-            i += 1
-            lines[i] = ""
-        options = re.findall(r"\${1,2}([^$\n]+)\${1,2}|\\\((.+?)\\\)|\\\[(.+?)\\\]", line)
-        parts = [next(filter(bool, group)) for group in options] if options else re.split(r";\s*", line)
-        for part in parts:
+    for line in formula_lines(source):
+        # Split only on explicit prose boundaries, never by repeatedly
+        # shortening an unsupported expression until a fragment will parse.
+        parts = INLINE.sub(lambda m: ";" + next(filter(None,m.groups())) + ";", line)
+        for part in re.split(r";|[.,]\s+(?=[a-z])|\s+(?:and|or|versus)\s+(?=(?:y|[a-z]\s*\([xt]\))\s*=)", parts, flags=re.I):
             hit = EQUATION.search(part)
             value = (part[hit.start():] if hit else part).strip().rstrip(".,;")
-            if hit:
-                value = re.split(r"\.\s+[A-Z]|,\s+(?:where|for|with)\b", value, maxsplit=1)[0]
-            if not hit and not re.search(r"(?<![a-zA-Z])x(?![a-zA-Z])", value, re.I):
-                continue
+            if not hit:
+                value = re.sub(r"^.*?\b(?:plot|graph|function|curve|expression|evaluate)\s*:?\s+", "", value, flags=re.I)
+                if not re.search(r"(?<![a-zA-Z])x(?![a-zA-Z])", value):
+                    continue
+            value = re.split(r"\s+(?:where|with|is|has|gives|describes|represents)\s+",value,maxsplit=1,flags=re.I)[0]
+            value = LABEL.sub("",value).strip()
             if len(value) > 220 or value in found:
                 continue
             try:

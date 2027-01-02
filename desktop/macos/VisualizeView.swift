@@ -166,6 +166,7 @@ struct VisualizeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var input = PlotInput()
     @State private var formulas: [String] = []
+    @State private var pageFormulas: [String] = []
     @State private var mode: VisualMode = .curve
     @State private var plot: FormulaPlot?
     @State private var scanning = true
@@ -206,6 +207,9 @@ struct VisualizeView: View {
                 if mode == .terms {
                     TermChart(source.text)
                 } else {
+                    if !formulas.isEmpty || !pageFormulas.isEmpty {
+                        matches.disabled(busy)
+                    }
                     controls.disabled(busy)
                     if let plot {
                         PlotCanvas(data:plot, mode:mode, position:$position, playing:$playing)
@@ -213,7 +217,7 @@ struct VisualizeView: View {
                     } else if !error.isEmpty || input.formula.isEmpty {
                         ContentUnavailableView(input.formula.isEmpty ? "No formula selected" : "Check the formula",
                                                systemImage:"function", description:Text(error.isEmpty
-                                                   ? "Enter a function of x or choose an example." : error))
+                                                   ? "No plottable function found. Choose a page formula or enter a function of x." : error))
                     } else {
                         ProgressView().frame(maxWidth:.infinity, maxHeight:.infinity)
                     }
@@ -221,12 +225,19 @@ struct VisualizeView: View {
             }
             if !exportError.isEmpty { Text(exportError).foregroundStyle(.red).lineLimit(2) }
         }
-        .padding(20).frame(width: 788, height: 552).background(.background)
+        .padding(20).frame(width: 830, height: 586).background(.background)
         .task {
             do {
                 formulas = try await engine.scan(source.text)
-                if let first = formulas.first { input.formula = first }
-                else { mode = .terms }
+                if let first = formulas.first {
+                    input.formula = first
+                } else if source.pageText != nil && source.text.count <= 220 {
+                    input.formula = source.text.split(whereSeparator:\.isNewline).joined(separator:" ")
+                }
+                if let page = source.pageText, page != source.text {
+                    let all = try await engine.scan(page)
+                    pageFormulas = all.filter { !formulas.contains($0) }
+                }
             } catch { self.error = error.localizedDescription }
             scanning = false
         }
@@ -246,12 +257,39 @@ struct VisualizeView: View {
         .onDisappear { renderTask?.cancel(); closeMovie() }
     }
 
+    private var matches: some View {
+        ScrollView(.horizontal,showsIndicators:true) {
+            HStack(spacing:8) {
+                if !formulas.isEmpty {
+                    Text(source.pageText == nil ? "Page" : "Selected").font(.caption.bold()).foregroundStyle(.secondary)
+                    choices(formulas)
+                }
+                if !pageFormulas.isEmpty {
+                    Divider()
+                    Text("Page").font(.caption.bold()).foregroundStyle(.secondary)
+                    choices(pageFormulas)
+                }
+            }.padding(.vertical,4)
+        }.frame(height:40)
+    }
+
+    private func choices(_ items: [String]) -> some View {
+        ForEach(items,id:\.self) { text in
+            Button { input.formula = text } label: {
+                HStack {
+                    if input.formula == text { Image(systemName:"checkmark") }
+                    Text(text).lineLimit(1).truncationMode(.middle).frame(maxWidth:280)
+                }
+            }.help(text).font(.system(.body,design:.monospaced))
+        }
+    }
+
     private var controls: some View {
         HStack(spacing:8) {
             Menu {
-                if !formulas.isEmpty {
+                if !formulas.isEmpty || !pageFormulas.isEmpty {
                     Section("From the book") {
-                        ForEach(formulas, id:\.self) { expression in
+                        ForEach(formulas + pageFormulas, id:\.self) { expression in
                             Button(String(expression.prefix(72))) { input.formula = expression }
                         }
                     }
