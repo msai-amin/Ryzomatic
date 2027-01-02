@@ -108,7 +108,7 @@ struct ReferenceManager: View {
                 else { list.append(updated) }
                 desk.references = list
                 select(updated.id)
-            }
+            }.themed()
         }
         .confirmationDialog("Delete the reference? Linked documents and vault notes will remain.", isPresented: $removing,
                             titleVisibility: .visible) {

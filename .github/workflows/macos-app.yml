@@ -1,0 +1,71 @@
+name: macOS app
+
+on:
+  pull_request:
+    paths: ['desktop/macos/**', '.github/workflows/macos-app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-app-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: desktop/macos
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: App accent wins over the system accent
+        run: |
+          defaults write -g AppleAccentColor -int 5
+          bash check-theme.sh --accent
+          defaults delete -g AppleAccentColor
+      - name: Menus
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          bash check-theme.sh "$RUNNER_TEMP/shots"
+      - name: Build
+        run: bash build.sh
+      - name: Writer and menu tests
+        run: bash Writer/test.sh
+      - name: App screenshots
+        if: always()
+        continue-on-error: true
+        run: |
+          shots="$RUNNER_TEMP/shots"
+          # A purple system accent shows whether the app keeps its own.
+          defaults write -g AppleAccentColor -int 5
+          app="$PWD/.build/Ryzomatic.app"
+          for theme in Dark Light Sepia; do
+            home=$(mktemp -d)
+            CFFIXED_USER_HOME="$home" "$app/Contents/MacOS/Ryzomatic" -appearance $theme -onboard091 1 -dailyCopies 0 2>"$home/app.log" &
+            sleep 8
+            osascript -e 'tell application "System Events"' -e 'set frontmost of process "Ryzomatic" to true' \
+              -e 'delay 1' -e 'keystroke "w" using {command down, option down}' -e 'end tell' || true
+            sleep 7
+            screencapture -x "$shots/writer-$theme.png"
+            osascript -e 'tell application "System Events" to tell process "Ryzomatic"' \
+              -e 'set all to entire contents of sheet 1 of window 1' -e 'repeat with e in all' \
+              -e 'if (role of e as text) contains "Menu" and ((name of e as text) is "File" or (description of e as text) is "File") then click e' \
+              -e 'end repeat' -e 'end tell' &
+            sleep 6
+            screencapture -x "$shots/filemenu-$theme.png"
+            grep -i "writer\|error" "$home/app.log" | head -10 || true
+            pkill -9 -x Ryzomatic || true
+            wait || true
+          done
+      - name: Print screenshots
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/shots" && for f in *.png; do
+            sips -Z 1000 -s format jpeg -s formatOptions 55 "$f" --out "${f%.png}.jpg" >/dev/null
+            echo "SHOT ${f%.png} $(base64 -i "${f%.png}.jpg" | tr -d '\n')"
+          done

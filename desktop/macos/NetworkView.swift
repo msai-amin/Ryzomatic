@@ -173,7 +173,7 @@ struct NetworkView: View {
                     }
                 }
                 Button("Done") { showLinks = false }
-            }.padding().frame(width: 460, height: 350)
+            }.padding().frame(width: 460, height: 350).themed()
         }
         .task(id: "\(revision)-\(links.map(\.id))") {
             do {

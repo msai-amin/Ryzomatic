@@ -169,7 +169,7 @@ struct LibraryPane: View {
                 else { desk.shelves.append(value) }
                 filter = .shelf(value.id)
                 query = ""
-            }
+            }.themed()
         }
         .confirmationDialog("Delete this collection? Documents and subcollections will be kept.",
             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),

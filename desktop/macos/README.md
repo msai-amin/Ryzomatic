@@ -1,4 +1,4 @@
-# Ryzomatic for macOS 0.10.0 Apple-first (build 28)
+# Ryzomatic for macOS 0.10.0 Apple-first (build 31)
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
 AVSpeechSynthesizer. Building requires macOS 14+, Apple Command Line Tools,
@@ -64,6 +64,19 @@ Microsoft Word and the desktop Zotero plugin still require live testing.
 This is an isolated test build. Back up the library and quit other editions
 before testing. Keep originals of imported files; the project limit is 24 MiB
 per DOCX. See [Writer acceptance and packaging](ACCEPTANCE-0.10.0.md).
+
+## Theme
+
+`Theme.swift` holds the accent color and the appearance choice. It sets both
+on the whole app, because menus and sheets ignore modifiers on the reader's
+views. Add `.themed()` to the root of each new sheet or popover. The accent is
+repeated in `Accent.xcassets` (run `compile-accent.sh` after a change; needs
+Xcode) and `Writer/writer.css`. `check-theme.sh` opens real menus in each
+theme. macOS cannot tint a native menu's background, so in Sepia menus are
+light with the green highlight.
+
+`bash Writer/install-pro.sh` builds, tests, packages and installs Research Pro
+on a Mac that has the pinned revision 48 image in `.build/`.
 
 ## Strict Academic Mode 3.0 preview
 
