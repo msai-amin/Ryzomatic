@@ -32,7 +32,9 @@ final class WriterHost: NSObject, ObservableObject, WKNavigationDelegate, WKScri
     private var initial: [String:Any] = [:]
 
     init(file: URL = Bundle.main.resourceURL!.appendingPathComponent("Writer/writer.html")) {
-        self.file = file
+        // A bundle URL is relative to its bundle. It never equals the absolute
+        // URL WebKit navigates to, so the policy below would cancel the page.
+        self.file = file.absoluteURL.standardizedFileURL
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
@@ -55,7 +57,9 @@ final class WriterHost: NSObject, ObservableObject, WKNavigationDelegate, WKScri
     }
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy)->Void) {
-        decisionHandler(action.targetFrame?.isMainFrame == true && action.request.url == file ? .allow : .cancel)
+        let allowed = action.targetFrame?.isMainFrame == true && action.request.url?.standardizedFileURL == file
+        if !allowed { NSLog("Writer blocked navigation to %@", action.request.url?.absoluteString ?? "an empty address") }
+        decisionHandler(allowed ? .allow : .cancel)
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         let input = initial

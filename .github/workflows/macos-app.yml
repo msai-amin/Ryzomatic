@@ -46,18 +46,19 @@ jobs:
           app="$PWD/.build/Ryzomatic.app"
           for theme in Dark Light Sepia; do
             home=$(mktemp -d)
-            open -n --env CFFIXED_USER_HOME="$home" "$app" --args -appearance $theme -onboard091 1 -dailyCopies 0
+            CFFIXED_USER_HOME="$home" "$app/Contents/MacOS/Ryzomatic" -appearance $theme -onboard091 1 -dailyCopies 0 2>"$home/app.log" &
             sleep 8
             osascript -e 'tell application "System Events"' -e 'set frontmost of process "Ryzomatic" to true' \
               -e 'delay 1' -e 'keystroke "w" using {command down, option down}' -e 'end tell' || true
             sleep 7
             screencapture -x "$shots/writer-$theme.png"
             osascript -e 'tell application "System Events" to tell process "Ryzomatic"' \
-              -e 'repeat with e in (entire contents of sheet 1 of window 1)' \
-              -e 'try' -e 'if role of e is "AXMenuButton" and (title of e is "File" or description of e is "File") then' \
-              -e 'click e' -e 'exit repeat' -e 'end if' -e 'end try' -e 'end repeat' -e 'end tell' &
+              -e 'set all to entire contents of sheet 1 of window 1' -e 'repeat with e in all' \
+              -e 'if (role of e as text) contains "Menu" and ((name of e as text) is "File" or (description of e as text) is "File") then click e' \
+              -e 'end repeat' -e 'end tell' &
             sleep 6
             screencapture -x "$shots/filemenu-$theme.png"
+            grep -i "writer\|error" "$home/app.log" | head -10 || true
             pkill -9 -x Ryzomatic || true
             wait || true
           done

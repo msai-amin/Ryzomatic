@@ -24,3 +24,11 @@ export WRITER_WORD_FIXTURE="$work/Combined.docx"
     node acceptance.mjs "../$editor" --dense
 )
 sandbox-exec -p "$policy" Writer/evaluation/host "$editor" "$WRITER_WORD_FIXTURE"
+# The app finds the editor through its bundle, which once opened a blank page.
+bundle="$work/WriterCheck.app/Contents"
+mkdir -p "$bundle/MacOS" "$bundle/Resources"
+cp Writer/evaluation/host "$bundle/MacOS/Ryzomatic"
+cp Info.plist "$bundle/"
+plutil -replace CFBundleIdentifier -string net.ryzomatic.writercheck "$bundle/Info.plist"
+rsync -a "$(dirname "$editor")/" "$bundle/Resources/Writer/"
+"$bundle/MacOS/Ryzomatic" --bundle

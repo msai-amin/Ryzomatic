@@ -12,7 +12,13 @@ struct LocalError: LocalizedError {
         app.setActivationPolicy(.accessory)
         Task { @MainActor in
             do {
-                let host = WriterHost(file:URL(fileURLWithPath:CommandLine.arguments[1]).standardizedFileURL)
+                // --bundle opens the page as the app does, from its own resources.
+                let bundled = CommandLine.arguments[1] == "--bundle"
+                if bundled {
+                    let url = Bundle.main.resourceURL!.appendingPathComponent("Writer/writer.html")
+                    print("Bundle URL equals its absolute URL:",url == url.absoluteURL,"base",url.baseURL?.path ?? "none")
+                }
+                let host = bundled ? WriterHost() : WriterHost(file:URL(fileURLWithPath:CommandLine.arguments[1]).standardizedFileURL)
                 let window = NSWindow(contentRect:NSRect(x:0,y:0,width:900,height:600),
                                       styleMask:[.titled],backing:.buffered,defer:false)
                 window.contentView = host.web
