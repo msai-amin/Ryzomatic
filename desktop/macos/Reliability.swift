@@ -121,6 +121,12 @@ struct ReliabilityView: View {
                                 ForEach(entries[index].sources.indices,id: \.self) { i in
                                     CitationDetail(source:entries[index].sources[i])
                                 }
+                                if let supporting=check.corroboratingSources, !supporting.isEmpty {
+                                    Text("Additional supporting citations").bold()
+                                    ForEach(supporting.indices,id: \.self) { i in
+                                        CitationDetail(source:supporting[i])
+                                    }
+                                }
                                 if let counter = check.reviewSources, !counter.isEmpty {
                                     Text("Evidence requiring review").bold()
                                     ForEach(counter.indices, id: \.self) { i in

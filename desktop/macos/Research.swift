@@ -12,6 +12,259 @@ struct Passage: Codable, Sendable {
     let scanned: Bool
 }
 
+struct TrialContext {
+    var glossaries=[UUID:TrialGlossary]()
+    var results=[Evidence]()
+    var cohorts=[TrialCohort]()
+    var opposingOnsets=[Evidence]()
+    var studyReviews=[TrialReconstruction]()
+}
+
+// Rank contiguous sentence groups independently of the primary reader.
+// Retrieval features (including numeric results) never determine polarity.
+enum ContextSearch {
+    private struct Candidate {
+        let evidence:Evidence
+        let score:Int
+    }
+
+    private static func adjacent(_ left:Passage,_ right:Passage) -> Bool {
+        guard let a=left.origin, let b=right.origin, let start=left.start,
+              !a.digest.isEmpty, a.digest==b.digest, left.page==right.page,
+              left.scanned==right.scanned,a.method==b.method,a.column==b.column,
+              a.section==b.section,a.label==b.label else { return false }
+        return start+left.text.utf16.count==right.start
+    }
+
+    // Imported text can put the linked figure name in its own paragraph.
+    // Use the next two blocks only to validate the boundary. Never join
+    // pages or supply missing punctuation to a source citation.
+    static func figureBoundaries(_ rows:[Evidence]) -> [Evidence] {
+        guard rows.count>=3 else { return [] }
+        var results=[Evidence]()
+        for i in 0..<(rows.count-2) where rows[i].quote.hasSuffix(") (") {
+            let result=rows[i],label=rows[i+1],tail=rows[i+2]
+            guard result.origin?.method=="Text",result.offset==0,result.quote.count<=800,
+                  label.page==result.page+1,tail.page==result.page+2,
+                  [label,tail].allSatisfy({ $0.offset==0 && $0.book==result.book &&
+                      $0.origin?.digest==result.origin?.digest && $0.origin?.method=="Text" }),
+                  [result,label,tail].allSatisfy(TrialGlossary.allowed),
+                  label.quote.wholeMatch(of:#/(?i)(?:figure|fig\.?) \d+[a-z]?/#) != nil,
+                  tail.quote.hasPrefix("). ") || tail.quote==")." else { continue }
+            let text=String(result.quote.dropLast(2))
+            results.append(Evidence(book:result.book,page:result.page,quote:text,scanned:false,
+                                    offset:result.offset,origin:result.origin,answerSpan:text))
+        }
+        return results
+    }
+
+    // Chunks can split study definitions and estimates at arbitrary words.
+    // Only rebuild sentences within a gapless, single-column text block.
+    static func trialSentences(_ rows:[Passage],book:UUID,pages:Range<Int>?) throws -> [Evidence] {
+        var sentences=[Evidence]()
+        let tokenizer=NLTokenizer(unit:.sentence)
+        tokenizer.setLanguage(.english)
+        var i=0
+        while i<rows.count {
+            try Task.checkCancellation()
+            let first=i,row=rows[i]
+            i+=1
+            guard pages?.contains(row.page) ?? true,!row.scanned,let base=row.start,
+                  let origin=row.origin,origin.cells?.isEmpty ?? true,origin.caption==nil else { continue }
+            var text=row.text
+            while i<rows.count,adjacent(rows[i-1],rows[i]),
+                  rows[i].origin?.cells?.isEmpty ?? true,rows[i].origin?.caption==nil,
+                  text.utf16.count+rows[i].text.utf16.count<=16384 {
+                text+=rows[i].text
+                i+=1
+            }
+            tokenizer.string=text
+            var ranges=[Range<String.Index>]()
+            for token in tokenizer.tokens(for:text.startIndex..<text.endIndex) {
+                // NLTokenizer sometimes absorbs a numeric enrollment into
+                // the preceding sentence. Split on the original indices.
+                var start=token.lowerBound
+                for boundary in text[token].matches(of:#/(?i)\.[ \t]+(?=\d+(?:,\d{3})* (?:adults|patients|participants|subjects|volunteers|children|women|men|infants|students) were\b)/#) {
+                    ranges.append(start..<boundary.range.upperBound)
+                    start=boundary.range.upperBound
+                }
+                ranges.append(start..<token.upperBound)
+            }
+            for range in ranges {
+                let literal=text[range].trimmingCharacters(in:.whitespacesAndNewlines)
+                guard literal.count<=800,literal.hasSuffix("."),!literal.contains(where:\.isNewline),
+                      let span=text.range(of:literal,options:.literal,range:range),
+                      span.lowerBound != text.startIndex || base==0 else { continue }
+                let start=base+NSRange(span,in:text).location
+                let end=start+literal.utf16.count
+                let parts=rows[first..<i].filter { part in
+                    guard let pos=part.start else { return false }
+                    return pos<end && pos+part.text.utf16.count>start
+                }
+                var source=origin
+                source.boxes=parts.flatMap { $0.origin?.boxes ?? [] }
+                source.confidence=parts.compactMap { $0.origin?.confidence }.min()
+                let item=Evidence(book:book,page:row.page,quote:literal,scanned:false,
+                                  offset:start,origin:source,answerSpan:literal)
+                if TrialGlossary.allowed(item) { sentences.append(item) }
+            }
+        }
+        return sentences
+    }
+
+    private struct Sentence {
+        let range:Range<String.Index>
+        let hits:Set<String>
+        let signal:Int
+        init(_ range:Range<String.Index>,text:String,focus:Set<String>) {
+            self.range=range
+            let s=text[range].lowercased()
+            hits=focus.intersection(Finding.keywords(String(s)))
+            let statistic=s.contains(#/\d\s*%|\bp\s*[=<>]|\b(?:confidence interval|odds ratio|standard deviation|mean|median|hazard ratio|difference|significant(?:ly)?)\b/#)
+            let finding=s.contains(#/\b(?:found|observed|showed|increased|decreased|changed|higher|lower|improved|reduced|compared|versus|respectively|not|without|neither)\b/#)
+            signal=(statistic ? 4 : 0)+(finding ? 3 : 0)+(s.contains(where:\.isNumber) ? 1 : 0)
+        }
+    }
+
+    private static func windows(_ rows:ArraySlice<Passage>,book:UUID,focus:Set<String>,
+                                tokenizer:NLTokenizer) throws -> [Candidate] {
+        guard let head=rows.first,let offset=head.start else { return [] }
+        let text=rows.map(\.text).joined()
+        tokenizer.string=text
+        let sentences=tokenizer.tokens(for:text.startIndex..<text.endIndex).map { Sentence($0,text:text,focus:focus) }
+        var result=[Candidate]()
+        for i in sentences.indices {
+            try Task.checkCancellation()
+            var terms=Set<String>(),peak=0,signal=0,anchors=0
+            for j in i..<min(i+4,sentences.count) {
+                let part=sentences[j]
+                let range=sentences[i].range.lowerBound..<part.range.upperBound
+                if text[range].utf16.count>1050 { break }
+                terms.formUnion(part.hits)
+                peak=max(peak,part.hits.count)
+                if !part.hits.isEmpty { anchors+=1 }
+                signal=max(signal,part.signal)
+                guard j>i,!terms.isEmpty else { continue }
+                let quote=String(text[range])
+                if quote.contains(#/\n[ \t]*\n/#) { break }
+                // NLTokenizer also returns unterminated fragments at the
+                // edge of a block. They are not complete sentence groups.
+                guard quote.contains(#/[.!?]["')\]]*\s*$/#),
+                      text[sentences[i].range].split(whereSeparator:\.isWhitespace).count>=2 else { continue }
+                let start=offset+NSRange(range,in:text).location
+                let end=start+quote.utf16.count
+                let spans=rows.filter { row in
+                    guard let pos=row.start else { return false }
+                    return pos<end && pos+row.text.utf16.count>start
+                }
+                var origin=head.origin
+                origin?.boxes=spans.flatMap { $0.origin?.boxes ?? [] }
+                origin?.confidence=spans.compactMap { $0.origin?.confidence }.min()
+                let e=Evidence(book:book,page:head.page,quote:quote,scanned:head.scanned,offset:start,origin:origin)
+                // Prefer distributed evidence to a long topical mention.
+                let score=4*terms.count+2*(terms.count-peak)+min(3,anchors)+signal-(j-i)
+                result.append(Candidate(evidence:e,score:score))
+            }
+        }
+        return result
+    }
+
+    // Recover clipped supplemental hits without depending on lexical
+    // overlap in the missing part. Never synthesize separators or infer
+    // continuity from the order in the retrieval result.
+    private static func complete(_ block:ArraySlice<Passage>,seed:Evidence,tokenizer:NLTokenizer) -> Evidence? {
+        guard let start=seed.offset,let base=block.first?.start,let origin=seed.origin,
+              block.count>1,block.contains(where:{ $0.start==start && $0.text==seed.quote &&
+                  $0.origin==origin && $0.scanned==seed.scanned && $0.page==seed.page }) else { return nil }
+        let text=block.map(\.text).joined()
+        tokenizer.string=text
+        let ranges=tokenizer.tokens(for:text.startIndex..<text.endIndex)
+        let hit=NSRange(location:start-base,length:seed.quote.utf16.count)
+        let positions=ranges.indices.filter { NSIntersectionRange(NSRange(ranges[$0],in:text),hit).length>0 }
+        guard let first=positions.first,let last=positions.last else { return nil }
+        var lo=first,hi=last
+        // Grow on both sides up to the existing primary-passage budget.
+        for _ in 0..<3 {
+            if lo>0 && text[ranges[lo-1].lowerBound..<ranges[hi].upperBound].utf16.count<=1320 { lo-=1 }
+            if hi+1<ranges.count && text[ranges[lo].lowerBound..<ranges[hi+1].upperBound].utf16.count<=1320 { hi+=1 }
+        }
+        let range=ranges[lo].lowerBound..<ranges[hi].upperBound
+        let quote=String(text[range])
+        guard lo<hi, quote.utf16.count<=1320, quote.count>seed.quote.count,
+              !quote.contains(#/\n[ \t]*\n/#),quote.contains(#/[.!?]["')\]]*\s*$/#),
+              quote.contains(seed.quote.trimmingCharacters(in:.whitespacesAndNewlines)) else { return nil }
+        let span=NSRange(range,in:text)
+        let chunks=block.filter { p in
+            guard let position=p.start else { return false }
+            return NSIntersectionRange(span,NSRange(location:position-base,length:p.text.utf16.count)).length>0
+        }
+        var combined=origin
+        combined.confidence=chunks.compactMap { $0.origin?.confidence }.min()
+        combined.boxes=chunks.flatMap { $0.origin?.boxes ?? [] }
+        return Evidence(book:seed.book,page:seed.page,quote:quote,scanned:seed.scanned,
+                        offset:base+span.location,origin:combined)
+    }
+
+    static func candidates(_ question:String,rows:[(UUID,[Passage])],pages:Range<Int>?,
+                           supplements:[Evidence]=[]) async throws -> [Evidence] {
+        let focus=Finding.keywords(question).subtracting(["did","affect","compared","versus","paper","study","authors","results"])
+        guard !focus.isEmpty else { return [] }
+        let tokenizer=NLTokenizer(unit:.sentence)
+        tokenizer.setLanguage(.english)
+        var pool=[Candidate]()
+        var completed=[Evidence]()
+        for (book,passages) in rows {
+            var i=0
+            while i<passages.count {
+                try Task.checkCancellation()
+                let first=passages[i]
+                func allowed(_ row:Passage) -> Bool {
+                    guard let origin=row.origin,let start=row.start,start>=0,!origin.digest.isEmpty,
+                          !row.text.isEmpty, pages?.contains(row.page) ?? true else { return false }
+                    return !["References","Table","Figure"].contains(origin.section) &&
+                        origin.caption==nil && (origin.cells?.isEmpty ?? true)
+                }
+                guard allowed(first) else { i+=1; continue }
+                var end=i+1
+                while end<passages.count && end-i<20 && allowed(passages[end]) &&
+                      adjacent(passages[end-1],passages[end]) { end+=1 }
+                let block=passages[i..<end]
+                pool+=try windows(block,book:book,focus:focus,tokenizer:tokenizer)
+                for seed in supplements.prefix(13) where book==seed.book && seed.page==first.page {
+                    if let e=complete(block,seed:seed,tokenizer:tokenizer),
+                       !completed.contains(e) { completed.append(e) }
+                }
+                i=end
+            }
+        }
+        let ordered=pool.sorted { $0.score>$1.score }
+        var shortlist=[Evidence]()
+        for candidate in ordered {
+            let e=candidate.evidence
+            guard !shortlist.contains(where:{ old in
+                if old.quote==e.quote { return true }
+                guard old.book==e.book,old.page==e.page,let a=old.offset,let b=e.offset else { return false }
+                let shared=min(a+old.quote.utf16.count,b+e.quote.utf16.count)-max(a,b)
+                return shared*2>=min(old.quote.utf16.count,e.quote.utf16.count)
+            }) else { continue }
+            shortlist.append(e)
+            if shortlist.count==10 { break }
+        }
+        guard !shortlist.isEmpty else { return Array(completed.prefix(13)) }
+        let reranked=try await CrossEncoder.shared.rank(question,shortlist)
+        // Fuse the result-aware and semantic ranks without discarding an
+        // explicit result merely because an introduction scored higher.
+        let fused=shortlist.enumerated().sorted { a,b in
+            let left=a.offset+(reranked.firstIndex(of:a.element) ?? 10)
+            let right=b.offset+(reranked.firstIndex(of:b.element) ?? 10)
+            return left==right ? a.offset<b.offset : left<right
+        }
+        var result=fused.prefix(6).map(\.element)
+        for e in completed.prefix(13) where !result.contains(e) { result.append(e) }
+        return result
+    }
+}
+
 struct Hit: Identifiable {
     let book: UUID
     let page: Int
@@ -150,6 +403,24 @@ actor Research {
     private func indexRevision(_ book: Book) -> Int {
         (embedding?.revision ?? -1) + (book.ext.lowercased()=="pdf" ? 31000 : 26000)
     }
+    #if WRITER_EVALUATION
+    // A fresh, in-memory text index. Paragraphs are surrogate pages;
+    // use the desktop chunker and embeddings, never a user's library.
+    func indexText(_ paragraphs:[String],id:UUID,embed:Bool=true) throws {
+        var rows=[Passage]()
+        for (page,text) in paragraphs.enumerated() {
+            var offset=0
+            let origin=CitationOrigin(digest:id.uuidString,label:String(page),section:"Body",method:"Text",boxes:[])
+            for chunk in chunks(text) {
+                try Task.checkCancellation()
+                rows.append(Passage(page:page,text:chunk,vector:embed ? encode(PageLayout.searchText(chunk)) : [],
+                                    start:offset,origin:origin,scanned:false))
+                offset+=chunk.utf16.count
+            }
+        }
+        summarize(rows,id:id)
+    }
+    #endif
 
     func index(_ book: Book, in library: Library, rescan: Int? = nil) throws -> [Int:String] {
         try Task.checkCancellation()
@@ -426,6 +697,155 @@ actor Research {
             if !cells.isEmpty { origin?.cells = cells }
             return Evidence(book: h.book, page: h.page, quote: samePage[range].map(\.text).joined(), scanned: h.scanned, offset:samePage[lower].start, origin:origin)
         }
+    }
+
+    func supplements(_ query:String, for seeds:[Evidence], within ids:Set<UUID>, pages:Range<Int>?) async throws -> [Evidence] {
+        guard let facet=ResearchFacet.retrieval(query) else { return [] }
+        var books:[UUID]=[]
+        for seed in seeds where ids.contains(seed.book) && !books.contains(seed.book) {
+            books.append(seed.book)
+            if books.count==3 { break }
+        }
+        if books.isEmpty && ids.count==1 { books=Array(ids) }
+        return try await supplements(query,facet:facet,primary:seeds,rows:books.map { ($0,data[$0] ?? []) },pages:pages)
+    }
+
+    // Search the original scope, not just the top-ranked paragraphs. Definitions
+    // may be in Methods and the measurements in a distant Results section.
+    func trialContext(_ question:String,pool:[Evidence],within ids:Set<UUID>,pages:Range<Int>?) throws -> TrialContext {
+        var context=TrialContext()
+        guard let frame=TrialComparison(question) else { return context }
+        var books=[UUID]()
+        for seed in pool where ids.contains(seed.book) && !books.contains(seed.book) {
+            books.append(seed.book)
+            if books.count==3 { break }
+        }
+        for book in books {
+            guard let rows=data[book] else { continue }
+            var scoped=[Evidence]()
+            for row in rows where pages?.contains(row.page) ?? true {
+                try Task.checkCancellation()
+                let entry=Evidence(book:book,page:row.page,quote:row.text,scanned:row.scanned,offset:row.start,origin:row.origin)
+                if TrialGlossary.allowed(entry) { scoped.append(entry) }
+            }
+            let glossary=try TrialGlossary(frame:frame,rows:scoped)
+            if (frame.unambiguous || frame.intervention.contains(" and ") || frame.hasLabeledRegimens ||
+                frame.hasPairedEndpoints || frame.hasEncodedHours),
+               !TrialMeasurement.unsafeScale(question) {
+                let sentences=try ContextSearch.trialSentences(rows,book:book,pages:pages)
+                if let review=try StudyScope.review(frame,sentences:sentences) {
+                    context.studyReviews.append(review)
+                }
+                context.opposingOnsets+=try TrialCohort.opposingOnsets(frame,sentences)
+                let paths=try TrialCohort.paths(frame,sentences:sentences,glossary:glossary)
+                context.cohorts+=paths
+                if paths.isEmpty {
+                    let review=try TrialCohort.contextual(frame,sentences:sentences,glossary:glossary)
+                        ?? TrialCohort.entityContext(frame,sentences:sentences,glossary:glossary)
+                        ?? TrialCohort.scopedContrast(frame,sentences:sentences,glossary:glossary,
+                                                      citations:ContextSearch.figureBoundaries(scoped))
+                        ?? TrialCohort.treatmentContext(frame,sentences:sentences)
+                    if let review { context.cohorts.append(review) }
+                }
+            }
+            guard let glossary else { continue }
+            context.glossaries[book]=glossary
+            var exact=[Evidence](),review=[Evidence]()
+            for entry in scoped {
+                try Task.checkCancellation()
+                guard glossary.expand(entry.quote,in:entry) != nil,
+                      !pool.contains(where:{ $0.book==book && $0.page==entry.page && $0.quote==entry.quote }) else { continue }
+                let hits=frame.observations(entry.quote,source:entry,glossary:glossary).filter { !$0.definitions.isEmpty }
+                if hits.contains(where:{ $0.direction != nil }) { exact.append(entry) }
+                else if !hits.isEmpty && review.count<4 { review.append(entry) }
+            }
+            context.results+=exact+review
+        }
+        // Keep retrieval order and the original review pool intact. Only
+        // add previously missing, independently explicit comparisons.
+        for path in context.cohorts where path.direct != nil {
+            let result=path.result
+            guard !(pool+context.results).contains(where:{
+                $0.book==result.book && $0.page==result.page && $0.quote.contains(result.quote)
+            }) else { continue }
+            context.results.append(result)
+        }
+        return context
+    }
+
+    func evidenceWindows(_ query:String,for seeds:[Evidence],within ids:Set<UUID>,pages:Range<Int>?,
+                         supplements:[Evidence]) async throws -> [Evidence] {
+        guard ResearchFacet.isPolar(query) else { return [] }
+        var books=[UUID]()
+        for seed in seeds where ids.contains(seed.book) && !books.contains(seed.book) {
+            books.append(seed.book)
+            if books.count==3 { break }
+        }
+        if books.isEmpty && ids.count==1 { books=Array(ids) }
+        let terms=Finding.keywords(query)
+        var scoped=[(UUID,[Passage])]()
+        for book in books {
+            guard let rows=data[book],let index=passageTerms[book],index.count==rows.count else { continue }
+            // Bound sentence analysis on long books without limiting it to
+            // the pages already returned by the primary ranker.
+            var matches=[Int:Set<String>]()
+            for (i,row) in rows.enumerated() where pages?.contains(row.page) ?? true {
+                try Task.checkCancellation()
+                let overlap=terms.intersection(index[i])
+                if !overlap.isEmpty { matches[row.page,default:[]].formUnion(overlap) }
+            }
+            let ranked=matches.sorted { a,b in
+                a.value.count==b.value.count ? a.key<b.key : a.value.count>b.value.count
+            }
+            var selected=Set(ranked.prefix(32).map(\.key))
+            selected.formUnion(seeds.filter { $0.book==book }.map(\.page))
+            selected.formUnion(supplements.filter { $0.book==book }.map(\.page))
+            scoped.append((book,rows.filter { selected.contains($0.page) }))
+        }
+        return try await ContextSearch.candidates(query,rows:scoped,pages:pages,supplements:supplements)
+    }
+
+    // Keep the lexical and semantic rankings intact. Counterevidence is
+    // appended, never substituted for an existing supporting passage.
+    func supplements(_ query:String, facet:ResearchFacet, primary:[Evidence], rows:[(UUID,[Passage])],
+                     pages:Range<Int>? = nil) async throws -> [Evidence] {
+        let prior=try facet.supplements(query,primary:primary,rows:rows,pages:pages)
+        guard facet == .polar else { return prior }
+        let existing=primary+prior
+        var seen=Set(existing.map(\.quote))
+        let concepts=PolarEvidence.searchTerms(query)
+        let counter=PolarEvidence.CounterSearch(query)
+        let vector=encode(query)
+        var options:[(match:Int,cosine:Float,evidence:Evidence)]=[]
+        var alternatives:[(weight:Int,evidence:Evidence)]=[]
+        for (book,passages) in rows {
+            for row in passages {
+                try Task.checkCancellation()
+                guard pages?.contains(row.page) ?? true, row.origin?.section != "References",
+                      !row.text.isEmpty,
+                      !existing.contains(where:{ $0.book==book && $0.page==row.page && $0.quote.contains(row.text) }),
+                      seen.insert(row.text).inserted else { continue }
+                let overlap=concepts.intersection(PolarEvidence.searchTerms(row.text)).count
+                let score=similarity(vector,row.vector.isEmpty && !vector.isEmpty ? encode(row.text) : row.vector)
+                let evidence=Evidence(book:book,page:row.page,quote:row.text,scanned:row.scanned,offset:row.start,origin:row.origin)
+                if score>0 || overlap>0 { options.append((overlap,score,evidence)) }
+                if let weight=counter.weight(row.text) { alternatives.append((weight,evidence)) }
+            }
+        }
+        // Keep independent shortlists so a passage with no shared vocabulary
+        // can still reach the bundled cross-encoder. Never rewrite a quote.
+        let dense=options.filter { $0.cosine>0 }.sorted { $0.cosine>$1.cosine }.prefix(8)
+        let reserved=Set(dense.map(\.evidence.quote))
+        let sparse=options.filter { $0.match>0 && !reserved.contains($0.evidence.quote) }.sorted {
+            $0.match==$1.match ? $0.cosine>$1.cosine : $0.match>$1.match
+        }.prefix(16-dense.count)
+        let pool=dense.map(\.evidence)+sparse.map(\.evidence)
+        let ranked=try await CrossEncoder.shared.rank(query,pool)
+        let original=prior+ranked.prefix(3)
+        let included=Set(original.map(\.quote))
+        let extra=alternatives.filter { !included.contains($0.evidence.quote) }
+            .sorted { $0.weight>$1.weight }.prefix(3)
+        return original+extra.map(\.evidence)
     }
 
     func companions(_ query: String, for seeds: [Evidence], pages: Range<Int>?) -> [Evidence] {

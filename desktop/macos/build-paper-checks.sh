@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p .build/930
-core=(PageLayout.swift PaperLayout.swift BM25.swift Verification.swift Citations.swift Workspace.swift Models.swift Knowledge.swift
+core=(PageLayout.swift PaperLayout.swift BM25.swift Verification.swift StudyScope.swift Citations.swift Workspace.swift Models.swift Knowledge.swift
       Integrity.swift Academic.swift Ranking.swift Maintenance.swift GraphTools.swift Extraction.swift Discussion.swift Lab.swift
       Project.swift Intelligence.swift Review.swift Local.swift Audiobook.swift
       Narration.swift Research.swift Visualization.swift PaperTools.swift)

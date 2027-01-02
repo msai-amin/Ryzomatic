@@ -185,7 +185,7 @@ struct ResearchLab: View {
                             Label(run.steps[i], systemImage: i < run.findings.count ? "checkmark.circle.fill" : "circle").font(.headline)
                             if i < run.findings.count {
                                 let finding = run.findings[i]
-                                Text(finding.sources.isEmpty ? "Insufficient evidence." : finding.answer).textSelection(.enabled)
+                                Text(finding.sources.isEmpty ? "Insufficient evidence." : finding.displayedAnswer).textSelection(.enabled)
                                 ForEach(finding.sources, id: \.self) { evidence($0) }
                             }
                             Divider()

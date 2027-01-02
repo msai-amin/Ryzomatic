@@ -25,16 +25,16 @@ enum Integrity {
         }
         return units
     }
+    static func stats(_ line: String) -> Set<String> {
+        Set(line.lowercased().matches(of: #/(?:(?:\b(?:n|p|r|or|rr|hr|sd|ci)\s*[=<>≤≥]\s*)?[−+-]?(?:\d+(?:[.,]\d+)?|\.\d+)(?:\s*(?:%|percent\b|mg\b|kg\b|g\b|ml\b|mm\b|cm\b|km\b|ms\b|hours?\b|days?\b|years?\b|participants?\b|patients?\b|students?\b|subjects?\b))?)/#)
+            .map { String($0.output).filter { !$0.isWhitespace } })
+    }
     static func issues(_ claim: String, _ source: String) -> [String] {
         var flags: [String] = []
         func plain(_ s: String) -> String { s.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
         let evidence = plain(source)
         for match in claim.matches(of: #/["“]([^"”]+)["”]/#) {
             if !evidence.contains(plain(String(match.1))) { flags.append("Quotation not found verbatim") }
-        }
-        func stats(_ line: String) -> Set<String> {
-            Set(line.lowercased().matches(of: #/(?:(?:\b(?:n|p|r|or|rr|hr|sd|ci)\s*[=<>≤≥]\s*)?[−+-]?(?:\d+(?:[.,]\d+)?|\.\d+)(?:\s*(?:%|percent\b|mg\b|kg\b|g\b|ml\b|mm\b|cm\b|km\b|ms\b|hours?\b|days?\b|years?\b|participants?\b|patients?\b|students?\b|subjects?\b))?)/#)
-                .map { String($0.output).filter { !$0.isWhitespace } })
         }
         let missing = stats(claim).subtracting(stats(source))
         if !missing.isEmpty { flags.append("Unmatched numbers or units: " + missing.sorted().joined(separator: ", ")) }

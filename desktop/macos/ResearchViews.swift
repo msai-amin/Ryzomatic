@@ -2,6 +2,7 @@ import SwiftUI
 import PDFKit
 
 enum DeskCommand: String, CaseIterable {
+    case writer = "Writer"
     case paper = "PDF Studio · Evidence, chapters, comparison and export"
     case visualize = "Visualize · Formulas, Manim and word frequencies"
     case lab = "Research Lab · Agent, deep reading, audio and memory"
@@ -12,6 +13,28 @@ enum DeskCommand: String, CaseIterable {
     case ask = "Ask sources", search = "Search library", graph = "Knowledge graph"
     case marks = "Annotations", notes = "Document notes", listening = "Listening bookmarks"
     case reading = "Toggle accessible reading", add = "Import documents"
+
+    var name: String { rawValue.components(separatedBy:" · ").first ?? rawValue }
+    var icon: String {
+        switch self {
+        case .writer: "square.and.pencil"
+        case .paper: "doc.text.magnifyingglass"
+        case .visualize: "function"
+        case .lab: "books.vertical"
+        case .projects: "folder.badge.plus"
+        case .reviews: "text.book.closed"
+        case .models: "cpu"
+        case .references: "text.quote"
+        case .ask: "bubble.left.and.bubble.right"
+        case .search: "magnifyingglass"
+        case .graph: "point.3.connected.trianglepath.dotted"
+        case .marks: "highlighter"
+        case .notes: "note.text"
+        case .listening: "headphones"
+        case .reading: "textformat.size"
+        case .add: "plus.circle"
+        }
+    }
 }
 
 struct JumpPalette: View {
@@ -31,9 +54,9 @@ struct JumpPalette: View {
     }
     private var entries: [Entry] {
         var result = DeskCommand.allCases.filter {
-            $0 == .references ? Offline.available : (!books.isEmpty || $0 == .add || $0 == .models || $0 == .paper)
+            $0 == .references ? Offline.available : (!books.isEmpty || [.writer,.add,.models,.paper].contains($0))
         }.map { command in
-            Entry(id: command.rawValue, title: command.rawValue, icon: "command") { run(command) }
+            Entry(id: command.rawValue, title: command.rawValue, icon: command.icon) { run(command) }
         }
         result += shelves.map { item in
             Entry(id: item.id.uuidString, title: item.title, icon: "folder") { browse(item) }
@@ -202,7 +225,7 @@ struct FindingsView: View {
                         HStack {
                             Text(finding.scope).lineLimit(1).font(.caption.bold()).foregroundStyle(.tint)
                             Spacer()
-                            Button { speak(finding.answer) } label: { Image(systemName: "speaker.wave.2") }.help("Read answer")
+                            Button { speak(finding.displayedAnswer) } label: { Image(systemName: "speaker.wave.2") }.help("Read answer")
                             Button { remove(finding.id) } label: { Image(systemName: "trash") }.help("Remove answer")
                         }.buttonStyle(.borderless)
                         Text(finding.question).font(.headline).textSelection(.enabled)
@@ -214,6 +237,48 @@ struct FindingsView: View {
                                     Text(category + " · " + check.reason)
                                         .font(.callout).foregroundStyle(check.accepted ? Color.secondary : .orange)
                                         .textSelection(.enabled)
+                                    if let supporting=check.corroboratingSources {
+                                        ForEach(supporting.indices,id: \.self) { n in
+                                            let source=supporting[n]
+                                            let title=books.first { $0.id==source.book }?.title ?? "Unavailable"
+                                            Button("Also supported by \(title) · p. \(source.page+1)") { jump(source) }
+                                                .buttonStyle(.link)
+                                        }
+                                    }
+                                    if let links=check.comparisonLinks {
+                                        ForEach(links.indices,id:\.self) { n in
+                                            let link=links[n]
+                                            let title=books.first { $0.id==link.result.book }?.title ?? "Unavailable"
+                                            DisclosureGroup("\(check.comparison == nil ? "Review" : "Evidence"): \(title) · p. \(link.result.page+1)") {
+                                                Button("Result · p. \(link.result.page+1)") { jump(link.result) }
+                                                ForEach(link.definitions.indices,id:\.self) { j in
+                                                    let source=link.definitions[j]
+                                                    Button("Definition · p. \(source.page+1)") { jump(source) }
+                                                }
+                                            }.buttonStyle(.link)
+                                        }
+                                    }
+                                    ForEach([check.reconstruction,check.cohort,check.statistics,check.studyScope].compactMap { $0 },id:\.kind) { record in
+                                        let label=record.kind == check.studyScope?.kind ? "Study scope" :
+                                            record.kind == .statistics ? "Reported estimates" :
+                                            record.kind == .cohort || record.kind == .collective ? "Study comparison" : "Evidence for review"
+                                        DisclosureGroup("\(label): \(record.endpoint)") {
+                                            VStack(alignment:.leading,spacing:6) {
+                                                Text(record.kind.limitation).foregroundStyle(.secondary)
+                                                ForEach(record.fields.indices,id:\.self) { j in
+                                                    let field=record.fields[j]
+                                                    Text("\(field.label): \(field.value)").textSelection(.enabled)
+                                                }
+                                                ForEach(record.anchors.indices,id:\.self) { j in
+                                                    let anchor=record.anchors[j]
+                                                    let title=books.first { $0.id==anchor.source.book }?.title ?? "Unavailable"
+                                                    Button("\(anchor.role): \(title) · p. \(anchor.source.page+1)") {
+                                                        jump(anchor.source)
+                                                    }.buttonStyle(.link)
+                                                }
+                                            }
+                                        }
+                                    }
                                     if let review = check.reviewSources {
                                         ForEach(review.indices, id: \.self) { n in
                                             let passage = review[n]
@@ -225,7 +290,7 @@ struct FindingsView: View {
                                 }
                             }
                         }
-                        Text(finding.answer).lineSpacing(3).textSelection(.enabled)
+                        Text(finding.displayedAnswer).lineSpacing(3).textSelection(.enabled)
                         if let checks = finding.checks, checks.contains(where: { $0.accepted }) {
                             DisclosureGroup("Extended evidence") {
                                 ForEach(Array(finding.sources.enumerated()), id: \.offset) { n, source in
@@ -270,6 +335,7 @@ struct FindingsView: View {
 struct ReferencePane: View {
     let title: String
     let document: PDFDocument
+    let citation: (Int) -> String
     let close: () -> Void
     @State private var pdf = PDFView()
     var body: some View {
@@ -282,7 +348,10 @@ struct ReferencePane: View {
                 Button(action: close) { Image(systemName: "xmark") }.help("Close comparison")
             }.buttonStyle(.borderless).padding(12)
             Divider()
-            Pages(view: pdf).onAppear { pdf.document = document }
+            Pages(view:pdf) { menu,target in
+                menu.citations(target,marker:citation(target.index))
+                menu.command("Close Comparison","xmark",action:close)
+            }.onAppear { pdf.document = document }
         }.frame(minWidth: 260)
     }
 }
