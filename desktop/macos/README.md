@@ -1,8 +1,9 @@
-# Ryzomatic for macOS 0.9.3.3 Research Accuracy
+# Ryzomatic for macOS 0.10.0 Apple-first (build 28)
 
 Local-first companion to the web reader, built with SwiftUI, PDFKit and
-AVSpeechSynthesizer. Requires macOS 14+ and Apple Command Line Tools to build.
-No web server, Supabase account, cloud API key or npm install is needed.
+AVSpeechSynthesizer. Building requires macOS 14+, Apple Command Line Tools,
+Node.js and npm. The first build installs locked dependencies under Writer.
+The packaged editor needs no npm, web server, cloud API key or network.
 
 From the repository root:
 
@@ -11,6 +12,58 @@ From the repository root:
 
 The app is ad-hoc signed for the build machine, not notarized for distribution.
 Quit the app before replacing an installed copy.
+
+## Desktop AI
+
+Use **Settings and maintenance > Device > AI provider** or the Ask picker.
+The choice covers passage chat, library answers, Research Lab, project
+assistants, Writer, and review drafting. A new profile uses the macOS system
+voice; existing voice choices, Kokoro and Piper remain available.
+
+- **Automatic (Apple first)** uses the on-device Foundation Models framework
+  on macOS 26+ when available. The offline editions select their own bundled
+  engine if the system model is unavailable. Refresh after enabling Apple
+  Intelligence. A failed generation is never retried on another provider.
+- **Apple Intelligence** explicitly requires Apple's on-device model.
+  Its initial download and language availability are managed by macOS.
+  Build with the macOS 26.4 or newer SDK to include token budgeting.
+- **Bundled models + GGUF** runs the offline server on demand. Select a model
+  in Ask or use Command-Shift-M to import a trusted single-file GGUF. Standard
+  includes Llama 3.2 1B; Pro adds Qwen 3 8B. Both are retained.
+- **My models (local Ollama)** uses an independently managed local server.
+  Set its loopback port in Device (default 11434), then select a model in Ask.
+  Cloud-tagged models are filtered. Use a trusted server; Ryzomatic cannot
+  control how a third-party process handles its inputs.
+
+The small development app has neither bundled models nor the offline research
+assets. In the full editions, indexing, ranking, OCR and strict verification
+are independent of the generator. Without an available Apple or BYO model,
+strict answers can still use the verifier without a proposed span. Replaying
+a recorded model requires a versioned local model; Apple provides no digest.
+See [the initial controls](ACCEPTANCE-APPLE.md) and
+[real-paper results and build 28 DMG checks](ACCEPTANCE-BUILD28.md).
+
+## Writer
+
+Open **Writer** (Option-Command-W) or **Projects > Write**. Use **File**
+for templates, DOCX import, snapshots and export. The expanded Insert ribbon
+includes captions and cross-references. **References** imports the local
+Zotero library. Reimport older references to link verified item URIs.
+Items marked **Zotero** insert structured Zotero ADDIN fields; other items
+insert ordinary Word references. Use **Insert Zotero bibliography** for the
+linked citations and **Refresh Zotero fields** with the local API enabled.
+External and complex plugin-managed records should be refreshed in Word.
+Passage revisions appear as tracked edits. The equation control accepts
+linear math and supported LaTeX, including aligned equations and matrices.
+Use **Strict audit** to review claims against indexed sources.
+
+For proofreading, Llama 3.2 1B passed the RC2 regression in both editions.
+Qwen 3 8B preserved the formatting but missed the subject-verb correction.
+Microsoft Word and the desktop Zotero plugin still require live testing.
+
+This is an isolated test build. Back up the library and quit other editions
+before testing. Keep originals of imported files; the project limit is 24 MiB
+per DOCX. See [Writer acceptance and packaging](ACCEPTANCE-0.10.0.md).
 
 ## Strict Academic Mode 3.0 preview
 
@@ -193,8 +246,7 @@ or insufficient confidence. Inspect the chart in Ask and verify the original
 page. Scores estimate span accuracy, not truth. These checks are English-only
 heuristics and can reject correct text. Pro uses a larger DeBERTa reader.
 
-Built-in AI starts on demand when typing in Ask, opening a research workspace
-or using Model Manager. Start Ollama in Ask can also initialize it explicitly.
+When the bundled provider is selected, its server starts on demand.
 An interrupted first cache copy is retried on the next start. Run the local
 release gate with `python3 release922.py` after collecting the test artifacts;
 the gate reports failures separately from creation of test disk images.
@@ -282,11 +334,10 @@ before switching versions; older versions may discard new project data.
 Move any existing image aside first. See Offline.txt for notices. This is for
 local use, not a notarized public release.
 
-The offline edition starts its own loopback server with cloud disabled. It
+The bundled provider starts its own loopback server with cloud disabled. It
 copies the bundled model to ~/Library/Application Support/Ryzomatic/Server
-on first launch to keep metadata writes outside the app. Allow about 4 GiB
-for Standard or 15 GiB for Pro, excluding the DMG. Select External Ollama
-for an independently running server on port 11434. Piper uses the included
+on first use to keep metadata writes outside the app. Allow about 4 GiB
+for Standard or 15 GiB for Pro, excluding the DMG. Piper uses the included
 Python interpreter and Lessac voice. The separate setup steps below are for
 the standard edition.
 
@@ -446,7 +497,7 @@ Open Command-Shift-J or use the command palette. Both packages include
 All-MiniLM 22M for local evidence reranking. The builder caches pinned model
 files in .build/minilm, checks digests, and ships the license. The private
 Ollama server installs the extra blobs before publishing the model manifest
-on upgrade. External Ollama mode retains native search without MiniLM.
+on upgrade. Apple and BYO use the offline cross-encoder for reranking.
 
 - Agent: create a plan from a question. Compound questions can split into
   separate retrieval steps. The plan checks alternative explanations and
