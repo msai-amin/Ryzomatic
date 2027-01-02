@@ -128,7 +128,27 @@ final class OwnedWorkers: @unchecked Sendable {
 
 enum Offline {
     static let root = Bundle.main.resourceURL!.appendingPathComponent("Offline")
-    static var pro: Bool { FileManager.default.fileExists(atPath: root.appendingPathComponent("Qwen3-License.txt").path) }
+    static var pro: Bool {
+        Bundle.main.bundleIdentifier == "net.ryzomatic.reader.pro" ||
+            FileManager.default.fileExists(atPath: root.appendingPathComponent("ResearchPro").path) ||
+            FileManager.default.fileExists(atPath: root.appendingPathComponent("Qwen3-License.txt").path)
+    }
+    static var includesModels: Bool {
+        FileManager.default.fileExists(atPath: root.appendingPathComponent("models/manifests").path)
+    }
+    static var hasPrivateModels: Bool {
+        if includesModels { return true }
+        // The cache belongs to the user, including imports made with previous builds.
+        let base = cache(home).appendingPathComponent("manifests")
+        guard let files = FileManager.default.enumerator(at:base,includingPropertiesForKeys:[.isRegularFileKey],
+                                                       options:[.skipsHiddenFiles]) else { return false }
+        for case let file as URL in files {
+            guard (try? file.resourceValues(forKeys:[.isRegularFileKey]))?.isRegularFile == true else { continue }
+            let name = file.deletingLastPathComponent().lastPathComponent + ":" + file.lastPathComponent
+            if Ollama.Model(name:name,remote_model:nil,remote_host:nil).chatModel { return true }
+        }
+        return false
+    }
     static let server = root.appendingPathComponent("Ollama/ollama")
     static var available: Bool { FileManager.default.isExecutableFile(atPath: server.path) }
     static let port: Int = {
@@ -158,6 +178,10 @@ enum Offline {
         let models = cache(home)
         try await Task.detached(priority: .userInitiated) {
             let fm = FileManager.default
+            if !includesModels {
+                try fm.createDirectory(at: models, withIntermediateDirectories: true)
+                return
+            }
             // Publish the MiniLM manifest only after all its blobs exist on upgrade.
             if fm.fileExists(atPath: models.path) {
                 let base = root.appendingPathComponent("models")
@@ -201,6 +225,15 @@ enum Offline {
     }
 }
 
+// A generation provider does not own the index, evidence ranking or verifier.
+// Command-line evaluations that supply no provider keep their original engine.
+enum ResponseShape: Sendable { case text, cited, review }
+protocol OnDeviceGenerator: Sendable {
+    var name: String { get }
+    var unavailable: String? { get }
+    func respond(to request: Ollama.Request, shape: ResponseShape) async throws -> String
+}
+
 final class Ollama: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     struct Model: Decodable, Identifiable {
         struct Details: Decodable {
@@ -219,6 +252,11 @@ final class Ollama: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         var details: Details?
         var local: Bool {
             remote_model == nil && remote_host == nil && !name.lowercased().contains("cloud")
+        }
+        var chatModel: Bool {
+            let id = name.lowercased()
+            return local && !id.isEmpty && !id.contains("embed") && !id.contains("rerank")
+                && !id.hasPrefix("all-minilm:") && details?.family != "bert"
         }
     }
     struct Tags: Decodable { let models: [Model] }
@@ -239,12 +277,23 @@ final class Ollama: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     }
     private let base: URL
     let bundled: Bool
+    let studio: Bool
     let tuning: ModelProfile?
-    init(bundled: Bool = false, tuning: ModelProfile? = nil) {
+    let native: (any OnDeviceGenerator)?
+    let researchAssets: Bool
+    init(bundled: Bool = false, tuning: ModelProfile? = nil, native: (any OnDeviceGenerator)? = nil,
+         researchAssets: Bool? = nil, localPort: Int = 11434, studio: Bool = false) {
         self.bundled = bundled
-        self.tuning = tuning
-        base = URL(string: "http://127.0.0.1:\(bundled ? Offline.port : 11434)/api/")!
+        self.studio = studio
+        self.native = native
+        self.researchAssets = researchAssets ?? bundled
+        self.tuning = native == nil ? tuning : nil
+        let port = (1024...65535).contains(localPort) ? localPort : (studio ? 1234 : 11434)
+        base = URL(string: "http://127.0.0.1:\(bundled ? Offline.port : port)/")!
         super.init()
+    }
+    func withProfile(_ profile: ModelProfile?) -> Ollama {
+        Ollama(bundled:bundled,tuning:profile,native:native,researchAssets:researchAssets,localPort:base.port ?? 11434,studio:studio)
     }
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
@@ -252,14 +301,18 @@ final class Ollama: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         completionHandler(nil)
     }
     func send(_ path: String, body: Data? = nil, method: String = "POST") async throws -> Data {
-        var req = URLRequest(url: base.appendingPathComponent(path))
+        guard native == nil else { throw LocalError("Select a local Ollama provider to use this operation.") }
+        var req = URLRequest(url: base.appendingPathComponent(studio ? path : "api/"+path))
         req.timeoutInterval = body == nil ? 4 : 240
         if let body {
             req.httpMethod = method
             req.httpBody = body
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
-        let session = URLSession(configuration: .ephemeral)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.connectionProxyDictionary = [:]
+        configuration.urlCache = nil
+        let session = URLSession(configuration: configuration)
         defer { session.finishTasksAndInvalidate() }
         let (data, response) = try await session.data(for: req, delegate: self)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
@@ -271,6 +324,22 @@ final class Ollama: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     func models() async throws -> [String] {
         try await inventory().map(\.name)
     }
+    func complete(_ request: Request, shape: ResponseShape = .text) async throws -> String {
+        try Task.checkCancellation()
+        let text: String
+        if let native {
+            guard request.model == native.name else { throw LocalError("The selected provider has changed. Retry the request.") }
+            if let reason = native.unavailable { throw LocalError(reason) }
+            text = try await native.respond(to: request, shape: shape)
+        } else if studio {
+            text = try await studioCompletion(request,shape:shape)
+        } else {
+            let bytes = try await send("chat", body: JSONEncoder().encode(request))
+            text = try JSONDecoder().decode(Answer.self, from: bytes).message.content
+        }
+        try Task.checkCancellation()
+        return text
+    }
     func ask(model: String, history: [Turn], source: String, question: String) async throws -> String {
         guard !Self.strict else { throw LocalError("Strict Academic Mode requires a linked source.") }
         guard try await models().contains(model) else { throw LocalError("Select an installed local model.") }
@@ -280,9 +349,7 @@ final class Ollama: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         var request = Request(model: model, messages: [system] + recent + [prompt])
         if model == "llama3.2:1b" { request.options["temperature"] = 0 }
         tuning?.apply(to: &request)
-        let body = try JSONEncoder().encode(request)
-        let data = try await send("chat", body: body)
-        let result = try JSONDecoder().decode(Answer.self, from: data).message.content
+        let result = try await complete(request)
         guard !result.isEmpty else { throw LocalError("No answer returned. Try a shorter passage or another model.") }
         return result
     }

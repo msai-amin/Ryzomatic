@@ -13,8 +13,8 @@ struct ModelProfile: Codable, Equatable, Sendable {
         request.options = options
         request.keep_alive = "\(minutes)m"
     }
-    static func key(_ name: String, bundled: Bool) -> String {
-        (bundled ? "offline:" : "external:") + name
+    static func key(_ name: String, bundled: Bool, studio: Bool = false) -> String {
+        (bundled ? "offline:" : studio ? "studio:" : "external:") + name
     }
     static func decode(_ data: Data) -> [String:ModelProfile] {
         (try? JSONDecoder().decode([String:ModelProfile].self, from: data)) ?? [:]
@@ -37,10 +37,23 @@ enum Hardware {
 
 extension Ollama {
     func inventory(running: Bool = false) async throws -> [Model] {
-        let data = try await send(running ? "ps" : "tags")
-        return try JSONDecoder().decode(Tags.self, from: data).models.filter { $0.local && $0.name != Self.embedder }.sorted { $0.name < $1.name }
+        if let native {
+            if let reason = native.unavailable { throw LocalError(reason) }
+            return running ? [] : [Model(name:native.name,remote_model:nil,remote_host:nil)]
+        }
+        let items: [Model]
+        if studio {
+            let data = try await send("api/v1/models")
+            items = try JSONDecoder().decode(StudioInventory.self,from:data).models.compactMap { $0.chat(running) }
+        } else {
+            let data = try await send(running ? "ps" : "tags")
+            items = try JSONDecoder().decode(Tags.self, from: data).models
+        }
+        var seen = Set<String>()
+        return items.filter { $0.chatModel && seen.insert($0.name).inserted }.sorted { $0.name < $1.name }
     }
     func maxContext(_ model: String) async throws -> Int? {
+        if studio { return try await inventory().first { $0.name == model }?.context_length }
         let data = try await send("show", body: JSONEncoder().encode(["model": model]))
         let object = try JSONSerialization.jsonObject(with: data) as? [String:Any]
         let metadata = object?["model_info"] as? [String:Any]
@@ -109,5 +122,52 @@ extension Ollama {
             throw LocalError("GGUF import failed. " + String(detail.suffix(220)))
         }
         return name
+    }
+}
+
+// LM Studio's native inventory distinguishes local language models from embeddings.
+// Use its chat-compatible endpoint for generation, never an arbitrary returned URL.
+private struct StudioInventory: Decodable {
+    struct Item: Decodable {
+        struct Instance: Decodable { let id: String }
+        let key, type: String
+        let format, remote_model, remote_host: String?
+        let size_bytes: Int64?
+        let max_context_length: Int?
+        let loaded_instances: [Instance]?
+        func chat(_ running: Bool) -> Ollama.Model? {
+            guard type == "llm", format == "gguf" || format == "mlx",
+                  !running || loaded_instances?.isEmpty == false else { return nil }
+            return Ollama.Model(name:key,remote_model:remote_model,remote_host:remote_host,
+                                size:size_bytes,context_length:max_context_length)
+        }
+    }
+    let models: [Item]
+}
+
+extension Ollama {
+    func studioCompletion(_ request: Request, shape: ResponseShape) async throws -> String {
+        guard try await models().contains(request.model) else { throw LocalError("LM Studio model unavailable.") }
+        var payload: [String:Any] = [
+            "model":request.model, "stream":false,
+            "messages":request.messages.map { ["role":$0.role,"content":$0.content] },
+            "max_tokens":Int(request.options["num_predict"] ?? 1024)
+        ]
+        for option in ["temperature","top_p"] { payload[option] = request.options[option] }
+        if request.format == "json" {
+            var fields: [String:Any]
+            switch shape {
+            case .text: fields = ["text":["type":"string"]]
+            case .review: fields = ["paragraph":["type":"string"]]
+            case .cited: fields = ["answer":["type":"string"], "sources":["type":"array","items":["type":"integer"]]]
+            }
+            let schema: [String:Any] = ["type":"object","properties":fields,"required":fields.keys.sorted(),"additionalProperties":false]
+            payload["response_format"] = ["type":"json_schema","json_schema":["name":"result","strict":true,"schema":schema]]
+        }
+        struct Completion: Decodable { let choices: [Answer] }
+        let bytes = try await send("v1/chat/completions",body:JSONSerialization.data(withJSONObject:payload))
+        let choices = try JSONDecoder().decode(Completion.self,from:bytes).choices
+        guard let text = choices.first?.message.content, !text.isEmpty else { throw LocalError("LM Studio returned no answer.") }
+        return text
     }
 }

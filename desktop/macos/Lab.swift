@@ -52,7 +52,7 @@ struct Lab: Codable, Equatable {
             }
             let ranked = final ? try await client.rerank(task, pool: pool) : pool
             let strict = Ollama.strict
-            let digest = try await client.inventory().first { $0.name == model }?.digest
+            let digest = strict && model.isEmpty ? nil : try await client.inventory().first { $0.name == model }?.digest
             let result = try await client.grounded(model: model, question: task, scope: "Research Lab", candidates: ranked)
             try Task.checkCancellation()
             let options = strict ? Ollama.extractOptions : client.tuning?.options ?? ["temperature":0, "num_predict":600]
@@ -66,10 +66,13 @@ struct Lab: Codable, Equatable {
             let installed = try await client.inventory()
             for t in traces {
                 try Task.checkCancellation()
+                if client.native != nil {
+                    throw LocalError("Exact replay requires a versioned local model. Apple does not expose a model digest.")
+                }
                 guard t.strict == Ollama.strict, let m = installed.first(where: { $0.name == t.model }), m.digest == t.digest else {
                     throw LocalError("Replay requires the recorded model version and strict mode setting.")
                 }
-                let session = Ollama(bundled: client.bundled, tuning: t.profile)
+                let session = client.withProfile(t.profile)
                 let answer = try await session.grounded(model: t.model, question: t.query, scope: "Replay", candidates: t.candidates)
                 copy.findings.append(answer)
             }
@@ -79,7 +82,7 @@ struct Lab: Codable, Equatable {
             var rows = ["# " + question, "\(findings.count)/\(steps.count) steps · AI draft, verify interpretations"]
             for finding in findings {
                 rows.append("## " + finding.question)
-                rows.append(finding.sources.isEmpty ? "Insufficient evidence." : finding.answer)
+                rows.append(finding.sources.isEmpty ? "Insufficient evidence." : finding.displayedAnswer)
                 for e in finding.sources {
                     let name = books.first { $0.id == e.book }?.title ?? "Missing document"
                     rows.append("**\(name), p. \(e.page+1)**\n\n> " + e.quote.replacingOccurrences(of: "\n", with: "\n> "))
@@ -114,6 +117,9 @@ extension Ollama {
     static let embedder = "all-minilm:22m"
     private struct Vectors: Decodable { let embeddings: [[Float]] }
     func rerank(_ query: String, pool: [Evidence]) async throws -> [Evidence] {
+        if !pool.isEmpty, researchAssets, (!bundled || !Offline.includesModels) {
+            return Array(try await CrossEncoder.shared.rank(query,pool).prefix(6))
+        }
         guard !pool.isEmpty, bundled else { return pool }
         let texts = ([query] + pool.map(\.quote)).map { String($0.prefix(450)) }
         let payload = try JSONSerialization.data(withJSONObject: ["model": Self.embedder, "input": texts, "truncate": true])

@@ -20,13 +20,13 @@ struct ModelManager: View {
     private var choice: Ollama.Model? { inventory.first { $0.name == selected } }
     private var loaded: Ollama.Model? { running.first { $0.name == selected } }
     private var used: Int64 { running.reduce(0) { $0 + ($1.size ?? 0) } }
-    private func key(_ name: String) -> String { ModelProfile.key(name, bundled: client.bundled) }
+    private func key(_ name: String) -> String { ModelProfile.key(name, bundled: client.bundled, studio: client.studio) }
 
     var body: some View {
         VStack(spacing: 14) {
             HStack {
                 Label("Model manager", systemImage: "cpu").font(.title2.bold())
-                Text(client.bundled ? "Built-in server" : "External Ollama").foregroundStyle(.secondary)
+                Text(client.bundled ? "My GGUF library" : client.studio ? "LM Studio" : "External Ollama").foregroundStyle(.secondary)
                 Spacer()
                 Button { Task { await refresh() } } label: { Image(systemName: "arrow.clockwise") }.help("Refresh models")
                 if client.bundled {
@@ -52,11 +52,15 @@ struct ModelManager: View {
                             if active == model.name { Image(systemName: "checkmark.circle.fill").help("Active model") }
                         }.padding(.vertical, 6).tag(model.name)
                     }.listStyle(.bordered).disabled(!busy.isEmpty)
-                    Text("Model memory").font(.headline)
-                    ProgressView(value: min(Double(used) / Double(Hardware.ram), 1))
-                    Text("\(Hardware.bytes(used)) loaded · \(Hardware.bytes(Hardware.ram)) RAM")
-                        .font(.caption).foregroundStyle(.secondary)
-                    if !running.isEmpty {
+                    if client.studio {
+                        Text("\(running.count) loaded in LM Studio").foregroundStyle(.secondary)
+                    } else {
+                        Text("Model memory").font(.headline)
+                        ProgressView(value: min(Double(used) / Double(Hardware.ram), 1))
+                        Text("\(Hardware.bytes(used)) loaded · \(Hardware.bytes(Hardware.ram)) RAM")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if !running.isEmpty && !client.studio {
                         let gpu = running.reduce(Int64(0)) { $0 + ($1.size_vram ?? 0) }
                         Text("\(Hardware.bytes(gpu)) GPU allocation · \(running.count) loaded")
                             .font(.caption).foregroundStyle(.secondary)
@@ -78,7 +82,7 @@ struct ModelManager: View {
                 Spacer()
                 Button("Reset settings") { profile = ModelProfile() }.disabled(choice == nil || !busy.isEmpty)
                 Button("Apply and use", action: apply).buttonStyle(.borderedProminent)
-                    .disabled(choice == nil || !busy.isEmpty || profile.context > (maximum ?? Int.max))
+                    .disabled(choice == nil || !busy.isEmpty || (!client.studio && profile.context > (maximum ?? Int.max)))
             }
         }.padding(20).frame(width: 812, height: 550)
         .interactiveDismissDisabled(!busy.isEmpty)
@@ -128,8 +132,12 @@ struct ModelManager: View {
                 .foregroundStyle(.secondary).font(.callout)
             HStack {
                 if let loaded {
-                    Text("\(Hardware.bytes(loaded.size ?? 0)) resident").font(.callout)
-                    if let context = loaded.context_length { Text("\(context) ctx").font(.caption) }
+                    if client.studio {
+                        Text("Loaded in LM Studio").font(.callout)
+                    } else {
+                        Text("\(Hardware.bytes(loaded.size ?? 0)) resident").font(.callout)
+                        if let context = loaded.context_length { Text("\(context) ctx").font(.caption) }
+                    }
                 } else { Text("Not loaded").foregroundStyle(.secondary) }
                 Spacer()
                 if client.bundled {
@@ -142,13 +150,15 @@ struct ModelManager: View {
             }
             Divider()
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 14) {
-                GridRow {
-                    Text("Context")
-                    Picker("Context", selection: $profile.context) {
-                        ForEach([2048, 4096, 8192, 16384, 32768, 65536], id: \.self) { n in
-                            Text("\(n.formatted()) tokens").tag(n).disabled(n > (maximum ?? Int.max))
-                        }
-                    }.labelsHidden()
+                if !client.studio {
+                    GridRow {
+                        Text("Context")
+                        Picker("Context", selection: $profile.context) {
+                            ForEach([2048, 4096, 8192, 16384, 32768, 65536], id: \.self) { n in
+                                Text("\(n.formatted()) tokens").tag(n).disabled(n > (maximum ?? Int.max))
+                            }
+                        }.labelsHidden()
+                    }
                 }
                 GridRow {
                     Text("Max output")
@@ -164,16 +174,18 @@ struct ModelManager: View {
                     Slider(value: $profile.topP, in: 0.05...1, step: 0.05)
                     Text(profile.topP.formatted(.number.precision(.fractionLength(2)))).monospacedDigit()
                 }
-                GridRow {
-                    Text("Keep loaded")
-                    Picker("Keep loaded", selection: $profile.minutes) {
-                        Text("Unload after reply").tag(0)
-                        ForEach([5, 15, 30, 60], id: \.self) { Text("\($0) minutes").tag($0) }
-                    }.labelsHidden()
+                if !client.studio {
+                    GridRow {
+                        Text("Keep loaded")
+                        Picker("Keep loaded", selection: $profile.minutes) {
+                            Text("Unload after reply").tag(0)
+                            ForEach([5, 15, 30, 60], id: \.self) { Text("\($0) minutes").tag($0) }
+                        }.labelsHidden()
+                    }
                 }
             }.onChange(of: profile.context) { profile.limit = min(profile.limit, profile.context / 2) }
             Divider()
-            if profile.context > (maximum ?? Int.max) {
+            if !client.studio && profile.context > (maximum ?? Int.max) {
                 Text("Select a context within this model’s limit.").foregroundStyle(.orange)
             } else {
                 Label(Hardware.guidance(ram: Hardware.ram, size: item.size ?? 0, context: profile.context),
@@ -211,7 +223,7 @@ struct ModelManager: View {
                 if remove {
                     if !load { try await client.residency(selected, load: false, profile: profile) }
                     try await client.removeImport(selected)
-                    if active == selected { active = "llama3.2:1b" }
+                    if active == selected { active = "" }
                     var values = ModelProfile.decode(profiles)
                     values[key(selected)] = nil
                     profiles = try JSONEncoder().encode(values)

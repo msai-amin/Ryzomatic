@@ -1,15 +1,31 @@
 import SwiftUI
 
+struct ProviderPicker: View {
+    @Binding var selection: AIProvider
+    @Binding var appleIssue: String?
+    var body: some View {
+        Picker("AI provider",selection:$selection) {
+            ForEach(AIProvider.allCases.filter { $0 != .builtIn || Offline.available },id:\.self) { option in
+                Text(option.title).tag(option)
+            }
+        }.onChange(of:selection) { appleIssue = AppleGenerator().unavailable }
+    }
+}
+
 struct CareView: View {
     let library: Library
     let books: [Book]
     let desk: Workspace
-    @Binding var model: String
+    @Binding var preference: AIProvider
+    @Binding var appleIssue: String?
     @Binding var server: Process?
     let restart: () -> Void
     var finishSetup: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @AppStorage("onboard091") private var onboard = false
+    @AppStorage("ownOllamaPort") private var ownPort = 11434
+    @AppStorage("lmStudioPort") private var studioPort = 1234
+    @State private var portText = ""
     @AppStorage("strictAcademic") private var strict = false
     @AppStorage("strictAcademic30") private var strict30 = false
     @AppStorage("strictAcademic29") private var strict29 = false
@@ -29,9 +45,6 @@ struct CareView: View {
     @State private var tab = 0
     @State private var restore: URL?
     @State private var job: Task<Void,Never>?
-    private var recommended: String {
-        Offline.pro && ProcessInfo.processInfo.physicalMemory >= 16 * 1024 * 1024 * 1024 ? "qwen3:8b" : "llama3.2:1b"
-    }
     private func folder(_ start: URL? = nil) -> URL? {
         let picker = NSOpenPanel()
         picker.canChooseFiles = false
@@ -69,7 +82,7 @@ struct CareView: View {
                 return "\(count) bundled files verified. Model cache repaired."
             }
             let count = try Maintenance.verifyModels(root: Offline.root, cache: store, repair: false)
-            return "\(count) bundled files and model cache verified."
+            return Offline.includesModels ? "\(count) bundled files and model cache verified." : "\(count) offline files verified."
         }
     }
     var body: some View {
@@ -95,12 +108,32 @@ struct CareView: View {
                                 Text("3.0 Preview").tag(30)
                             }.pickerStyle(.segmented).disabled(!Offline.available)
                         }
-                        LabeledContent("Suggested model", value: recommended)
-                        Button("Use suggested model") { model = recommended; result = "Selected " + recommended }
+                        ProviderPicker(selection:$preference,appleIssue:$appleIssue)
+                        if preference == .local || preference == .studio {
+                            let port = preference == .studio ? $studioPort : $ownPort
+                            HStack {
+                                Text("127.0.0.1:")
+                                TextField("Port",text:$portText).frame(width:75)
+                                    .onAppear { portText=String(port.wrappedValue) }
+                                    .onChange(of:preference) { portText=String(port.wrappedValue) }
+                                Button("Apply") {
+                                    if let value=Int(portText), (1024...65535).contains(value) { port.wrappedValue=value }
+                                }.disabled(!(1024...65535).contains(Int(portText) ?? 0) || portText==String(port.wrappedValue))
+                            }
+                        }
+                        if preference == .automatic || preference == .apple {
+                            HStack {
+                                Text(appleIssue ?? "Apple Intelligence available on device")
+                                    .font(.callout).foregroundStyle(.secondary)
+                                Spacer()
+                                Button { appleIssue = AppleGenerator().unavailable } label: { Image(systemName:"arrow.clockwise") }
+                                    .help("Refresh Apple Intelligence availability")
+                            }
+                        }
                         Toggle("Reduce indexing load on battery saver or high heat", isOn: $lowImpact)
                         HStack {
                             Button("Verify offline files") { check(false) }
-                            Button("Repair model cache") { check(true) }
+                            if Offline.includesModels { Button("Repair model cache") { check(true) } }
                         }.disabled(!Offline.available)
                     }
                 } else if tab == 1 {

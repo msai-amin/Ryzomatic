@@ -137,6 +137,59 @@ struct Ryzomatic: App {
         .defaultSize(width: 1320, height: 830)
         .commands {
             SidebarCommands()
+            WorkspaceCommands()
+        }
+    }
+}
+
+private struct WorkspaceActions {
+    let hasBooks: Bool
+    let hasPage: Bool
+    let run: (DeskCommand) -> Void
+}
+private struct WorkspaceKey: FocusedValueKey {
+    typealias Value = WorkspaceActions
+}
+private extension FocusedValues {
+    var workspaceActions: WorkspaceActions? {
+        get { self[WorkspaceKey.self] }
+        set { self[WorkspaceKey.self] = newValue }
+    }
+}
+private struct WorkspaceCommands: Commands {
+    @FocusedValue(\.workspaceActions) private var actions
+    private func item(_ command:DeskCommand) -> some View {
+        let page = [.visualize,.notes,.marks,.listening,.reading,.ask].contains(command)
+        let library = [.search,.graph].contains(command)
+        return Button(command.name,systemImage:command.icon) { actions?.run(command) }
+            .disabled(actions == nil || (page && actions?.hasPage != true) || (library && actions?.hasBooks != true))
+    }
+    var body: some Commands {
+        CommandGroup(after:.newItem) {
+            item(.add).keyboardShortcut("o")
+            item(.writer).keyboardShortcut("w",modifiers:[.command,.option])
+        }
+        CommandMenu("Document") {
+            item(.paper).keyboardShortcut("p",modifiers:[.command,.shift,.option])
+            item(.visualize).keyboardShortcut("v",modifiers:[.command,.option])
+            Divider()
+            item(.ask)
+            item(.notes)
+            item(.marks)
+            Divider()
+            item(.listening)
+            item(.reading).keyboardShortcut("r",modifiers:[.command,.shift])
+        }
+        CommandMenu("Research") {
+            item(.search).keyboardShortcut("f",modifiers:[.command,.shift])
+            item(.graph)
+            Divider()
+            item(.projects).keyboardShortcut("p",modifiers:[.command,.shift])
+            item(.lab).keyboardShortcut("j",modifiers:[.command,.shift])
+            item(.reviews).keyboardShortcut("l",modifiers:[.command,.shift])
+            item(.references).keyboardShortcut("b",modifiers:[.command,.shift])
+            Divider()
+            item(.models).keyboardShortcut("m",modifiers:[.command,.shift])
         }
     }
 }
@@ -167,13 +220,20 @@ private struct VoiceChoice: Sendable {
 
 struct Pages: NSViewRepresentable {
     let view: PDFView
+    var customize:PageMenuController.Customize? = nil
+    func makeCoordinator() -> PageMenuController { PageMenuController() }
     func makeNSView(context: Context) -> PDFView {
+        context.coordinator.install(on:view)
         view.autoScales = true
         view.displayMode = .singlePageContinuous
         view.displaysPageBreaks = true
         return view
     }
-    func updateNSView(_ nsView: PDFView, context: Context) {}
+    func updateNSView(_ nsView: PDFView, context: Context) { context.coordinator.customize=customize }
+    static func dismantleNSView(_ view: PDFView, coordinator:PageMenuController) {
+        coordinator.remove()
+        coordinator.customize=nil
+    }
 }
 
 @MainActor
@@ -199,12 +259,30 @@ struct Reader: View {
     @AppStorage("quietMotion") private var quietMotion = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("readingContrast") private var contrast = false
-    @State private var bundled = Offline.available
+    @AppStorage("desktopAIProvider") private var preference: AIProvider = .automatic
+    @AppStorage("ownOllamaPort") private var ownPort = 11434
+    @AppStorage("lmStudioPort") private var studioPort = 1234
+    @AppStorage("lmStudioModel") private var studioModel = ""
+    @State private var detected: AIProvider = .local
+    @State private var rescan = 0
+    @State private var appleIssue: String?
+    private var provider: AIProvider {
+        preference.resolved(appleReady:appleIssue == nil,bundled:Offline.available,detected:detected)
+    }
+    private var serverPort: Int { provider == .studio ? studioPort : ownPort }
+    private var bundled: Bool { provider == .builtIn }
+    private var modelBinding: Binding<String> { bundled ? $bundledModel : provider == .studio ? $studioModel : $ownModel }
+    private var model: String { provider == .apple ? AppleGenerator().name : modelBinding.wrappedValue }
+    private var activeModel: String? {
+        if provider == .apple { return appleIssue == nil ? model : nil }
+        return connected && models.contains(model) && (!bundled || process?.isRunning == true) ? model : nil
+    }
     @AppStorage("modelProfiles") private var profiles = Data()
     @State private var managingModels = false
     private var ollama: Ollama {
-        let configuration = ModelProfile.decode(profiles)[ModelProfile.key(model, bundled: bundled)]
-        return Ollama(bundled: bundled, tuning: configuration)
+        let configuration = ModelProfile.decode(profiles)[ModelProfile.key(model, bundled: bundled, studio:provider == .studio)]
+        return Ollama(bundled:bundled,tuning:configuration,native:provider == .apple ? AppleGenerator() : nil,
+                      researchAssets:Offline.available,localPort:serverPort,studio:provider == .studio)
     }
     @StateObject private var speech = Speech()
     @State private var systemChoices: [VoiceChoice] = []
@@ -222,10 +300,12 @@ struct Reader: View {
     @State private var reliability = false
     @State private var filter = LibraryFilter.all
     @State private var chatScope = "library"
+    @FocusState private var asking:Bool
     @State private var editingMark: Highlight?
     @State private var palette = false
     @State private var showingLab = false
     @State private var showingProjects = false
+    @State private var openWriter = false
     @State private var showingStudio = false
     @State private var showingReferences = false
     @State private var additionalQuotes: [Evidence] = []
@@ -252,7 +332,7 @@ struct Reader: View {
     @State private var count = 0
     @State private var problem: String?
     @State private var models: [String] = []
-    @State private var status = "Checking Ollama..."
+    @State private var status = "Checking local models..."
     @State private var connected = false
     @State private var starting = false
     @State private var process: Process?
@@ -263,8 +343,9 @@ struct Reader: View {
     @State private var task: Task<Void, Never>?
     @State private var removing = false
     @State private var chatError = ""
-    @AppStorage("model") private var model = ""
-    @AppStorage("voice") private var voice = Speech.defaultVoice
+    @AppStorage("model") private var bundledModel = ""
+    @AppStorage("ownOllamaModel") private var ownModel = ""
+    @AppStorage("voice") private var voice = ""
     @AppStorage("continuousNarration") private var continuous = true
     @AppStorage("cleanLayout") private var cleanLayout = true
     @AppStorage("skipCitations") private var skipCitations = false
@@ -305,7 +386,7 @@ struct Reader: View {
             NSLog("Library restored in %.3f seconds", ProcessInfo.processInfo.systemUptime - begin)
             books = restored.0
             desk = restored.1
-            if voice.hasPrefix("kokoro:") && !Speech.kokoro { voice = Speech.defaultVoice }
+            if voice.hasPrefix("kokoro:") && !Speech.kokoro { voice = "" }
             ready = true
 #if NATIVE_QUIT_TEST
             NativeQuitProbe.ready = true
@@ -337,10 +418,10 @@ struct Reader: View {
                 }
             }
         } catch { problem = "Library could not be opened: \(error.localizedDescription)"; return }
-        if bundled { status = "Local AI on demand" } else { await refresh() }
+        appleIssue = AppleGenerator().unavailable
     }
 
-    var body: some View {
+    private var workspace: some View {
         NavigationSplitView(columnVisibility: $columns) {
             LibraryPane(books: books, selected: $selected, desk: $desk, filter: $filter, query: $query,
                         progress: progress, ready: ready, tools: runCommand, add: importBooks,
@@ -353,7 +434,7 @@ struct Reader: View {
         } detail: {
             // A first-run sheet can defer external quit until the user dismisses it.
             if setup {
-                CareView(library: library, books: books, desk: desk, model: $model, server: $process,
+                CareView(library: library, books: books, desk: desk, preference:$preference, appleIssue:$appleIssue, server: $process,
                          restart: { if bundled { Task { await start() } } },
                          finishSetup: { setup = false })
                     .frame(maxWidth:.infinity, maxHeight:.infinity)
@@ -364,7 +445,8 @@ struct Reader: View {
                 HSplitView {
                     reader.frame(minWidth: 452)
                     if let comparison {
-                        ReferencePane(title: comparison.book.title, document: comparison.doc, close: closeComparison)
+                        ReferencePane(title: comparison.book.title, document: comparison.doc,
+                            citation:{ Project.marker(comparison.book,desk.references ?? [],$0) },close:closeComparison)
                             .id(comparison.book.id)
                     }
                     if showPanel {
@@ -391,30 +473,45 @@ struct Reader: View {
         .overlay { if appearance == "Sepia" { Color.orange.opacity(0.10).allowsHitTesting(false) } }
         .tint(contrast ? Color.accentColor : tint)
         .navigationTitle(index.map { books[$0].title } ?? "Ryzomatic")
+        .focusedSceneValue(\.workspaceActions, workspaceActions)
         .task { await restoreLibrary() }
+        .task(id: discoveryKey) { await discoverModels() }
+        .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)) { _ in
+            guard ready, !starting, task == nil, !managingModels, !showingProjects, !showingLab, !showingStudio else { return }
+            appleIssue = AppleGenerator().unavailable
+            if provider != .apple { rescan += 1 }
+        }
         .onChange(of: selected) { openBook() }
         .onChange(of: desk) {
             guard ready else { return }
             do { try desk.save(library) } catch { problem = error.localizedDescription }
         }
+    }
+
+    var body: some View {
+        workspace
         .sheet(isPresented: $managingModels, onDismiss: { Task { await refresh() } }) {
-            ModelManager(client: ollama, active: $model, profiles: $profiles)
+            ModelManager(client: ollama, active: modelBinding, profiles: $profiles)
         }
         .sheet(isPresented: $care) {
-            CareView(library: library, books: books, desk: desk, model: $model, server: $process,
+            CareView(library: library, books: books, desk: desk, preference:$preference, appleIssue:$appleIssue, server: $process,
                 restart: { if bundled { Task { await start() } } })
         }
         .sheet(isPresented: $showingLab) {
             ResearchLab(library: library, books: books, lab: Binding(get: { desk.lab ?? Lab() }, set: { desk.lab = $0 }),
-                engine: research, client: ollama, model: connected ? model : "", dictionary: words, reveal: reveal,
+                engine: research, client: ollama, model: activeModel ?? "", dictionary: words, reveal: reveal,
                 source: selected, page: page)
         }
-        .sheet(isPresented: $showingProjects) {
-            ProjectsView(library: library, books: books, desk: $desk, engine: research, client: ollama, models: models)
+        .sheet(isPresented: $showingProjects, onDismiss: { openWriter = false }) {
+            ProjectsView(library: library, books: books, desk: $desk, engine: research, client: ollama, models: models,
+                         startsInWriter:openWriter, prepareAssistant:{
+                            if bundled && process?.isRunning != true { await start() }
+                            return activeModel
+                         })
         }
         .sheet(isPresented: $showingStudio) {
             ReviewStudio(books: books, indexed: Set(scans.keys), desk: $desk, engine: research,
-                client: ollama, model: connected && models.contains(model) && (!bundled || process?.isRunning == true) ? model : nil,
+                client: ollama, model: strict ? "Extractive review" : activeModel,
                 initialScope: Set(books.filter { filter.includes($0, in: desk) }.map(\.id)), reveal: reveal)
         }
         .sheet(isPresented: $showingReferences) {
@@ -528,6 +625,9 @@ struct Reader: View {
             Button { manageModels() } label: { Image(systemName: "cpu") }
                 .help("Model manager").keyboardShortcut("m", modifiers: [.command, .shift])
                 .disabled(starting || task != nil)
+            Button { openWriter = true; showingProjects = true } label: { Label("Writer",systemImage:"square.and.pencil") }
+                .help("Writer").keyboardShortcut("w",modifiers:[.command,.option])
+                .disabled(!ready || task != nil)
             if Offline.available {
                 Button { withAI { showingLab = true } } label: { Label("Research Lab", systemImage: "books.vertical") }
                     .keyboardShortcut("j", modifiers: [.command, .shift]).help("Research Lab").disabled(!ready || task != nil)
@@ -611,8 +711,15 @@ struct Reader: View {
             .onChange(of: selected) { if let selected { proxy.scrollTo(selected) } }
         }
     }
+    private var workspaceActions: WorkspaceActions? {
+        guard ready, !setup, task == nil, !starting, !showingProjects, !showingLab,
+              !showingStudio, !managingModels, !care, !paperDesk, visualSource == nil,
+              !showingReferences, !palette, !exploring else { return nil }
+        return WorkspaceActions(hasBooks:!books.isEmpty,hasPage:count > 0,run:runCommand)
+    }
     private func runCommand(_ command: DeskCommand) {
         switch command {
+        case .writer: openWriter = true; showingProjects = true
         case .paper: paperDesk = true
         case .visualize: visualize()
         case .lab: if ready && task == nil { withAI { showingLab = true } }
@@ -635,17 +742,27 @@ struct Reader: View {
                          count:pdfSelected ? count : 0,research:research,client:ollama,
                          getModel:{
                              if bundled && process?.isRunning != true { await start() }
-                             return connected ? model : ""
+                             return activeModel ?? ""
                          },open:reveal,jump:jump,speak:{ pages in
                              speech.stop()
                              pdf.clearSelection()
                              narrate(chapter:pages)
                          },save:{ desk.findings.append($0) },page:pdfSelected ? page : 0)
     }
-    private func visualize() {
+    private func visualize(_ target: PageTarget? = nil, line: Bool = false) {
         guard let i = index, count > 0 else { return }
-        let location = selection.isEmpty && recognized != nil ? "OCR · Page \(page+1)" : scope
-        visualSource = VisualSource(title: books[i].title, location: location, text: source)
+        let picked = target?.selection ?? (target == nil ? pdf.currentSelection : nil)
+        let p = target?.page ?? picked?.pages.first ?? pdf.document?.page(at:page)
+        let selectedValue = picked.flatMap { selection in p.map { FormulaText.read($0,selection:selection) } }
+        let selectedText = (line ? target?.line : selectedValue)?.trimmingCharacters(in:.whitespacesAndNewlines) ?? ""
+        let n = target?.index ?? p.flatMap { pdf.document?.index(for:$0) } ?? page
+        guard (0..<count).contains(n) else { return }
+        let ocr = scans[books[i].id]?[n]
+        let full = ocr ?? p.map { FormulaText.read($0) } ?? passage
+        let label = selectedText.isEmpty ? (ocr == nil ? "" : "OCR · ") : (line ? "Line · " : "Selection · ")
+        visualSource = VisualSource(title:books[i].title,location:label+"Page \(n+1)",
+                                    text:selectedText.isEmpty ? full : selectedText,
+                                    pageText:selectedText.isEmpty ? nil : full)
     }
     private func closeComparison() {
         comparison = nil
@@ -672,7 +789,7 @@ struct Reader: View {
                 Button { paperDesk = true } label: { Image(systemName:"doc.text.magnifyingglass") }
                     .keyboardShortcut("p", modifiers: [.command, .option, .shift])
                     .help("PDF Studio").accessibilityLabel("PDF Studio")
-                Button(action: visualize) { Image(systemName: "function") }
+                Button { visualize() } label: { Image(systemName: "function") }
                     .keyboardShortcut("v", modifiers: [.command, .option]).disabled(count == 0)
                     .help("Visualize selection or page").accessibilityLabel("Visualize selection or page")
                 Toggle(isOn: $accessible) { Image(systemName: "textformat.size") }
@@ -699,7 +816,7 @@ struct Reader: View {
                 }
             }.buttonStyle(.borderless).padding(14)
             Divider()
-            Pages(view: pdf).accessibilityHidden(accessible).overlay {
+            Pages(view: pdf,customize:pageMenu).accessibilityHidden(accessible).overlay {
                 if count == 0 {
                     ContentUnavailableView("Open a document", systemImage: "books.vertical",
                         description: Text("PDF, plain text or Markdown"))
@@ -819,11 +936,66 @@ struct Reader: View {
         }
     }
 
+    private func pageMenu(_ menu:DocumentMenu,_ target:PageTarget) {
+        guard let i=index else { return }
+        let b=books[i], n=target.index
+        let marker=Project.marker(b,desk.references ?? [],n)
+        let selectedText=target.text
+        let hasSelection = !selectedText.isEmpty
+        let label=hasSelection ? "Selection" : "Page \(n+1)"
+        let raw=hasSelection ? selectedText : scans[b.id]?[n] ?? target.page.string ?? ""
+        let readable = !raw.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
+        func activate() {
+            if !hasSelection { pdf.clearSelection() }
+            if page != n { pdf.go(to:target.page) }
+            page=n
+            passage=target.page.string?.trimmingCharacters(in:.whitespacesAndNewlines) ?? ""
+            selection=selectedText
+        }
+        menu.command("Ask About "+label,"bubble.left.and.bubble.right",enabled:readable && task==nil && (!strict || !hasSelection || target.singlePage)) {
+            activate()
+            chatScope="passage"
+            runCommand(.ask)
+            DispatchQueue.main.async { asking=true }
+        }
+        menu.command("Read "+label+" Aloud","speaker.wave.2",enabled:readable) {
+            speech.stop()
+            activate()
+            narrate()
+        }
+        menu.command("Annotate "+label+"...","highlighter",enabled:readable) { activate(); annotate() }
+        if !hasSelection, let text=target.line, text.contains(where: { "=+−×^²³√π".contains($0) }) {
+            menu.command("Plot Formula on This Line…","chart.xyaxis.line") { visualize(target,line:true) }
+        }
+        menu.command("Visualize "+label+"…","function",enabled:readable) { visualize(target) }
+        menu.addItem(.separator())
+        if target.singlePage {
+            let quote=target.quotation(marker)
+            menu.command("Add Quote to Notes","note.text.badge.plus") {
+                guard let current=books.firstIndex(where:{$0.id==b.id}) else { return }
+                books[current].notes+="\n\n"+quote+"\n"
+                save()
+                runCommand(.notes)
+            }
+        }
+        menu.citations(target,marker:marker)
+        menu.command("Bookmark Page \(n+1)","bookmark") {
+            storeBookmark(n,offset:0,title:"Page \(n+1)")
+            runCommand(.listening)
+        }
+        menu.command(scans[b.id]?[n]==nil ? "Recognize Page Offline" : "Show Recognized Text","text.viewfinder",enabled:!scanning) {
+            activate()
+            scanPage()
+        }
+    }
     private func bookmark() {
-        guard let i = index else { return }
         let n = listeningLine?.page ?? page
         let offset = listeningLine?.range.location ?? 0
         let title = listeningLine.map { String($0.text.prefix(90)) } ?? "Page \(n + 1)"
+        storeBookmark(n,offset:offset,title:title)
+    }
+    private func storeBookmark(_ n:Int,offset:Int,title:String) {
+        guard let i=index else { return }
         var marks = books[i].bookmarks ?? []
         if !marks.contains(where: { $0.page == n && $0.offset == offset }) {
             marks.insert(ListeningMark(page: n, offset: offset, title: title), at: 0)
@@ -916,33 +1088,37 @@ struct Reader: View {
                     }.disabled(selection.isEmpty)
                 } else { Text("Select a document for notes.").foregroundStyle(.secondary); Spacer() }
             } else {
-                if Offline.available {
-                    Picker("Server", selection: $bundled) {
-                        Text("Built-in · Built with Llama").tag(true)
-                        Text("External Ollama").tag(false)
-                    }.disabled(starting || task != nil)
-                    .onChange(of: bundled) {
-                        models = []
-                        connected = false
-                        Task { if bundled { await start() } else { await refresh() } }
-                    }
-                }
+                ProviderPicker(selection:$preference,appleIssue:$appleIssue)
+                    .labelsHidden().disabled(starting || task != nil)
                 HStack {
-                    Image(systemName: "cpu").foregroundStyle(tint)
-                    if models.isEmpty { Text(status).font(.callout) }
-                    else {
-                        Picker("Model", selection: $model) {
+                    Image(systemName:provider == .apple ? "apple.intelligence" : "cpu").foregroundStyle(tint)
+                    if provider == .apple {
+                        Text(appleIssue ?? "Apple Intelligence · On device").font(.callout)
+                    } else if models.isEmpty {
+                        Text(status).font(.callout)
+                    } else {
+                        Picker("Model", selection:modelBinding) {
                             ForEach(models, id: \.self) { Text($0).tag($0) }
                         }.labelsHidden().disabled(task != nil)
                     }
                     Spacer()
-                    Button { manageModels() } label: { Image(systemName: "slider.horizontal.3") }
-                        .disabled(starting || task != nil).help("Model manager")
-                    Button { Task { await refresh() } } label: { Image(systemName: "arrow.clockwise") }
-                        .disabled(starting || task != nil).help("Refresh Ollama models")
+                    if provider != .apple {
+                        Button { manageModels() } label: { Image(systemName: "slider.horizontal.3") }
+                            .disabled(starting || task != nil).help("Manage local models")
+                    }
+                    Button {
+                        appleIssue=AppleGenerator().unavailable
+                        rescan += 1
+                    } label: { Image(systemName: "arrow.clockwise") }
+                        .disabled(starting || task != nil).help("Refresh AI availability")
                 }
-                if !connected && !starting {
-                    Button("Start Ollama") { Task { await start() } }.disabled(starting)
+                if preference == .automatic, let appleIssue {
+                    Text(provider.title + " · " + appleIssue).font(.caption).foregroundStyle(.secondary)
+                }
+                if provider != .apple && !connected && !starting {
+                    Button(bundled ? "Open GGUF library" : "Refresh local models") {
+                        if bundled { manageModels() } else { rescan += 1 }
+                    }
                 }
                 HStack {
                     Toggle(strict30 ? "Strict Academic Mode 3.0" : strict29 ? "Strict Academic Mode 2.9" : strict28 ? "Strict Academic Mode 2.8" : strict27 ? "Strict Academic Mode 2.7" : "Strict Academic Mode 2.6", isOn: $strict)
@@ -982,6 +1158,7 @@ struct Reader: View {
                 }
                 HStack(alignment: .bottom) {
                     TextField(chatScope == "passage" ? "Ask about this passage" : "Ask your sources", text: $question, axis: .vertical)
+                        .focused($asking)
                         .lineLimit(1...6).textFieldStyle(.roundedBorder).onSubmit(ask)
                         .onChange(of: question.isEmpty) {
                             if !question.isEmpty && bundled && !connected && !starting { Task { await start() } }
@@ -1279,6 +1456,7 @@ struct Reader: View {
         } else { action() }
     }
     private func manageModels() {
+        if provider == .apple { care = true; return }
         if bundled && !starting && process?.isRunning != true {
             withAI { managingModels = true }
             return
@@ -1290,26 +1468,59 @@ struct Reader: View {
         }
         managingModels = true
     }
+    private struct DiscoveryKey: Equatable {
+        let ready: Bool, preference: AIProvider, appleReady: Bool, local: Int, studio: Int, rescan: Int
+    }
+    private var discoveryKey: DiscoveryKey {
+        DiscoveryKey(ready:ready,preference:preference,appleReady:appleIssue == nil,
+                     local:ownPort,studio:studioPort,rescan:rescan)
+    }
+    private func discoverModels() async {
+        guard ready, !stopping else { return }
+        let snapshot = discoveryKey
+        models = []
+        connected = false
+        chatError = ""
+        status = "Checking local models..."
+        if preference == .automatic && appleIssue != nil {
+            guard let result = try? await AIProvider.discover(ollamaPort:ownPort,studioPort:studioPort,
+                privateModels:Offline.available && Offline.hasPrivateModels),
+                !Task.isCancelled, snapshot == discoveryKey else { return }
+            detected = result
+        }
+        if provider == .apple { return }
+        if bundled && process?.isRunning != true {
+            status = "Local AI on demand"
+            return
+        }
+        await refresh()
+    }
     private func refresh() async {
+        let requested = provider
+        let port = serverPort
+        if requested == .apple { appleIssue = AppleGenerator().unavailable; return }
         do {
             let local = bundled
             let names = try await ollama.models()
-            guard local == bundled else { return }
-            if local && (process?.isRunning != true || !names.contains("llama3.2:1b")) {
-                throw LocalError("Bundled model not ready")
+            guard !Task.isCancelled, requested == provider, port == serverPort else { return }
+            if local && process?.isRunning != true {
+                throw LocalError("Private server not ready")
             }
             models = names
             connected = true
-            status = "No local models. Run ollama pull llama3.2:1b in Terminal."
-            if !models.contains(model) { model = local && Offline.pro && models.contains("qwen3:8b") ? "qwen3:8b" : models.first ?? "" }
+            status = local ? "No GGUF models imported" : "No local chat models"
+            if !models.contains(model), let first = models.first {
+                modelBinding.wrappedValue = first
+            }
         } catch {
+            guard !Task.isCancelled, requested == provider, port == serverPort else { return }
             models = []
             connected = false
-            status = "Ollama offline"
+            status = preference == .automatic ? "No local server detected" : provider.title + " offline"
         }
     }
     private func start() async {
-        guard ready, !starting else { return }
+        guard ready, !starting, provider != .apple else { return }
         starting = true
         defer { starting = false }
         if bundled {
@@ -1322,7 +1533,7 @@ struct Reader: View {
                     await refresh()
                     if connected { return }
                 }
-                problem = "The bundled Ollama server could not load Llama 3.2. Retry Start Ollama."
+                problem = "The private GGUF server did not start. Try again."
             } catch { problem = error.localizedDescription }
             return
         }
@@ -1360,7 +1571,7 @@ struct Reader: View {
         return (chosen.label(desk), Set(books.filter { chosen.includes($0, in: desk) }.map(\.id)))
     }
     private var canAsk: Bool {
-        guard ready, task == nil, models.contains(model),
+        guard ready, task == nil, activeModel != nil || (strict && Offline.available && !bundled),
               !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         if chatScope == "passage" { return index != nil && !source.isEmpty }
         let ids = researchScope.ids
@@ -1374,6 +1585,7 @@ struct Reader: View {
         guard canAsk else { return }
         if bundled && process?.isRunning != true { connected = false; models = []; return }
         let prompt = question
+        let selectedModel = activeModel ?? ""
         chatError = ""
         if strict && chatScope == "passage", let i = index {
             let chosen = pdf.currentSelection
@@ -1386,7 +1598,7 @@ struct Reader: View {
             task = Task {
                 defer { task = nil }
                 do {
-                    let result = try await ollama.extract(model: model, question: prompt, scope: scope, candidates: [evidence])
+                    let result = try await ollama.extract(model: selectedModel, question: prompt, scope: scope, candidates: [evidence])
                     try Task.checkCancellation()
                     desk.findings.append(result)
                     chatScope = "document"
@@ -1399,7 +1611,7 @@ struct Reader: View {
             let target = researchScope
             task = Task {
                 do {
-                    let result = try await ollama.researchAnswer(model: model, question: prompt, scope: target.label,
+                    let result = try await ollama.researchAnswer(model: selectedModel, question: prompt, scope: target.label,
                                                                  engine: research, within: target.ids)
                     try Task.checkCancellation()
                     desk.findings.append(result)
