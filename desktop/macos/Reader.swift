@@ -12,6 +12,7 @@ final class ReaderDelegate: NSObject, NSApplicationDelegate {
     private var terminationSignal: DispatchSourceSignal?
     enum Phase { case launching, ready, cancelling, persisting, stopping, stopped }
     private(set) var phase = Phase.launching
+    func applicationWillFinishLaunching(_ notification: Notification) { Theme.launch() }
     func persisting() { phase = .persisting }
     private var saveFailed = false
     private var pendingReply = false
@@ -258,7 +259,6 @@ struct Reader: View {
     @AppStorage("interfaceSize") private var interfaceSize = 14.0
     @AppStorage("quietMotion") private var quietMotion = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage("readingContrast") private var contrast = false
     @AppStorage("desktopAIProvider") private var preference: AIProvider = .automatic
     @AppStorage("ownOllamaPort") private var ownPort = 11434
     @AppStorage("lmStudioPort") private var studioPort = 1234
@@ -368,7 +368,7 @@ struct Reader: View {
     private var recognized: String? { selected.flatMap { scans[$0]?[page] } }
     private var source: String { selection.isEmpty ? (recognized ?? passage) : selection }
     private var scope: String { selection.isEmpty ? "Page \(page + 1)" : "Selection" }
-    private var tint: Color { Color(red: 0.12, green: 0.49, blue: 0.41) }
+    private var tint: Color { Theme.tint }
 
     private func restoreLibrary() async {
         do {
@@ -469,9 +469,8 @@ struct Reader: View {
         .transaction { if quietMotion || reduceMotion { $0.disablesAnimations = true } }
         .onChange(of: sidebar, initial: true) { columns = sidebar ? .all : .detailOnly }
         .onChange(of: columns) { sidebar = columns != .detailOnly }
-        .preferredColorScheme(appearance == "Dark" ? .dark : appearance == "System" ? nil : .light)
-        .overlay { if appearance == "Sepia" { Color.orange.opacity(0.10).allowsHitTesting(false) } }
-        .tint(contrast ? Color.accentColor : tint)
+        .onChange(of: appearance, initial: true) { Theme.apply(appearance) }
+        .themed()
         .navigationTitle(index.map { books[$0].title } ?? "Ryzomatic")
         .focusedSceneValue(\.workspaceActions, workspaceActions)
         .task { await restoreLibrary() }
@@ -491,34 +490,34 @@ struct Reader: View {
     var body: some View {
         workspace
         .sheet(isPresented: $managingModels, onDismiss: { Task { await refresh() } }) {
-            ModelManager(client: ollama, active: modelBinding, profiles: $profiles)
+            ModelManager(client: ollama, active: modelBinding, profiles: $profiles).themed()
         }
         .sheet(isPresented: $care) {
             CareView(library: library, books: books, desk: desk, preference:$preference, appleIssue:$appleIssue, server: $process,
-                restart: { if bundled { Task { await start() } } })
+                restart: { if bundled { Task { await start() } } }).themed()
         }
         .sheet(isPresented: $showingLab) {
             ResearchLab(library: library, books: books, lab: Binding(get: { desk.lab ?? Lab() }, set: { desk.lab = $0 }),
                 engine: research, client: ollama, model: activeModel ?? "", dictionary: words, reveal: reveal,
-                source: selected, page: page)
+                source: selected, page: page).themed()
         }
         .sheet(isPresented: $showingProjects, onDismiss: { openWriter = false }) {
             ProjectsView(library: library, books: books, desk: $desk, engine: research, client: ollama, models: models,
                          startsInWriter:openWriter, prepareAssistant:{
                             if bundled && process?.isRunning != true { await start() }
                             return activeModel
-                         })
+                         }).themed()
         }
         .sheet(isPresented: $showingStudio) {
             ReviewStudio(books: books, indexed: Set(scans.keys), desk: $desk, engine: research,
                 client: ollama, model: strict ? "Extractive review" : activeModel,
-                initialScope: Set(books.filter { filter.includes($0, in: desk) }.map(\.id)), reveal: reveal)
+                initialScope: Set(books.filter { filter.includes($0, in: desk) }.map(\.id)), reveal: reveal).themed()
         }
         .sheet(isPresented: $showingReferences) {
             ReferenceManager(desk: $desk, books: books, current: selected) {
                 guard let i = index, let doc = pdf.document else { return nil }
                 return Paper.suggest(books[i], document: doc, scan: scans[books[i].id]?[0])
-            }
+            }.themed()
         }
         .sheet(isPresented: $palette) {
             JumpPalette(books: books, shelves: desk.shelves, run: runCommand,
@@ -527,27 +526,27 @@ struct Reader: View {
                     columns = .all
                     filter = .shelf(shelf.id)
                     query = ""
-                })
+                }).themed()
         }
         .sheet(item: $visualSource) { item in
-            VisualizeView(source: item)
+            VisualizeView(source: item).themed()
         }
-        .sheet(isPresented: $paperDesk) { studio }
+        .sheet(isPresented: $paperDesk) { studio.themed() }
         .sheet(item: $editingMark) { mark in
-            HighlightEditor(item: mark, save: storeMark)
+            HighlightEditor(item: mark, save: storeMark).themed()
         }
         .sheet(isPresented: $exportOptions) {
             if let i = index {
                 ExportOptions(title: books[i].title, count: count, hasSelection: !selection.isEmpty,
                     voice: voice.hasPrefix("kokoro:") || voice == Speech.piperID ? voice : Speech.defaultVoice,
-                    speed: rate, first: page + 1, last: count, start: exportBook)
+                    speed: rate, first: page + 1, last: count, start: exportBook).themed()
             }
         }
         .sheet(isPresented: $editingWords) {
             DictionaryEditor(entries: words) { updated in
                 do { pronunciationData = try JSONEncoder().encode(updated) }
                 catch { problem = error.localizedDescription }
-            }
+            }.themed()
         }
         .task(id: stopping ? [] : books.map(\.id)) {
             guard ready && !stopping else { return }
@@ -560,7 +559,7 @@ struct Reader: View {
         .sheet(isPresented: $exploring) {
             if let id = selected ?? books.first?.id {
                 Explore(desk: $desk, engine: research, books: books, progress: progress, revision: revision,
-                        navigate: jump, papers: desk.references ?? [], reveal: reveal, graph: graph, focus: id)
+                        navigate: jump, papers: desk.references ?? [], reveal: reveal, graph: graph, focus: id).themed()
             }
         }
         .sheet(isPresented: $showOCR, onDismiss: { ocrQuote = nil }) {
@@ -574,7 +573,7 @@ struct Reader: View {
                     if let ocrQuote { Text(ocrQuote).textSelection(.enabled).padding(10).background(Color.yellow.opacity(0.25)) }
                     Text(recognized ?? "").textSelection(.enabled).lineSpacing(4)
                 }
-            }.padding().frame(width: 560, height: 440)
+            }.padding().frame(width: 560, height: 440).themed()
         }
         .onReceive(NotificationCenter.default.publisher(for: .PDFViewPageChanged, object: pdf)) { _ in
             guard let doc = pdf.document, let current = pdf.currentPage, let i = index else { return }
@@ -661,12 +660,12 @@ struct Reader: View {
                             }
                         }
                     }
-                }.padding().frame(width:340,height:390)
+                }.padding().frame(width:340,height:390).themed()
             }
             .disabled(books.count < 2 || selected == nil).help("Compare documents")
             Menu {
                 Picker("Appearance", selection: $appearance) {
-                    ForEach(["System", "Light", "Dark", "Sepia"], id: \.self) { Text($0) }
+                    ForEach(Theme.choices, id: \.self) { Text($0) }
                 }
             } label: { Image(systemName: "circle.lefthalf.filled") }.help("Appearance")
             Button {
@@ -1126,7 +1125,7 @@ struct Reader: View {
                     Button { reliability = true } label: { Image(systemName: "chart.bar.xaxis") }
                         .help("Evidence reliability")
                         .sheet(isPresented: $reliability) {
-                            ReliabilityView(findings: desk.findings + (desk.lab?.run?.findings ?? []))
+                            ReliabilityView(findings: desk.findings + (desk.lab?.run?.findings ?? [])).themed()
                         }
                 }
                 Picker("Sources", selection: $chatScope) {

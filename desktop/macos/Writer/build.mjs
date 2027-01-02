@@ -49,7 +49,23 @@ const keepInput = {
       const select=original.indexOf('      item2("Select all"')
       if (start<0 || end<start || original.split(hook).length!==2 || bullets<0 || select<bullets ||
           !original.includes('this.selectWordAt(caret);')) throw Error('Review the WordInWeb context menu API')
-      const context=original
+      // The engine paints its floating menus with fixed light colors. Use the
+      // host's theme variables so they match the toolbar and dark appearance.
+      const themed=(source,pairs)=>pairs.reduce((text,[from,to])=>{
+        if (!text.includes(from)) throw Error('Review the WordInWeb menu colors: '+from)
+        return text.replaceAll(from,to)
+      },source)
+      const context=themed(original,[
+        ['background:#fff;border:1px solid #dadce0;','background:var(--dxw-popover-bg);border:1px solid var(--dxw-toolbar-border);'],
+        ['box-shadow:0 4px 18px rgba(0,0,0,.2);','box-shadow:var(--dxw-popover-shadow);'],
+        ['color:#202124;','color:var(--dxw-toolbar-fg);'],
+        ['"#9aa0a6" : "#202124"','"var(--writer-disabled)" : "inherit"'],
+        ['keys.style.color = "#5f6368";','keys.style.color = "inherit"; keys.style.opacity = ".65";'],
+        ['if (!button2.disabled) button2.style.background = "#f1f3f4";',
+          'if (!button2.disabled) { button2.style.background = "var(--dxw-accent)"; button2.style.color = "var(--dxw-accent-fg)"; }'],
+        ['button2.style.background = "transparent";','button2.style.background = "transparent"; if (!button2.disabled) button2.style.color = "inherit";'],
+        ['background:#e8eaed;','background:var(--dxw-toolbar-border);'],
+      ])
         .replace("if (!target?.closest('[data-dxw-item-kind=\"text\"]')) return;",
           'if (!target?.closest(".dxw-page") || target.closest("input,textarea,button")) return;')
         .replace('if (!caret || this.regionOf(caret.t) === "hf" !== this.inHeaderFooter) return;',
@@ -57,7 +73,16 @@ const keepInput = {
         .replace('if (!this.hasSelection()) {','if (caret && !this.hasSelection()) {')
         .replace('this.selectWordAt(caret);','if (target.closest(\'[data-dxw-item-kind="text"]\')) this.selectWordAt(caret);')
         .replace(hook,'      window.writerMenu?.(item2, separator, selectedText);\n'+hook)
-      return {contents:text.replace(original,()=>context).replace(expected,'container.style.pointerEvents = pending ? "none" : "";')
+      const bars=source=>themed(source,[
+        ['background:#fff;border:1px solid #dadce0;','background:var(--dxw-popover-bg);border:1px solid var(--dxw-toolbar-border);'],
+        ['cursor:pointer;color:#3c4043;background:transparent;','cursor:pointer;color:var(--dxw-toolbar-fg);background:transparent;'],
+        ['width:1px;background:#dadce0;','width:1px;background:var(--dxw-toolbar-border);'],
+        ['"border:1px solid #1a73e8;background:#1a73e8;color:#fff;" : "border:1px solid #dadce0;background:#fff;color:#3c4043;"',
+          '"border:1px solid var(--dxw-accent);background:var(--dxw-accent);color:var(--dxw-accent-fg);" : "border:1px solid var(--dxw-toolbar-border);background:var(--dxw-popover-bg);color:var(--dxw-toolbar-fg);"'],
+        ['primary ? "#1765cc" : "#f1f3f4"','primary ? "var(--writer-accent-hover)" : "var(--dxw-btn-hover-bg)"'],
+        ['primary ? "#1a73e8" : "#fff"','primary ? "var(--dxw-accent)" : "var(--dxw-popover-bg)"'],
+      ])
+      return {contents:bars(text.replace(original,()=>context)).replace(expected,'container.style.pointerEvents = pending ? "none" : "";')
         .replace(anchor,extension),loader:'js'}
     })
     builder.onEnd(()=>{if (patched!==1) throw Error('Re-evaluate long-document input against this WordInWeb release.')})

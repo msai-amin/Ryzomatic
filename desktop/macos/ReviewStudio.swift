@@ -121,10 +121,10 @@ struct ReviewStudio: View {
                     item.sections[i].text = value
                     item.sections[i].edited = true
                 }
-            }
+            }.themed()
         }
         .sheet(isPresented: $editingNotes) {
-            ReviewEditor(title: "Reviewer notes", text: report?.notes ?? "") { value in update { $0.notes = value } }
+            ReviewEditor(title: "Reviewer notes", text: report?.notes ?? "") { value in update { $0.notes = value } }.themed()
         }
     }
     @ViewBuilder private var composer: some View {

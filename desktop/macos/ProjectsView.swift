@@ -118,7 +118,7 @@ struct ProjectsView: View {
                         Button(action) { editingPassage = false; generate(action) }
                     }.disabled(passage.isEmpty || passage.count > 4800 || passage.contains("\n"))
                 }
-            }.padding().frame(width:740,height:300)
+            }.padding().frame(width:740,height:300).themed()
         }
         .alert("Projects", isPresented: Binding(get: { !error.isEmpty }, set: { if !$0 { error = "" } })) {
             Button("OK") { error = "" }
@@ -161,7 +161,7 @@ struct ProjectsView: View {
                     }.buttonStyle(.borderedProminent).disabled(suggestion.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                 }
                 if !reviewIssue.isEmpty { Text(reviewIssue).foregroundStyle(.red).font(.callout) }
-            }.padding().frame(width: 740, height: 430)
+            }.padding().frame(width: 740, height: 430).themed()
         }
     }
     private func persist() {
@@ -480,13 +480,13 @@ struct ProjectsView: View {
     }
     private var referencesMenu: some View {
         Menu("References") {
-            Button("Import local Zotero library") {
+            Button("Import local Zotero library",systemImage:"square.and.arrow.down") {
                 run("Reading local Zotero library") {
                     let items = try await ZoteroReader().fetch()
                     _ = desk.importReferences(items)
                 }
             }
-            Menu("Insert reference") {
+            Menu("Insert reference",systemImage:"text.quote") {
                 ForEach(papers) { p in
                     Button(p.zoteroURI == nil ? p.title : "Zotero: "+p.title) {
                         run("Inserting reference") {
@@ -497,14 +497,14 @@ struct ProjectsView: View {
                     }
                 }
             }.disabled(papers.isEmpty)
-            Button("Insert Word bibliography") { run("Creating bibliography") { _ = try await writer.perform("bib") } }
-            Button("Insert Zotero bibliography") { updateZotero(refresh:false) }
-            Button("Refresh Zotero fields") { updateZotero(refresh:true) }
+            Button("Insert Word bibliography",systemImage:"list.number") { run("Creating bibliography") { _ = try await writer.perform("bib") } }
+            Button("Insert Zotero bibliography",systemImage:"books.vertical") { updateZotero(refresh:false) }
+            Button("Refresh Zotero fields",systemImage:"arrow.clockwise") { updateZotero(refresh:true) }
         }.fixedSize()
     }
     private var writerMenu: some View {
         Menu("File") {
-            Button("Open DOCX…") {
+            Button("Open DOCX…",systemImage:"folder") {
                 let picker = NSOpenPanel()
                 picker.allowedContentTypes = [UTType(filenameExtension:"docx")!]
                 guard picker.runModal() == .OK, let url = picker.url else { return }
@@ -514,15 +514,15 @@ struct ProjectsView: View {
                     replaceDraft(file:try Data(contentsOf:url))
                 } catch { self.error = error.localizedDescription }
             }
-            Menu("New from template") {
+            Menu("New from template",systemImage:"doc.badge.plus") {
                 ForEach(["Journal","Thesis","Dissertation"],id:\.self) { name in
                     Button(name) { replaceDraft(template:name) }
                 }
             }
-            Button("Snapshot") { leavingWriter { project.snapshot() } }
+            Button("Snapshot",systemImage:"clock.arrow.circlepath") { leavingWriter { project.snapshot() } }
             Divider()
             ForEach(["docx","pdf","md","tex"],id:\.self) { ext in
-                Button("Export "+ext.uppercased()+"…") {
+                Button("Export "+ext.uppercased()+"…",systemImage:"square.and.arrow.up") {
                     run("Preparing manuscript") {
                         let state = try await writer.flush()
                         let data: Data

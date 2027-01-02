@@ -116,7 +116,7 @@ struct ModelManager: View {
                     Button("Cancel") { pending = nil }.keyboardShortcut(.cancelAction)
                     Button("Import", action: importFile).keyboardShortcut(.defaultAction).disabled((try? Ollama.importName(label)) == nil)
                 }
-            }.padding(20).frame(width: 420)
+            }.padding(20).frame(width: 420).themed()
         }
         .confirmationDialog("Remove \(selected ?? "") from Ryzomatic? The original file will be kept.",
             isPresented: $confirmRemove, titleVisibility: .visible) {

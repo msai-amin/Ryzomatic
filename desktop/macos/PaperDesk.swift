@@ -182,7 +182,7 @@ private struct EquationReview: View {
             }
         }
         .onDisappear { busy?.cancel() }
-        .sheet(item:$review) { EquationReview(input:$0) }
+        .sheet(item:$review) { EquationReview(input:$0).themed() }
     }
 
     private func run(_ message: String, _ work: @escaping @MainActor () async throws -> Void) {

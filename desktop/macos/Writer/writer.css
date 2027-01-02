@@ -1,15 +1,53 @@
+/* Colors match Theme.swift and Accent.xcassets. WebKit reports the app's own
+   appearance here, so choosing Dark in the reader also applies. */
+:root{
+  color-scheme:light;
+  --writer-bg:#eff1f2;
+  --writer-accent-hover:#186355;
+  --writer-disabled:#9aa5a5;
+  --dxw-accent:#1f7d69;
+  --dxw-accent-fg:#fff;
+  --dxw-toolbar-bg:#fff;
+  --dxw-toolbar-fg:#214043;
+  --dxw-toolbar-border:#cdd6d7;
+  --dxw-toolbar-muted:#5b6b6c;
+  --dxw-btn-hover-bg:#e6f1ee;
+  --dxw-btn-active-bg:#cfe5df;
+  --dxw-tab-active-bg:#dfeeea;
+  --dxw-popover-bg:#fff;
+  --dxw-popover-shadow:0 6px 20px rgba(0,0,0,.2);
+  --dxw-canvas-bg:var(--writer-bg);
+}
+@media(prefers-color-scheme:dark){:root{
+  color-scheme:dark;
+  --writer-bg:#1c1f20;
+  --writer-accent-hover:#38ab94;
+  --writer-disabled:#6d7878;
+  --dxw-accent:#2f9a82;
+  --dxw-toolbar-bg:#272b2c;
+  --dxw-toolbar-fg:#dfe7e6;
+  --dxw-toolbar-border:#414849;
+  --dxw-toolbar-muted:#9dabaa;
+  --dxw-btn-hover-bg:#34403e;
+  --dxw-btn-active-bg:#2a5147;
+  --dxw-tab-active-bg:#1d332e;
+  --dxw-popover-bg:#2b3031;
+  --dxw-popover-shadow:0 6px 24px rgba(0,0,0,.55);
+}}
 *{box-sizing:border-box}
 [data-dxw-text-context-menu]{max-height:calc(100vh - 16px);overflow:auto}
 [data-dxw-text-context-menu] button{font:inherit;text-align:left}
-[data-dxw-text-context-menu] button:nth-child(-n+4):enabled{color:#145953!important;font-weight:500}
-body{font:13px -apple-system,BlinkMacSystemFont,sans-serif;color:#1e2929;background:#eff1f2}
+[data-dxw-menu-select-menu]{outline:none}
+body{font:13px -apple-system,BlinkMacSystemFont,sans-serif;color:var(--dxw-toolbar-fg);background:var(--writer-bg)}
+/* Manuscript pages are paper in every theme, as they will print. */
+.dxw-page{color-scheme:light;color:#1e2929}
 main{display:flex;flex-direction:column;height:100vh}
-header{position:relative;z-index:3;background:white;border-bottom:1px solid #cdd6d7}
+header{position:relative;z-index:3;background:var(--dxw-toolbar-bg);border-bottom:1px solid var(--dxw-toolbar-border)}
 header>section,header>form{display:flex;gap:4px;padding:4px 10px;align-items:center}
 header>section span,header>form input{flex:1}
-header>form input{border:1px solid #829fa1;padding:6px;border-radius:4px}
-header>section button,header>form button{display:grid;place-items:center;min-width:28px;height:25px;color:#214043;background:none;border:none;border-radius:4px}
-header>section button:hover,header>form button:hover{background:#dfeeea}
+header>form input{color:inherit;background:var(--dxw-popover-bg);border:1px solid var(--dxw-toolbar-muted);padding:6px;border-radius:4px}
+header>section button,header>form button{display:grid;place-items:center;min-width:28px;height:25px;color:inherit;background:none;border:none;border-radius:4px}
+header>section button:hover,header>form button:hover{background:var(--dxw-btn-hover-bg)}
 header>section svg,header>form svg{width:16px;height:16px}
 article{flex:1;min-height:0;overflow:auto;padding:14px}
 article>div{margin:auto}
