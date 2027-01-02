@@ -1,0 +1,27 @@
+{
+  "name": "ryzomatic-writer",
+  "version": "0.10.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "evaluate": "node build.mjs --evaluate",
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@quirekit/math-omml": "0.5.0",
+    "buffer": "^6.0.3",
+    "diff": "8.0.3",
+    "docx": "^9.5.1",
+    "fflate": "^0.8.2",
+    "lucide-react": "^0.577.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "wordinweb": "0.3.11"
+  },
+  "devDependencies": {
+    "@stll/folio-react": "0.55.2",
+    "esbuild": "^0.27.0",
+    "playwright-core": "^1.58.0",
+    "use-intl": "^4.0.0"
+  }
+}

@@ -24,6 +24,7 @@ struct Project: Codable, Identifiable, Equatable {
         var origin: String?
         var date = Date()
         let text: String
+        var writerFile: Data?
     }
     struct Insight: Codable, Equatable, Identifiable {
         var id = UUID()
@@ -43,14 +44,15 @@ struct Project: Codable, Identifiable, Equatable {
     var inclusion = "", exclusion = ""
     var records: [UUID:Decision] = [:]
     var manuscript = ""
+    var writerFile: Data?
     var versions: [Version] = []
     var insights: [Insight] = []
     var review: UUID?
     var roles: [String:String] = [:]
 
     mutating func snapshot(origin: String = "Manual snapshot") {
-        guard versions.last?.text != manuscript else { return }
-        versions.append(Version(origin: origin, text: manuscript))
+        guard versions.last?.text != manuscript || versions.last?.writerFile != writerFile else { return }
+        versions.append(Version(origin: origin, text: manuscript, writerFile: writerFile))
     }
     var active: Set<UUID> { Set(records.filter { $0.value.stage == .included }.keys) }
     var flow: [String] {
@@ -114,6 +116,11 @@ struct Project: Codable, Identifiable, Equatable {
             guard manuscript.contains("[@\(k),") || manuscript.contains("[@\(k)]") else { continue }
             let paper = papers.first { $0.book == b.id }
             refs.append("[@\(k)] " + Study(id: b.id, title: b.title, paper: paper).citation)
+        }
+        for p in papers where !books.contains(where: { $0.id == p.book }) {
+            if manuscript.contains("[@\(p.key),") || manuscript.contains("[@\(p.key)]") {
+                refs.append("[@\(p.key)] " + Study(id:p.id,title:p.title,paper:p).citation)
+            }
         }
         return manuscript + (refs.isEmpty ? "" : "\n\n## References\n\n" + refs.joined(separator: "\n\n"))
     }

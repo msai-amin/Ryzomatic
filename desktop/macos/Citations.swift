@@ -4,6 +4,7 @@ struct Paper: Identifiable, Codable, Equatable {
     var id = UUID()
     var book: UUID?
     var zotero: String?
+    var zoteroURI: String?
     var key = "", kind = "article-journal", title = "", authors = "", year = ""
     var container = "", publisher = "", volume = "", issue = "", pages = "", doi = "", url = ""
 
@@ -40,6 +41,7 @@ struct Paper: Identifiable, Codable, Equatable {
         return URL(string: "zotero://select/library/items/" + zotero)
     }
     func matches(_ other: Paper) -> Bool {
+        if let a=zoteroURI, let b=other.zoteroURI { return a == b }
         if let zotero, !zotero.isEmpty, zotero == other.zotero { return true }
         if !doi.isEmpty && !other.doi.isEmpty { return doi.lowercased() == other.doi.lowercased() }
         return title.localizedCaseInsensitiveCompare(other.title) == .orderedSame &&
@@ -57,7 +59,10 @@ extension Workspace {
             record.normalize()
             guard !record.title.isEmpty else { continue }
             if let i = records.firstIndex(where: { $0.matches(record) }) {
-                if records[i].zotero == nil { records[i].zotero = record.zotero }
+                if records[i].zotero?.isEmpty != false { records[i].zotero = record.zotero }
+                if let uri=record.zoteroURI, records[i].zotero == record.zotero {
+                    records[i].zoteroURI = uri
+                }
                 continue
             }
             let base = record.key
@@ -120,6 +125,20 @@ enum CitationEngine {
 }
 
 final class ZoteroReader: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    // /users/0 is a local API alias, not an identity that Word can resolve.
+    static func itemURI(_ row: [String:Any]) -> String? {
+        guard let key=row["key"] as? String, key.wholeMatch(of:#/[A-Z0-9]{8}/#) != nil else { return nil }
+        if let library=row["library"] as? [String:Any], let id=library["id"] as? Int,
+           id>0, let kind=library["type"] as? String, ["user","group"].contains(kind) {
+            return "http://zotero.org/\(kind)s/\(id)/items/\(key)"
+        }
+        let links=row["links"] as? [String:[String:Any]]
+        guard let href=links?["alternate"]?["href"] as? String, let url=URL(string:href),
+              ["zotero.org","www.zotero.org"].contains(url.host ?? ""),
+              url.path.wholeMatch(of:#//(?:users/(?:[1-9]\d*|local/[A-Za-z0-9]+)|groups/[1-9]\d*)/items/[A-Z0-9]{8}/#) != nil,
+              url.lastPathComponent==key else { return nil }
+        return "http://zotero.org"+url.path
+    }
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
         completionHandler(nil)
@@ -147,7 +166,13 @@ final class ZoteroReader: NSObject, URLSessionTaskDelegate, @unchecked Sendable 
             if let total = Int(http.value(forHTTPHeaderField: "Total-Results") ?? ""), rows.count >= total { break }
         }
         let data = try JSONSerialization.data(withJSONObject: rows)
-        return try await CitationEngine.parse(String(decoding: data, as: UTF8.self), format: "zotero")
+        var papers=try await CitationEngine.parse(String(decoding: data, as: UTF8.self), format: "zotero")
+        var identities=[String:String]()
+        for row in rows {
+            if let key=row["key"] as? String, let uri=Self.itemURI(row) { identities[key]=uri }
+        }
+        for i in papers.indices { papers[i].zoteroURI=identities[papers[i].zotero ?? ""] }
+        return papers
     }
 }
 

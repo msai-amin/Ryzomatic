@@ -83,9 +83,17 @@ struct LibraryPane: View {
                 Button { explore(true) } label: { Label("Graph", systemImage: "point.3.connected.trianglepath.dotted") }
             }.controlSize(.small).disabled(books.isEmpty).padding(.horizontal, 12)
             Menu {
-                ForEach([DeskCommand.lab, .projects, .reviews, .references, .models, .ask, .notes, .marks, .listening], id: \.self) { command in
-                    Button(command.rawValue) { tools(command) }
+                Section("Write and research") {
+                    ForEach([DeskCommand.writer,.projects,.lab,.reviews,.references],id:\.self) { command in
+                        Button(command.name,systemImage:command.icon) { tools(command) }
+                    }
                 }
+                Section("Document") {
+                    ForEach([DeskCommand.visualize,.paper,.ask,.notes,.marks,.listening],id:\.self) { command in
+                        Button(command.name,systemImage:command.icon) { tools(command) }
+                    }
+                }.disabled(selected == nil)
+                Button(DeskCommand.models.name,systemImage:DeskCommand.models.icon) { tools(.models) }
             } label: { Label("Workspace", systemImage: "rectangle.3.group") }
             .disabled(!ready).padding(.horizontal, 12)
             ScrollView {

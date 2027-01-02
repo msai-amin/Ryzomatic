@@ -1,6 +1,7 @@
 import SwiftUI
 import PDFKit
 import Darwin
+import UniformTypeIdentifiers
 
 struct ProjectsView: View {
     let library: Library
@@ -9,12 +10,19 @@ struct ProjectsView: View {
     let engine: Research
     let client: Ollama
     let models: [String]
+    let startsInWriter: Bool
+    let prepareAssistant: @MainActor () async -> String?
     @Environment(\.dismiss) private var dismiss
     @State private var project = Project()
     @State private var panel = "Screen"
     @State private var source: UUID?
     @State private var pdf = PDFView()
-    @State private var preview = false
+    @StateObject private var writer = WriterHost()
+    @State private var sideBySide = false
+    @State private var passage = ""
+    @State private var ticket: Int?
+    private let revisionActions = ["Proofread","Rewrite academically","Refine argument","Make concise"]
+    @State private var editingPassage = false
     @State private var focus = false
     @State private var compare: Project.Version?
     @State private var error = ""
@@ -41,17 +49,17 @@ struct ProjectsView: View {
             if !focus {
                 HStack {
                     Menu {
-                        Button("New project") { switchTo(Project()) }
+                        Button("New project") { leavingWriter { switchTo(Project()) } }
                         Divider()
-                        ForEach(projects) { p in Button(p.title) { switchTo(p) } }
+                        ForEach(projects) { p in Button(p.title) { leavingWriter { switchTo(p.id == project.id ? project : p) } } }
                         Divider()
                         Button("Delete project", role: .destructive) { deleting = true }
                     } label: { Image(systemName: "folder") }.fixedSize().help("Projects")
                     TextField("Project", text: $project.title).textFieldStyle(.plain).font(.headline)
-                    Picker("", selection: $panel) {
+                    Picker("", selection: Binding(get: {panel},set: { next in leavingWriter { panel = next } })) {
                         ForEach(["Screen","Gaps","Write","Verify","History","Models"], id: \.self) { Text($0) }
                     }.labelsHidden().pickerStyle(.segmented).frame(width: 480)
-                    Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                    Button("Done") { leavingWriter { dismiss() } }.keyboardShortcut(.cancelAction)
                 }.disabled(busy)
                 TextField("Research question", text: $project.question).textFieldStyle(.roundedBorder).disabled(busy)
                 Divider()
@@ -74,17 +82,44 @@ struct ProjectsView: View {
                     Button("Cancel") { job?.cancel() }
                 }
             }
-        }.padding().frame(width: 990, height: 600).interactiveDismissDisabled(busy)
+        }.padding().frame(width: 990, height: 640).interactiveDismissDisabled(busy || panel == "Write")
         .onAppear {
             guard !initialized else { return }
             initialized = true
             switchTo(projects.first { $0.id.uuidString == last } ?? projects.first ?? Project())
+            if startsInWriter { panel = "Write" }
         }
         .onChange(of: project) { old, new in
             if old.manuscript != new.manuscript { audit = [] }
             persist()
         }
-        .onDisappear { job?.cancel(); persist() }
+        .onDisappear { job?.cancel(); persist(); writer.closePage(); writer.update = nil; writer.reviseSelection = nil }
+        .onChange(of: writer.error) { _, value in
+            if !value.isEmpty { error = value; writer.error = "" }
+        }
+        .sheet(isPresented:$editingPassage) {
+            VStack(alignment:.leading) {
+                Text("Passage to revise").font(.headline)
+                Menu("Choose paragraph") {
+                    ForEach(Array(project.manuscript.components(separatedBy:"\n").enumerated()),id:\.offset) { _,line in
+                        if !line.isEmpty && !line.hasPrefix("#") {
+                            Button(String(line.prefix(95))) { passage = line; ticket = nil }
+                        }
+                    }
+                }
+                ScrollView {
+                    Text(passage.isEmpty ? "Select a passage or choose a paragraph." : passage)
+                        .textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading).padding(10)
+                }.background(.quaternary.opacity(0.3),in:RoundedRectangle(cornerRadius:6))
+                HStack {
+                    Button("Cancel") { editingPassage = false }
+                    Spacer()
+                    ForEach(revisionActions,id:\.self) { action in
+                        Button(action) { editingPassage = false; generate(action) }
+                    }.disabled(passage.isEmpty || passage.count > 4800 || passage.contains("\n"))
+                }
+            }.padding().frame(width:740,height:300)
+        }
         .alert("Projects", isPresented: Binding(get: { !error.isEmpty }, set: { if !$0 { error = "" } })) {
             Button("OK") { error = "" }
         } message: { Text(error) }
@@ -98,19 +133,34 @@ struct ProjectsView: View {
             VStack(alignment: .leading) {
                 Text("AI suggestion · check facts and references").font(.headline)
                 HStack {
-                    if replace { ScrollView { Text(project.manuscript).textSelection(.enabled) }.frame(width: 300) }
+                    if replace { ScrollView { Text(passage).textSelection(.enabled) }.frame(width: 300) }
                     TextEditor(text: $suggestion)
                 }
                 HStack {
                     Button("Discard") { suggestion = "" }.keyboardShortcut(.cancelAction)
                     Spacer()
-                    Button(replace ? "Accept replacement" : "Append to manuscript") {
-                        project.snapshot()
-                        project.manuscript = replace ? suggestion : project.manuscript + "\n\n" + suggestion
-                        project.snapshot(origin: "AI-assisted · accepted by reviewer")
+                    Button(replace ? "Accept replacement" : "Insert at cursor") {
+                        let proposed = suggestion
+                        if replace {
+                            do { try WriterPassage(passage).validate(proposed) }
+                            catch { reviewIssue = error.localizedDescription; return }
+                        }
+                        reviewIssue = ""
                         suggestion = ""
-                    }.buttonStyle(.borderedProminent)
+                        run("Applying reviewed edit") {
+                            try await writer.flush()
+                            project.snapshot(origin:"Before AI edit")
+                            if replace {
+                                try await writer.replace(passage,with:proposed,ticket:ticket)
+                            } else {
+                                _ = try await writer.perform("insert",["text":proposed])
+                            }
+                            try await writer.flush()
+                            project.snapshot(origin:"AI-assisted · accepted by reviewer")
+                        }
+                    }.buttonStyle(.borderedProminent).disabled(suggestion.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                 }
+                if !reviewIssue.isEmpty { Text(reviewIssue).foregroundStyle(.red).font(.callout) }
             }.padding().frame(width: 740, height: 430)
         }
     }
@@ -184,7 +234,7 @@ struct ProjectsView: View {
                     }.padding(5).background(source == b.id ? Color.accentColor.opacity(0.15) : .clear)
                 }.listStyle(.bordered)
             }.frame(width: 245)
-            Pages(view: pdf).frame(minWidth: 320)
+            Pages(view: pdf,customize:sourceMenu).frame(minWidth: 320)
             ScrollView {
                 VStack(alignment: .leading, spacing: 9) {
                     ProtocolForm(project: $project)
@@ -302,10 +352,10 @@ struct ProjectsView: View {
             Picker("Source", selection: Binding(get: { source }, set: { id in open(books.first { $0.id == id }) })) {
                 ForEach(books) { b in Text(b.title).tag(Optional(b.id)) }
             }.labelsHidden()
-            Pages(view: pdf)
+            Pages(view: pdf,customize:sourceMenu)
             if let book {
                 HStack {
-                    Button("Insert citation") { project.manuscript += citation(book) }
+                    Button("Insert citation") { insert(citation(book)) }
                         .onDrag { NSItemProvider(object: citation(book) as NSString) }
                     if !selectionText.isEmpty {
                         Image(systemName: "quote.bubble").help("Drag selected quotation with citation")
@@ -316,8 +366,9 @@ struct ProjectsView: View {
                               let page = selection.pages.first, let doc = pdf.document else {
                             error = "Select a passage in the PDF first."; return
                         }
-                        project.manuscript += "\n\n> " + text.split(whereSeparator: \.isWhitespace).joined(separator: " ") +
-                            " " + Project.marker(book, papers, doc.index(for: page))
+                        guard selection.pages.count == 1 else { error = "Quote one page at a time."; return }
+                        insert("“" + text.split(whereSeparator: \.isWhitespace).joined(separator: " ") + "” " +
+                            Project.marker(book, papers, doc.index(for: page)))
                     }
                 }
             }
@@ -331,52 +382,249 @@ struct ProjectsView: View {
             }
         }
     }
+    private func sourceMenu(_ menu:DocumentMenu,_ target:PageTarget) {
+        guard let book else { return }
+        let marker=Project.marker(book,papers,target.index)
+        if panel=="Write" {
+            if target.singlePage {
+                menu.command("Quote Selection in Writer","text.quote",enabled:writer.ready && !busy) {
+                    insert(target.quotation(marker))
+                }
+            }
+            menu.command("Insert Citation in Writer","book.closed",enabled:writer.ready && !busy) { insert(" "+marker) }
+            menu.addItem(.separator())
+        }
+        menu.citations(target,marker:marker)
+    }
     private func citation(_ b: Book) -> String {
         let page = pdf.currentPage.flatMap { pdf.document?.index(for: $0) } ?? 0
         return " " + Project.marker(b, papers, page)
     }
-    private var writing: some View {
-        VStack {
-            HStack {
-                Button { focus.toggle() } label: { Image(systemName: focus ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }.help("Focus mode")
-                Toggle("Preview", isOn: $preview).toggleStyle(.button)
-                Button("Snapshot") { project.snapshot() }
-                Picker("Review", selection: $project.review) {
-                    Text("Included studies").tag(UUID?.none)
-                    ForEach(desk.reviews ?? []) { r in Text(r.question).tag(Optional(r.id)) }
-                }.frame(maxWidth: 260)
-                Spacer()
-                Menu("Assist") {
-                    Button("Draft outline") { generate("Outline") }
-                    ForEach(["Rewrite academically","Proofread","Refine argument"], id: \.self) { title in
-                        Button(title) { generate(title) }.disabled(project.manuscript.isEmpty)
-                    }
-                }.fixedSize()
-                Menu("Export") {
-                    ForEach(["md","docx","tex"], id: \.self) { ext in
-                        Button(ext.uppercased()) {
-                            do { save(try Project.export(document, format: ext), "Manuscript." + ext) }
-                            catch { self.error = error.localizedDescription }
-                        }
-                    }
-                }.fixedSize()
+    private func leavingWriter(_ next: @escaping @MainActor () -> Void) {
+        guard panel == "Write", writer.ready else { next(); return }
+        run("Saving manuscript") {
+            try await writer.flush()
+            persist()
+            next()
+        }
+    }
+    @State private var reviewIssue = ""
+    private func choosePassage(_ fallback:String = "") {
+        guard !Ollama.strict else { error="Strict Academic Mode blocks generative drafting."; return }
+        run("Reading selection") {
+            let target = try await writer.revisionTarget()
+            try await writer.flush()
+            passage = target.text.isEmpty ? fallback : target.text
+            ticket = target.ticket
+            editingPassage = true
+        }
+    }
+    private func launchWriter(file: Data? = nil, template: String = "") {
+        let id = project.id
+        writer.reviseSelection = { text in
+            guard project.id == id, writer.ready, !busy else { return }
+            choosePassage(text)
+        }
+        writer.update = { state in
+            guard project.id == id else { return }
+            project.writerFile = state.data
+            project.manuscript = state.text
+        }
+        writer.open(data:file, text:project.manuscript, title:project.title, template:template)
+    }
+    private func replaceDraft(file: Data? = nil, template: String = "") {
+        leavingWriter {
+            project.snapshot(origin:"Before "+(template.isEmpty ? "opening DOCX" : template))
+            launchWriter(file:file,template:template)
+        }
+    }
+    private func insert(_ value: String) {
+        run("Inserting passage") {
+            _ = try await writer.perform("insert",["text":value])
+            try await writer.flush()
+        }
+    }
+    private func updateZotero(refresh: Bool) {
+        run(refresh ? "Refreshing Zotero fields" : "Building Zotero bibliography") {
+            try await writer.flush()
+            guard let uris=try await writer.perform("zoteroURIs") as? [String], !uris.isEmpty else {
+                throw LocalError("No Zotero fields linked to this library.")
             }
-            HSplitView {
-                if !focus { reading }
-                TextEditor(text: $project.manuscript).font(.system(size: 15)).lineSpacing(4).frame(minWidth: 275)
-                if preview {
-                    ScrollView {
-                        let lines = document.components(separatedBy: "\n")
-                        LazyVStack(alignment: .leading) {
-                            ForEach(lines.indices, id: \.self) { n in
-                                Text(Project.formatted(lines[n])).textSelection(.enabled)
-                            }
-                        }.frame(maxWidth: .infinity, alignment: .leading).padding()
-                    }.frame(minWidth: 255)
+            let source=refresh ? try await ZoteroReader().fetch() : papers
+            var cited=[Paper]()
+            for uri in uris {
+                let matches=source.filter { $0.zoteroURI==uri }
+                guard matches.count==1, var paper=matches.first, let local=papers.first(where:{$0.zoteroURI==uri}) else {
+                    throw LocalError("Missing or ambiguous Zotero item. Reimport the library or refresh in Word.")
+                }
+                paper.id=local.id; paper.key=local.key; paper.book=local.book
+                cited.append(paper)
+            }
+            let bibliography=try await CitationEngine.format(cited,as:"apa").text
+            if refresh {
+                var records=[[String:Any]]()
+                for paper in cited {
+                    try Task.checkCancellation()
+                    records.append(try await paper.writerRecord())
+                }
+                project.snapshot(origin:"Before Zotero refresh")
+                _ = try await writer.perform("zoteroRefresh",["records":records,"bibliography":bibliography])
+                for paper in cited {
+                    if let i=desk.references?.firstIndex(where:{$0.id==paper.id}) { desk.references?[i]=paper }
+                }
+            } else {
+                _ = try await writer.perform("zoteroBib",["text":bibliography])
+            }
+            try await writer.flush()
+        }
+    }
+    private var referencesMenu: some View {
+        Menu("References") {
+            Button("Import local Zotero library") {
+                run("Reading local Zotero library") {
+                    let items = try await ZoteroReader().fetch()
+                    _ = desk.importReferences(items)
                 }
             }
-            Text("\(project.manuscript.split(whereSeparator: \.isWhitespace).count) words · \(project.versions.count) snapshots")
-                .font(.caption).foregroundStyle(.secondary)
+            Menu("Insert reference") {
+                ForEach(papers) { p in
+                    Button(p.zoteroURI == nil ? p.title : "Zotero: "+p.title) {
+                        run("Inserting reference") {
+                            let input=try await p.writerRecord()
+                            _ = try await writer.perform(p.zoteroURI == nil ? "cite":"zotero",input)
+                            try await writer.flush()
+                        }
+                    }
+                }
+            }.disabled(papers.isEmpty)
+            Button("Insert Word bibliography") { run("Creating bibliography") { _ = try await writer.perform("bib") } }
+            Button("Insert Zotero bibliography") { updateZotero(refresh:false) }
+            Button("Refresh Zotero fields") { updateZotero(refresh:true) }
+        }.fixedSize()
+    }
+    private var writerMenu: some View {
+        Menu("File") {
+            Button("Open DOCX…") {
+                let picker = NSOpenPanel()
+                picker.allowedContentTypes = [UTType(filenameExtension:"docx")!]
+                guard picker.runModal() == .OK, let url = picker.url else { return }
+                do {
+                    guard try url.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? Int.max <= 24*1024*1024
+                        else { throw LocalError("Choose a DOCX smaller than 24 MiB.") }
+                    replaceDraft(file:try Data(contentsOf:url))
+                } catch { self.error = error.localizedDescription }
+            }
+            Menu("New from template") {
+                ForEach(["Journal","Thesis","Dissertation"],id:\.self) { name in
+                    Button(name) { replaceDraft(template:name) }
+                }
+            }
+            Button("Snapshot") { leavingWriter { project.snapshot() } }
+            Divider()
+            ForEach(["docx","pdf","md","tex"],id:\.self) { ext in
+                Button("Export "+ext.uppercased()+"…") {
+                    run("Preparing manuscript") {
+                        let state = try await writer.flush()
+                        let data: Data
+                        switch ext {
+                        case "docx": data = state.data
+                        case "pdf": data = try await writer.pdf()
+                        default: data = try Project.export(document,format:ext)
+                        }
+                        save(data,"Manuscript."+ext)
+                    }
+                }
+            }
+        }.fixedSize()
+    }
+    private func editorCommand(_ command:String) {
+        run("Editing document") {
+            _ = try await writer.perform(command)
+            try await writer.flush()
+        }
+    }
+    private var editMenu: some View {
+        Menu("Edit") {
+            Button("Undo",systemImage:"arrow.uturn.backward") { editorCommand("undo") }
+            Button("Redo",systemImage:"arrow.uturn.forward") { editorCommand("redo") }
+            Divider()
+            Button("Bold",systemImage:"bold") { editorCommand("bold") }
+            Button("Italic",systemImage:"italic") { editorCommand("italic") }
+            Button("Underline",systemImage:"underline") { editorCommand("underline") }
+        }.fixedSize().disabled(!writer.ready)
+    }
+    private var assistMenu: some View {
+        Menu {
+            if Ollama.strict {
+                Text("Strict Academic Mode: drafting disabled")
+            } else {
+                Section("Selection or current paragraph") {
+                    ForEach(revisionActions,id:\.self) { action in
+                        Button(action,systemImage:action == "Proofread" ? "text.badge.checkmark" : "pencil.line") {
+                            generate(action,fromEditor:true)
+                        }
+                    }
+                    Button("Choose passage…",systemImage:"text.cursor") { choosePassage() }
+                }
+                Section("Research project") {
+                    Button("Draft outline from sources",systemImage:"list.bullet.indent") { generate("Outline") }
+                }
+            }
+        } label: { Label("Assist",systemImage:"sparkles") }
+        .fixedSize().disabled(!writer.ready)
+    }
+    private var writing: some View {
+        VStack(spacing:6) {
+            HStack {
+                Button { focus.toggle() } label: {
+                    Image(systemName:focus ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                }.help("Focus mode")
+                Button { sideBySide.toggle() } label: { Image(systemName:"sidebar.left") }
+                    .help("Show or hide source PDF")
+                Text("Writer").font(.headline)
+                writerMenu
+                editMenu
+                referencesMenu
+                assistMenu
+                if !Ollama.strict {
+                    Button("Proofread",systemImage:"text.badge.checkmark") { generate("Proofread",fromEditor:true) }
+                        .help("Proofread selection or current paragraph").disabled(!writer.ready)
+                }
+                Button("Strict audit") {
+                    run("Checking claims against indexed passages") {
+                        try await writer.flush()
+                        let text = project.manuscript
+                        focus = false
+                        panel = "Verify"
+                        guard Offline.available else { throw LocalError("The strict verifier needs the offline edition.") }
+                        let rows = try await engine.audit(text, books:books, papers:papers)
+                        let checked = try await CrossEncoder.verifier.assess(rows)
+                        try Task.checkCancellation()
+                        audit = checked.map { item in
+                            let supported = !item.sources.isEmpty && item.title.contains(" · Supported · ")
+                                && !item.title.contains("Review required") && !item.title.contains("Uncited")
+                            return supported ? item : Project.Insight(title:"Insufficient or disputed evidence · " + item.title,
+                                                                      text:item.text, sources:item.sources)
+                        }
+                        if audit.isEmpty { error = "No verifiable claims. This draft has not been validated." }
+                    }
+                }
+                Spacer()
+                if !writer.ready {
+                    Button("Reopen saved draft") { launchWriter(file:project.writerFile) }
+                } else {
+                    Text(writer.summary).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            HSplitView {
+                if sideBySide && !focus && !books.isEmpty { reading }
+                WriterCanvas(host:writer).frame(minWidth:450)
+            }
+        }
+        .onAppear { launchWriter(file:project.writerFile) }
+        .onDisappear { writer.closePage(); writer.update = nil; writer.reviseSelection = nil }
+        .onChange(of:writer.ready) { _,ready in
+            if ready { Task { do { try await writer.flush() } catch { self.error = error.localizedDescription } } }
         }
     }
     private var history: some View {
@@ -389,6 +637,7 @@ struct ProjectsView: View {
                     Button("Restore snapshot") {
                         project.snapshot()
                         project.manuscript = compare.text
+                        project.writerFile = compare.writerFile
                         panel = "Write"
                     }
                     ScrollView { Text(compare.text).textSelection(.enabled) }
@@ -405,25 +654,44 @@ struct ProjectsView: View {
         Form {
             Text(Offline.pro ? "Research Pro" : "Standard").font(.title2.bold())
             Text("Available memory: " + ByteCountFormatter.string(fromByteCount: Int64(Project.availableMemory), countStyle: .memory))
-            ForEach(Project.tasks, id: \.self) { role in
-                Picker(role, selection: Binding(get: { project.roles[role] ?? "" }, set: { project.roles[role] = $0 })) {
-                    Text("Automatic").tag("")
-                    ForEach(models, id: \.self) { Text($0).tag($0) }
+            if let native=client.native {
+                LabeledContent("AI provider",value:native.name)
+                if let issue=native.unavailable { Text(issue).foregroundStyle(.secondary) }
+            } else {
+                ForEach(Project.tasks, id: \.self) { role in
+                    Picker(role, selection: Binding(get: { project.roles[role] ?? "" }, set: { project.roles[role] = $0 })) {
+                        Text("Active model").tag("")
+                        ForEach(models, id: \.self) { Text($0).tag($0) }
+                    }
                 }
             }
         }.formStyle(.grouped)
     }
-    private func generate(_ action: String) {
+    private func generate(_ action: String, fromEditor: Bool = false) {
         run("Selecting local models") {
-            let inventory = try await client.inventory()
-            func model(_ role: String) throws -> String {
-                try Project.choose(role, preferences: project.roles, inventory: inventory, available: UInt64(Project.availableMemory))
-            }
+            reviewIssue = ""
             if Ollama.strict && action == "Gaps" {
                 let studies = try await engine.extractStudies(project.question, books: selected, papers: papers)
                 project.insights = Integrity.reason(studies)
                 if project.insights.isEmpty { error = "Insufficient evidence for comparison." }
                 return
+            }
+            guard !Ollama.strict else { throw LocalError("Strict Academic Mode blocks generative drafting.") }
+            if fromEditor {
+                let target = try await writer.revisionTarget()
+                try await writer.flush()
+                ticket = target.ticket
+                passage = target.text
+                if passage.isEmpty { editingPassage = true; return }
+            }
+            guard let active=await prepareAssistant() else {
+                throw LocalError(client.native?.unavailable ?? "Choose a connected model in Ask.")
+            }
+            try Task.checkCancellation()
+            let inventory = try await client.inventory()
+            func model(_ role: String) throws -> String {
+                if client.native != nil || project.roles[role]?.isEmpty != false { return active }
+                return try Project.choose(role, preferences: project.roles, inventory: inventory, available: UInt64(Project.availableMemory))
             }
             if action == "Gaps" || action == "Outline" {
                 let topic = project.question.isEmpty && action == "Outline" ? review?.question ?? "" : project.question
@@ -465,21 +733,12 @@ struct ProjectsView: View {
                 suggestion = output.joined(separator: "\n\n")
             } else {
                 let writer = try model("Writing")
-                var remaining = project.manuscript[...]
-                var output: [String] = []
-                while !remaining.isEmpty {
-                    let block = remaining.prefix(4800)
-                    let end = block.count == remaining.count ? block.endIndex :
-                        block.dropFirst(3000).lastIndex(where: \.isWhitespace) ?? block.endIndex
-                    status = "\(action) · \(writer) · part \(output.count+1)"
-                    let result = try await client.assist(action + ". Preserve Markdown, meaning and all citations.",
-                        input: String(remaining[..<end]), model: writer)
-                    output.append(result)
-                    remaining = remaining[end...]
-                }
+                status = "\(action) · \(writer)"
+                let proposed = try await client.revisePassage(passage,action:action,model:writer)
                 try Task.checkCancellation()
+                guard proposed != passage else { throw LocalError("No changes suggested for this passage.") }
                 replace = true
-                suggestion = output.joined(separator: "\n\n")
+                suggestion = proposed
             }
         }
     }
