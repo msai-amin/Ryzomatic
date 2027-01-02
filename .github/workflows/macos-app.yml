@@ -41,6 +41,8 @@ jobs:
         continue-on-error: true
         run: |
           shots="$RUNNER_TEMP/shots"
+          # A purple system accent shows whether the app keeps its own.
+          defaults write -g AppleAccentColor -int 5
           app="$PWD/.build/Ryzomatic.app"
           for theme in Dark Light Sepia; do
             home=$(mktemp -d)

@@ -24,12 +24,14 @@ enum Theme {
     @MainActor static func apply(_ name:String) {
         NSApplication.shared.appearance = appearance(name)
     }
-    // Call before AppKit first reads its colors.
-    @MainActor static func launch() {
+    // AppKit reads this when NSApplication is created, so call it before that.
+    static func claimAccent() {
         // -2 selects Multicolor for this app only, so AppKit uses AccentColor
         // from Assets.car even if System Settings has another accent. macOS
         // does not document the value; if it is ignored, menus use that accent.
         UserDefaults.standard.set(-2,forKey:"AppleAccentColor")
+    }
+    @MainActor static func launch() {
         apply(UserDefaults.standard.string(forKey:"appearance") ?? "System")
     }
 }

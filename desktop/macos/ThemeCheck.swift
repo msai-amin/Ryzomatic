@@ -15,7 +15,7 @@ import PDFKit
     static func near(_ a:[Int],_ b:[Int]) -> Bool { zip(a,b).allSatisfy { abs($0-$1)<=6 } }
 
     static func main() {
-        // The delegate adaptor in the app also runs this after NSApp exists.
+        Theme.claimAccent()
         let app=NSApplication.shared
         Theme.launch()
         app.setActivationPolicy(.regular)

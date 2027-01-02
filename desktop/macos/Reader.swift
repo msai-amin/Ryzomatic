@@ -129,6 +129,7 @@ private extension Notification.Name {
 @main
 #endif
 struct Ryzomatic: App {
+    init() { Theme.claimAccent() }
     @NSApplicationDelegateAdaptor(ReaderDelegate.self) private var delegate
     var body: some Scene {
         Window("Ryzomatic", id: "reader") {
