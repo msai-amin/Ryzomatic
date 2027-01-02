@@ -1,6 +1,9 @@
 import PDFKit
 import Vision
 import CoreImage
+#if SCAN_TRACE
+import CryptoKit
+#endif
 
 struct RevisionPage: Identifiable, Sendable {
     struct Run: Sendable {
@@ -56,6 +59,55 @@ struct RevisionPage: Identifiable, Sendable {
 }
 
 enum ScanRestore {
+    #if SCAN_TRACE
+    static func fixedRaster(_ page: PDFPage, scale: CGFloat) throws -> CGImage {
+        let bounds = page.bounds(for:.cropBox)
+        let size = CGSize(width:bounds.width*scale,height:bounds.height*scale)
+        guard size.width.isFinite, size.height.isFinite,
+              size.width > 0, size.height > 0, max(size.width,size.height) <= 4096,
+              let space = CGColorSpace(name:CGColorSpace.sRGB)
+        else { throw LocalError("Invalid scan geometry") }
+        let rounding: FloatingPointRoundingRule
+        if CommandLine.arguments.contains("--source-grid") {
+            // These fixtures are authored at 300 dpi. Avoid rounding a
+            // second time in the direction of the resampling operation.
+            rounding = scale < 300.0/72 ? .up : .down
+        } else {
+            rounding = CommandLine.arguments.contains("--inward")
+                ? .down : (CommandLine.arguments.contains("--outward") ? .up : .toNearestOrAwayFromZero)
+        }
+        let width = max(1,Int(size.width.rounded(rounding)))
+        let height = max(1,Int(size.height.rounded(rounding)))
+        guard let surface = CGContext(data:nil,width:width,height:height,bitsPerComponent:8,
+                                      bytesPerRow:width*4,space:space,
+                                      bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { throw LocalError("Missing bitmap context") }
+        let rect = CGRect(x:0,y:0,width:width,height:height)
+        surface.setFillColor(gray:1,alpha:1)
+        surface.fill(rect)
+        surface.clip(to:rect)
+        surface.interpolationQuality = .default
+        surface.scaleBy(x:CGFloat(width)/bounds.width,y:CGFloat(height)/bounds.height)
+        page.draw(with:.cropBox,to:surface)
+        guard let image = surface.makeImage() else { throw LocalError("Missing scan raster") }
+        return image
+    }
+
+    // Hash visible bytes only: provider row padding is not image evidence.
+    static func fingerprint(_ image: CGImage) throws -> String {
+        guard let data = image.dataProvider?.data, let start = CFDataGetBytePtr(data),
+              CFDataGetLength(data) >= image.height*image.bytesPerRow
+        else { throw LocalError("Missing scan pixels") }
+        defer { withExtendedLifetime(data) {} }
+        var hash = SHA256()
+        for y in 0..<image.height {
+            hash.update(bufferPointer:UnsafeRawBufferPointer(
+                start:start.advanced(by:y*image.bytesPerRow),
+                count:(image.width*image.bitsPerPixel+7)/8))
+        }
+        return hash.finalize().map { String(format:"%02x",$0) }.joined()
+    }
+    #endif
     static func consensus(_ angles: [Double]) -> Double {
         let samples = angles.filter { abs($0) < 0.2 }.sorted()
         guard samples.count >= 2 else { return 0 }
@@ -111,8 +163,12 @@ enum ScanRestore {
                 guard let page = doc.page(at:pageIndex) else { throw LocalError("Missing page.") }
                 let bounds = page.bounds(for:.cropBox)
                 let scale = 2400 / max(1,bounds.width,bounds.height)
+                #if SCAN_TRACE && FIXED_SCAN
+                let raw = try fixedRaster(page,scale:scale)
+                #else
                 let thumb = page.thumbnail(of:CGSize(width:bounds.width*scale,height:bounds.height*scale),for:.cropBox)
                 guard let raw = thumb.cgImage(forProposedRect:nil,context:nil,hints:nil) else { throw LocalError("Cannot rasterize page.") }
+                #endif
                 let oriented = CIImage(cgImage:raw).oriented(rotation == 90 ? .right : rotation == 180 ? .down : rotation == 270 ? .left : .up)
                 let adjusted = clean(oriented,contrast:contrast,levelShadows:levelShadows)
                 guard let preview = ci.createCGImage(adjusted,from:adjusted.extent) else { throw LocalError("Cannot clean scan.") }
@@ -135,8 +191,36 @@ enum ScanRestore {
                 request.recognitionLevel = .accurate
                 request.automaticallyDetectsLanguage = true
                 try VNImageRequestHandler(cgImage:image).perform([request])
+                #if SCAN_TRACE && FIXED_SCAN
+                var observations = request.results ?? []
+                // Sparse pages have room for a larger recognition pass.
+                // Uniform scaling preserves normalized Vision coordinates.
+                if CommandLine.arguments.contains("--sparse"), let lines = request.results,
+                   !lines.isEmpty, lines.count <= 10 {
+                    let scaled = CIImage(cgImage:image).applyingFilter("CILanczosScaleTransform",
+                        parameters:[kCIInputScaleKey:2.0,kCIInputAspectRatioKey:1.0])
+                    guard let enlarged = ci.createCGImage(scaled,from:scaled.extent.integral)
+                    else { throw LocalError("Missing sparse scan") }
+                    let retry = VNRecognizeTextRequest()
+                    retry.recognitionLevel = .accurate
+                    retry.automaticallyDetectsLanguage = true
+                    try VNImageRequestHandler(cgImage:enlarged).perform([retry])
+                    if let second = retry.results, second.count == lines.count,
+                       zip(lines,second).allSatisfy({ $0.boundingBox.intersects($1.boundingBox) }) {
+                        observations = second
+                    }
+                }
+                #else
+                let observations = request.results ?? []
+                #endif
+                #if SCAN_TRACE
+                let transcript = observations.compactMap { $0.topCandidates(1).first?.string }
+                print("TRACE",destination.lastPathComponent,angle,
+                      try fingerprint(raw),try fingerprint(preview),try fingerprint(image),
+                      SHA256.hash(data:Data(transcript.joined(separator:"\n").utf8)))
+                #endif
                 context.setTextDrawingMode(.invisible)
-                for observation in request.results ?? [] {
+                for observation in observations {
                     guard let candidate = observation.topCandidates(1).first else { continue }
                     let box = observation.boundingBox.applying(CGAffineTransform(scaleX:rect.width,y:rect.height))
                     // Scale the whole run, including glyph advances. Stretching

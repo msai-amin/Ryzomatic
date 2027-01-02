@@ -88,9 +88,9 @@ def corridor(layers, first, second, horizontal):
     return True
 
 
-def single_line(image):
+def single_line(image, *, border=14):
     buffer = io.BytesIO()
-    ImageOps.expand(image, border=14, fill=255).save(buffer, format="PNG")
+    ImageOps.expand(image, border=border, fill=255).save(buffer, format="PNG")
     result = subprocess.run(["tesseract", "stdin", "stdout", "-l", "eng", "--psm", "7", "tsv"],
                             input=buffer.getvalue(), capture_output=True, timeout=15, check=True,
                             env={**os.environ, "OMP_THREAD_LIMIT": "1"})

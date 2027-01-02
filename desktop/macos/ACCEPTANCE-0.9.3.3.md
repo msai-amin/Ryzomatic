@@ -11,6 +11,870 @@ calibration issue. Earlier P1 holds below record the decision at each
 checkpoint. The model and release gates remain closed. This is a source
 change only: no new scientific model, confidence changes or DMG rebuild.
 
+### Paired film confirmation
+
+**Combined film check passed on this table; hold integration.**
+[Reproduction](experiments/p1-ocr/README.md#paired-film-confirmation).
+Settings were selected on known errors and screened against this same
+table. This is not document-disjoint validation.
+
+| Evidence | Values | Complete pairs |
+| --- | ---: | ---: |
+| Earlier fixed reads | 39/46 | 6/11 |
+| New fixed reads alone | 45/46 | 10/11 |
+| Combined, no losses | 46/46 | 11/11 |
+
+Recovered zero-based slots 8, 19, 25, 26, 28, 40 and 46. Only slot 24
+needed its earlier fixed verification. All 20 leaders retained. Two live
+captures and replay gave identical review SHA256
+0605318b17b924e581353fa8f7ed2ca73dd85d97c8886fe8f20431ea6caf874a.
+Both Vision views and both mandatory views from a single Tesseract
+profile must agree on the whole decimal. Per-word minimum remains 80;
+extra views can veto but never fill a gap. No confident rival in the new
+capture. Historical disagreements remain flagged, including slot 25.
+The old restoration check still fails in isolation. No change to the
+original low-resolution PDF (320/322 digits and 0/11 verified pairs).
+
+234 experiment and 145 desktop tests passed. Both builds retained
+173/173 PDFView anchors. Both rendering cohorts repeated with no scored
+page losses. Raw numbered holdout detections varied from 4/5 to 5/5;
+consensus retained 5/5 and development 11/11. Source replay retained 814
+values, equation holdouts 10/57, reviewed borderless 111/111. Structure,
+placement, primary optical and single-image punctuation gates still fail.
+Keep this experiment out of runtime and packages.
+
+### Restored film and separator review
+
+**Hold integration.** [Reproduction](experiments/p1-ocr/README.md#restored-film-and-separator-review).
+Development on known errors, not a new holdout. No production changes.
+
+| Film evidence | Values | Pairs |
+| --- | ---: | ---: |
+| Prior fixed whole reads | 30/46 | 3/11 |
+| Restored fixed views alone | 32/46 | 4/11 |
+| Prior plus fixed restored views | 39/46 | 6/11 |
+| Prior plus restored views with retries, diagnostic | 41/46 | 7/11 |
+
+Both live captures reproduced the counts. Both restored Vision views
+matched all values. Of six conflicts only slot 37 cleared both fixed
+Tesseract views as well. Slots 8 and 28 needed retries; 19 has matching
+original Tesseract reads but only one qualified restored read. Slot 25
+has a new competing 2201.294 and 46 has no qualified Tesseract read.
+Slots 26 and 40 also lack fixed confirmation. All prior intact cells
+retained. Cross-scan consensus remains 322/322 digits; the primary-only
+gate is unchanged at 0/11 verified pairs.
+
+**Separator 193:** transcribe the visible mark as a point (2.852).
+Keep the inferred grouped value 2,852 separate, never automatically parse
+the literal as a decimal measurement. Both scans show a compact mark
+without a descending tail. In the four right-hand blocks 39 of 106
+other controls had concordant shape calls, all consistent with column
+conventions; 67 abstained. This adjudicates appearance, not printer intent.
+
+229 experiment and 145 desktop tests passed. Both scan suites repeated;
+no scored page regressions. Both PDFView builds retained 173/173 anchors,
+marker consensus 11/11 and 5/5, 814 source readings and 10/57 equation
+holdouts. Earlier structure, placement, punctuation and optical gates
+remain open blockers.
+
+### Independent microfilm audit
+
+**Hold integration.** [Reproduction](experiments/p1-ocr/README.md#independent-microfilm-audit).
+Internet Archive SIM microfilm, reel IA1630027-03, scanned in Cebu at
+400 ppi. These are separate physical images, not renders of the NIST
+PDFs. The tables and disputes are known, not a fresh accuracy benchmark.
+
+[January 1952, printed page 25](https://archive.org/details/sim_united-states-national-bureau-of-standards-journal_1952-01_48_1/page/n24/mode/1up):
+microfilm-only consensus matched 46/46 values and 20/20 leaders across
+11/11 pairs. Count each engine once; require at least one literal point
+reading. Six zero-based slots have competing digit readings (8, 19, 25,
+28, 37, 46). Only 30/46 values and pairs 1, 10 and 11 pass both intact
+Vision and both Tesseract reads without digit conflict. Consensus does
+not authorize indexing.
+
+All four intact reads and both PP-OCR digit strings support 2199.046
+and 2291.302. Cross-scan review changed only slots 18 and 34, reaching
+322/322 digits. Primary alone remains 320/322, 9/11 digit-only pairs and
+0/11 verified pairs. The reference joins only after draft generation.
+
+[July 1949, printed page 39](https://archive.org/details/sim_united-states-national-bureau-of-standards-journal_1949-07_43_1/page/n42/mode/1up):
+mark 183 extends two pixels below the leading numeral at all three
+thresholds, supporting a comma in 3,165. Mark 193 has depths -1, 0, -1
+pixels, supporting the earlier point-like reading despite the contextual
+grouping 2,852. Do not silently normalize either. Of 30 other separators,
+23 shape calls agreed with column labels, seven abstained. One film
+frame is not proof of the original typesetter's intent.
+
+223 OCR and 145 desktop tests passed. Both rendering cohorts repeated
+without trace changes or scored page regressions. Both viewer builds
+retained 173/173 anchors, marker consensus 11/11 and 5/5, source replay
+814 correct readings, nine complete pairs and equation holdouts 10/57.
+Placement, structure, single-image punctuation, primary optical and film
+verification checks remain red. No production or packaging changes.
+
+### Shared digits and external rendering
+
+**Hold integration.** [Reproduction](experiments/p1-ocr/README.md#shared-digits-and-external-rendering).
+This is development on known errors, not independent numerical validation.
+
+| Pixel-only draft | Correct digits | Complete strings | Digit-only pairs |
+| --- | ---: | ---: | ---: |
+| Original | 313/322 | 37/46 | 4/11 |
+| Shared convolution | 314/322 | 38/46 | 7/11 |
+| Combined, twice | 320/322 | 44/46 | 9/11 |
+
+Seven corrections, no lost original digits or previously correct challenge
+strings. Pair 4 still reads 2199040 instead of 2199046; pair 6 reads
+2291802 instead of 2291302. No separator assumed. All 11 placements and
+assisted pairs retained. The intact optical gate still verifies 2/46
+values and **0/11 pairs**. Neither embedded text nor the reference can
+authorize an indexed cell.
+
+Independent baseline measurement on the same JPEG, not a second physical
+scan: 112/192 control shapes called, none conflicting, 80 withheld.
+Mark 183 descends 5.6–8.3% of numeral height (inconclusive); 193 descends
+0–2.8% (point-like, consistent with the five nearest shapes). Both
+contextual groupings survive, but neither literal comma is confirmed.
+
+Three new NIST documents, two launches each of debug and optimized:
+identical trace and reopened text per page (451, 646 and 558 output
+words). Repeatability only; no reference transcripts. MP 240 page 8
+failed searchability in both builds with 0.13% dark pixels; reported
+separately, replaced by page 9 for the three text-page comparisons.
+The ten earlier pages retained 19/1,483 edits in all four runs with no
+per-page regression.
+
+217 experiment and 145 desktop tests passed. Both PDFView builds retained
+173/173 anchors; marker consensus 11/11 and 5/5. Source replay retained
+814 readings and nine complete pairs across the broader corpus. Reviewed
+borderless placements 111/111, frozen 107/111. Equation holdouts 10/57.
+Structure, placement (25/27 pairs), single-image punctuation and optical
+gates still fail. No runtime model or package changes.
+
+### Source grid, microprint and glyphs
+
+**Scan gate passed on the development cohort; hold integration.**
+[Reproduction](experiments/p1-ocr/README.md#source-grid-microprint-and-glyphs).
+
+For the 300 dpi fixtures, round the target grid outward for reductions
+and inward for enlargements. For at most ten recognized lines, retry
+at double resolution. Retain the first pass unless line counts match
+and corresponding boxes overlap. No page IDs or reference words enter
+these decisions. The two flags are diagnostic only.
+
+| Page | Previous reference | Inward | Candidate |
+| --- | ---: | ---: | ---: |
+| b013 | 5 | 7 | 5 |
+| d011 | 2 | 0 | 0 |
+| g006 | 3 | 2 | 2 |
+| i012 | 3 | 4 | 3 |
+| All ten / 1,483 words | 22 | 22 | 19 |
+
+No page lost against either comparator. Two debug and two optimized
+launches matched in angle, all three raster fingerprints, Vision
+transcript, reopened words and edit counts on this machine. The
+source-grid pass alone scored 20 but missed i012. Both 1.5x and 2x
+scored 19 overall; only 2x met every page threshold. This is selection
+on known pages, not evidence for other resolutions or unseen documents.
+
+**Microprint.** Trained on 120,000 synthetic random seven-digit
+strings at native pitch. Final synthetic exact 942/2,048 on separate
+fonts. The pinned primary image yielded 313/322 individual digits,
+37/46 strings and 4/11 complete digit pairs (2, 3, 9, 10). No reference,
+neighbor, embedded text or draft input. The fixed-layout reader cannot
+validate punctuation. No optical promotion: 2/46 verified values and
+0/11 verified pairs. Assisted drafts remain 44/44 and 11/11.
+
+**Native glyphs.** Compared the final block with 130 optically
+corroborated samples from other blocks of the same original JPEG.
+The test supported the other 30 marks with no swaps. Neither disputed
+glyph met the criteria. The 8 x 10 mark in 3,165 had mixed neighbors
+(best point .976 vs comma .968). The 6 x 8 mark in 2,852 had five point
+neighbors (.981 vs .961), insufficient margin and conflicting intact
+reads. Do not change either label or infer a literal point. Both
+remain supported by context only (zero accepts on 192 mismatch controls).
+
+**Retest.** 212 evaluator and 145 desktop tests passed. All 814
+verified values and nine verified pairs retained. Prior five marks
+recovered, all 127 integers withheld. Assisted synthetic 228/228,
+zero negative accepts. Both viewer builds retained all 173 anchors
+in three orders. LaTeX 84/527 and 10/57, borderless 107/111 frozen
+and 111/111 reviewed. Placement 48/52 endpoints, 25/27 pairs and
+22/26 unique references. Structure, single-image controls and optical
+completion remain blocked. No P0 or 100-paper rerun.
+
+### Fixed raster and independent ink trials
+
+**Hold integration.** The fixed render is compiled only for diagnostic
+builds. No app or package changes. [Reproduction](experiments/p1-ocr/README.md#fixed-render-and-ink-trials).
+
+**Repeatability.** Explicit sRGB bitmap, white background, PDFKit
+page draw, 2,400-pixel long edge and inward rounding. On this machine
+all three debug and two optimized launches matched exactly on all ten
+pages: raw, cleaned and deskewed pixels, angles, Vision transcripts,
+reopened word hashes and counts. Not a cross-machine guarantee.
+
+| Page | Previous 22-edit reference | Inward |
+| --- | ---: | ---: |
+| b013 | 5 | 7 |
+| d011 | 2 | 0 |
+| g006 | 3 | 2 |
+| i012 | 3 | 4 |
+| All (1,483 words) | 22 | 22 |
+
+Other pages unchanged. The per-page gate fails despite the equal
+total. Nearest rounding gave 24 edits, outward 23. Rejected other
+pilots included a native-resolution run (34) and direct Core Graphics
+draws with unsearchable pages. This is development on a known cohort.
+
+**Image-only findings.** The primary bilevel image matches the 96 dpi
+render after removing two top rows and a right column. Different
+renderings do not supply new samples. Among the 44 withheld values,
+none can satisfy the earlier whole-read prerequisite even before the
+confirmation pass. Two new stroke profiles produced at least one
+exact Vision read for 12/46 values and Tesseract for 2/46 (four
+opportunities per engine, not comparable to single-view accuracy).
+None met the joint threshold. No weaker rule or replacement of old
+conflicts: 2/46 verified, 11/11 placed, 0/11 pixel-verified pairs.
+Assisted review retained 44/44 and 11/11 pairs.
+
+The separate original JPEG audit on all 32 marks in the last spectral
+block confirmed 13/16 points and 12/16 commas, no swaps. Both disputed
+commas remain unknown optically. Contextual support remains separate:
+2/2 with zero accepts on 192 mismatch controls. All five earlier
+recoveries and 127 withheld integer controls remain intact.
+
+**Retest.** 209 evaluator and 145 desktop tests passed. All 814
+values and nine verified pairs retained. Assisted synthetic controls
+228/228 with no negative accepts. Both ordinary viewer builds retained
+173/173 anchors across three orders, with PDF diagnostics. Consensus
+markers 11/11 and 5/5. LaTeX 84/527 and 10/57, borderless 107/111
+frozen and 111/111 reviewed. Placement, structure and single-image
+controls remain incomplete. No P0 or full 100-paper rerun.
+
+### Whole-cell witnesses and scan variability
+
+**Hold integration.** Experimental only. No new indexed values or
+production OCR changes. [Reproduction](experiments/p1-ocr/README.md#whole-cell-and-stage-checks).
+
+**Table 24.** The distance-field trial interpolates the signed distance
+to ink rather than raw brightness. It uses the same primary raster,
+not the embedded text or drafts. Vision matched 7/46 numbers in at
+least one view (previously 3); Tesseract matched none at the existing
+floor (previously 1). Both found 42 candidate points using the same
+geometry. Do not replace the previous path. No new approvals: 2/46
+verified numbers and 0/11 verified pairs, 11/11 placed. Separate
+document-assisted review remains 44/44 drafts and 11/11 pairs.
+
+**Punctuation, development only.** Two intact views each from Vision
+and Tesseract confirmed the three commas (93,000; 1,443; 1,542) and
+two points (5990.6; 3.382). All 127 integer controls remained withheld.
+The two dense-table marks still fail the optical rule. No prior
+accepted mark was rewritten. These crops were explored during
+development; this is not a new blind test.
+
+**Separate contextual review.** In the [hydrocarbon table, p. 3](https://nvlpubs.nist.gov/nistpubs/jres/43/jresv43n1p37_A1b.pdf#page=3),
+both 3,165 and 2,852 have a literal comma reading from Tesseract
+and the independent whole-cell reader. Their paired wavelengths are
+3.160 and 3.506 micrometres. Only the grouped readings fit the
+reciprocal units at printed precision. No alternative left cell
+passed among 192 attempted mismatches, including unreadable controls.
+The page, columns and units are supplied. This does not verify
+the marks in isolation or restore the lost comma in the frozen gate.
+
+**Scan variability.** Repeated the ten hash-checked TIFF scans in
+fresh processes. Initially six debug runs had 22 edits and two
+optimized runs 24. The same rebuilt debug executable subsequently
+produced both 24 and 22. In this comparison the first different
+fingerprints were the PDFKit thumbnails of a006 and b013, before
+cleanup or Vision. Only b013 changed transcript and reopened words
+(7 to 5 edits); the angle was unchanged. In earlier runs f012 and
+g006 also varied by one edit in opposite directions. This localizes
+the first observed divergence, not its cause. Both totals remain
+below the 10% threshold on 1,483 words. Stability remains open.
+
+**Retest.** 206 evaluator and 145 desktop tests passed. Prior 814
+values and nine verified pairs retained. Assisted synthetic check
+228/228, zero negative accepts. Both viewer builds retained 173/173
+anchors across three orders. Consensus markers 11/11 and 5/5.
+LaTeX 84/527 and 10/57; borderless 107/111 frozen, 111/111 reviewed;
+four context checks passed. Placement still 48/52 endpoints,
+25/27 pairs and 22/26 unique references. Structure, single-image
+controls, pixel-only verification and dense completion still fail.
+No P0 or full 100-paper rerun.
+
+### Pixel-only pairs and dense punctuation
+
+**Hold integration.** Isolated test code only. No changes to app,
+index, confidence, weights or installers.
+[Reproduction](experiments/p1-ocr/README.md#pixel-only-and-dense-retry).
+
+**Primary Table 24.** The separate bilevel pass reads no embedded
+strings, archive or draft reports. A 96 dpi raster supplies 46 bodies
+and 20 leaders. The new component test found 42 possible points.
+Across two whole-cell views, Vision matched three numbers at least
+once and Tesseract one at the existing confidence floor. No new
+value met the full optical rule. All 11 pairs placed; 2/46 numbers
+and 0/11 complete pairs verified. Assisted review remains 44/44
+drafts and 11/11 pairs, strictly separate from optical support.
+
+**Development.** The retry changes only unknown marks. On the six
+affected papers, recovered 7/10 commas and 6/8 points. Final:
+120/123 commas, 178/180 points and 126/126 integers withheld, no
+swaps. The other five papers retained 296 commas, 211 points and
+12 integer controls. The former holdouts are development data now.
+
+**New dense scans.** Frozen rule, manually supplied bands and visual
+labels. First numeric column pair in each of nine blocks on the
+hydrocarbon page; both numeric columns on the cellulose page.
+
+| Paper | Commas | Points | Swaps | Integers withheld |
+| --- | ---: | ---: | ---: | ---: |
+| [Hydrocarbons, p. 3](https://nvlpubs.nist.gov/nistpubs/jres/43/jresv43n1p37_A1b.pdf#page=3) | 95/97 | 97/97 | 0 | n/a |
+| [Cellulose, p. 4](https://nvlpubs.nist.gov/nistpubs/jres/46/jresv46n1p38_A1b.pdf#page=4) | 17/17 | 18/18 | 0 | 1/1 |
+
+The earlier conflict check withheld three correct marks on the first
+page. The retry restored both points but not the comma in 3,165.
+The comma in 2,852 also remains withheld. Aggregate counts alone hide
+the lost comma. After the initial audit stopped on loss, the evaluation
+harness recorded every transition before failing; no detector or label
+changes. No claim of automatic table location or numeric transcription.
+
+**Retest.** 201 evaluator and 145 desktop tests passed. All 814
+verified values and nine previously verified pairs retained. Assisted
+synthetic check 228/228, zero negative accepts; single-image variants
+still fail. PDFView 173/173 anchors across three orders in both builds;
+book scans 24/1,483 word edits (previous run 22). Consensus markers
+11/11 and 5/5. LaTeX 84/527 and 10/57. Borderless 107/111 frozen and
+111/111 reviewed. Four context checks passed. Placement incomplete:
+48/52 endpoints, 25/27 pairs, 22/26 unique. No P0 or 100-paper rerun.
+
+### Primary PDF registration and frozen scan checks
+
+**Hold integration.** All three remaining drafts improved with the
+primary PDF's own embedded text. No new value meets the pixel-only
+verification rule. No runtime, indexing, model or packaging changes.
+[Reproduction](experiments/p1-ocr/README.md#primary-registration-and-scan-confirmation).
+
+| Table 24, p. 25 | Result |
+| --- | ---: |
+| Registered positions (46 numbers and 20 printed leaders) | 66/66 |
+| Image-only drafts matching the reference | 41/44 |
+| Document-assisted drafts matching the reference | 44/44 |
+| Pairs complete in image-only / assisted review | 8/11 / 11/11 |
+| Optically verified numbers / complete pairs | 2/46 / 0/11 |
+
+The [primary PDF](https://nvlpubs.nist.gov/nistpubs/jres/048/1/V48.N01.A01.pdf#page=25)
+contains a separate OCR layer. A second grid measured from a 96 dpi
+bilevel render located all 11 pairs. Registration uses the same
+horizontal correction within a column. Six brace-centered entries
+would map closer to a printed leader than to the number. Allow the
+larger baseline offset only if the mate is visibly a leader. Neither
+the archived copy nor the answer key is used to read or place values.
+All positions matched the frozen reference after assignment.
+
+| Row | Bottle | Image draft | Document-assisted proposal |
+| ---: | ---: | --- | --- |
+| 7 | 3 | 2199.040 | 2199.046 |
+| 12 | 6 | 2291.802 | 2291.302 |
+| 21 | 25 | 2401.162 | 2401.163 |
+
+The new intact optical pass used no text hints. Vision matched 4/46
+values in at least one view, 2/46 in both. Tesseract matched none at
+the existing confidence floor. These crops are another read of the
+same source, not an independent acquisition. The provenance of the
+embedded OCR is unknown. This assisted result on a known document
+does not transfer to image-only PDFs or authorize indexing.
+
+**Fresh physical scans.** Labels and regions were supplied visually,
+not independently annotated by a second human. Results measure
+punctuation, not digit accuracy or automatic table detection.
+
+| First test of each frozen rule | Correct marks | Withheld | Swaps | Integers withheld |
+| --- | ---: | ---: | ---: | ---: |
+| [Hardness](https://nvlpubs.nist.gov/nistpubs/jres/5/jresv5n1p19_A2b.pdf#page=13) and [fatigue](https://nvlpubs.nist.gov/nistpubs/jres/37/jresv37n2p123_A1b.pdf#page=7), previous detector | 79/81 | 1 | 1 | 30/30 |
+| [Wave numbers](https://nvlpubs.nist.gov/nistpubs/jres/44/jresv44n5p521_A1b.pdf#page=5), single-scale veto | 42/68 | 24 | 2 | 9/9 |
+| [Methane](https://nvlpubs.nist.gov/nistpubs/jres/041/jresv41n6p615_a1b.pdf#page=4), final rule | 107/110 | 3 | 0 | 55/55 |
+| [Alcohols](https://nvlpubs.nist.gov/nistpubs/jres/048/jresv48n4p281_A1b.pdf#page=3), final rule | 27/32 | 5 | 0 | 32/32 |
+| [Iron, body text](https://nvlpubs.nist.gov/nistpubs/jres/16/jresv16n2p105_a1b.pdf#page=11), final rule | 12/12 | 0 | 0 | n/a |
+
+**Development replay only.** Withhold a single-scale conflict or a
+mark opposed by two strong whole reads. Do not invert a conflicting
+mark. All three original swaps (93,000; 1,867; 2,667) are now withheld.
+The two earlier faint commas were recovered. Across eight development
+papers: 397/407 commas, 249/249 points, 51/51 integers withheld, no
+swaps or lost correct marks. The final three unseen papers scored
+146/154 marks, all 87 integers withheld, no swaps. Their commas are
+in prose, so fresh dense-table comma validation remains open.
+
+**Regression replay.** 196 evaluator and 145 desktop tests passed.
+Retained 814 values across 1,406 slots and nine verified pairs;
+assisted synthetic controls 228/228 with 0/3,072 negative accepts.
+Both PDFView builds retained 173/173 anchors in all three orders.
+Book scans: 22 edits in 1,483 words. Consensus markers 11/11 and
+5/5. LaTeX 84/527 and 10/57. Borderless 107/111 frozen, 111/111
+reviewed; four context checks passed. Placement still fails at 48/52
+endpoints, 25/27 pairs and 22/26 unique references. Structure,
+single-image controls, pixel verification and mark completion still
+fail. No P0 or full 100-paper rerun.
+
+### Independent OCR and faint punctuation
+
+**Hold integration.** Two of the five errors improved in review only.
+The new reader corroborated the archival print, not the degraded scan.
+No runtime, indexing, confidence or package changes.
+[Reproduction](experiments/p1-ocr/README.md#third-reader-checks).
+
+| Table 24, page 25 | Previous | Current |
+| --- | ---: | ---: |
+| Correct drafts among withheld values | 39/44 | 41/44 |
+| Complete pairs including drafts | 7/11 | 8/11 |
+| Placed pairs | 11/11 | 11/11 |
+| Verified primary values | 2/46 | 2/46 |
+| Fully verified primary pairs | 0/11 | 0/11 |
+
+**Primary scan.** All 39 earlier correct drafts survived. Two synthetic
+print trials favored 2401.156 over 2401.166 (row 13, bottle 25).
+Row 14, bottle 6 now shows a competing whole read of 2291.302 alongside
+2291,802. The point and suffix have support, but Vision disagrees on
+the prefix. These are development results on the known table. The
+unprompted intact reader matched only 10/46 numbers in at least one
+of three views and none across all three. Neither drafts nor archival
+values count as primary evidence.
+
+| Pair | Row | Bottle | Remaining draft | Reference (scoring only) |
+| ---: | ---: | ---: | --- | --- |
+| 4 | 7 | 3 | 2199.040 | 2199.046 |
+| 6 | 12 | 6 | 2291.802 | 2291.302 |
+| 11 | 21 | 25 | 2401.162 | 2401.163 |
+
+**[Archival print](https://nvlpubs.nist.gov/nistpubs/jres/048/jresv48n1p1_A1b.pdf#page=25).**
+A separate OCR engine matched all 46 numbers on both views. Together
+with 20 printed leaders identified by geometry and no contrary digits,
+that gives 66/66 positions and 11/11 complete archival pairs. The
+earlier counter check still arbitrates the conflicting OCR at row 12.
+This is an independent reader on the reference PDF, not a new physical
+acquisition or independent human annotation.
+
+**Punctuation.** The supplemental check resolved all five previously
+withheld commas without changing the old detector: 152/152 commas,
+139/139 points, all 12 integer controls withheld. No swaps. The
+[fifth paper, table 3, p. 8](https://nvlpubs.nist.gov/nistpubs/jres/9/jresv9n4p509_A2b.pdf#page=8)
+used separate, manually supplied columns. Only the first row below
+is a holdout result. The follow-up used that page to improve baseline
+estimation. Two commas still failed the two-view score floor of 0.95.
+
+| New paper | Commas | Points | Withheld | Swaps |
+| --- | ---: | ---: | ---: | ---: |
+| Frozen punctuation rule | 100/144 | 58/72 | 58 | 0 |
+| Dense-row follow-up (development) | 142/144 | 72/72 | 2 | 0 |
+
+**Retest.** 185 evaluator and 145 desktop tests passed. All 814
+correct values retained across 1,406 slots (487 physical, 281 faded,
+46 pixelated), with all nine previously verified pairs. Assisted
+synthetic controls: 228/228 retained, 0/3,072 negative accepts.
+Single-image alternatives still fail. Both PDFView builds retained
+173/173 anchors in each of three orders. Scans: 24/1,483 word edits.
+Markers: 11/11 and 5/5 with consensus (base 4/11 and 5/5). LaTeX:
+84/527 and 10/57, no losses. Borderless: 107/111 frozen, 111/111
+reviewed; four context checks passed. Placement still fails at 48/52
+endpoints, 25/27 pairs and 22/26 unique references. Structure, paired
+verification and fresh punctuation remain incomplete. No P0 or full
+100-paper rerun.
+
+### Native-grid drafts and physical punctuation
+
+**Hold integration.** Eight of the 13 incorrect review drafts improved.
+No new primary reading met the unchanged optical threshold. No runtime,
+index, confidence, packaging or model promotion changes.
+[Reproduction](experiments/p1-ocr/README.md#native-grid-pair-review).
+
+| Viscosity Table 24, page 25 | Previous | Current |
+| --- | ---: | ---: |
+| Correct drafts among withheld values | 31/44 | 39/44 |
+| Complete pairs including drafts | 3/11 | 7/11 |
+| Placed pairs | 11/11 | 11/11 |
+| Verified values from the primary scan | 2/46 | 2/46 |
+| Fully verified pairs | 0/11 | 0/11 |
+
+Pairs 1, 2, 3, 5, 8, 9 and 10 match in draft. All 31 earlier
+correct drafts were retained. These are development results on a
+known table. The left group uses similar shapes from other pairs as
+a ranking signal, not independent evidence. Fractions use the target
+crop alone. The four readers are correlated. A separate intact pass
+on 46 crops supplied no text hints. For the 44 withheld values both
+Vision views matched the draft five times; both Tesseract views met
+the optical confidence criterion and matched zero times. The
+archival 44/44 check remains separate from all primary decisions.
+
+| Row | Bottle | Remaining draft | Reference (scoring only) |
+| ---: | ---: | --- | --- |
+| 7 | 3 | 2199.040 | 2199.046 |
+| 12 | 6 | 2291.802 | 2291.302 |
+| 13 | 25 | 2401.166 | 2401.156 |
+| 14 | 6 | 2291,802 | 2291.302 |
+| 21 | 25 | 2401.162 | 2401.163 |
+
+**Physical punctuation.** Four previously unused NIST articles, with
+manually supplied table columns and row bands. Mark labels were
+recorded from the rendered print, not independent human annotations.
+The first three papers informed the projection rule. The fourth
+was scored after the rule was frozen. This is single-scan punctuation
+classification, not a trial of automatic table location, full numeric
+accuracy or real scanner bursts. Different scales are not separate
+acquisitions.
+
+| Paper and PDF page | Points | Commas | Withheld integers |
+| --- | ---: | ---: | ---: |
+| [Aging, p. 6](https://nvlpubs.nist.gov/nistpubs/jres/38/jresv38n5p465_A1b.pdf#page=6) | n/a | 46/50 | n/a |
+| [Infrared spectra, p. 5](https://nvlpubs.nist.gov/nistpubs/jres/14/jresv14n4p487_A1b.pdf#page=5) | 100/100 | n/a | n/a |
+| [Corrosion, p. 14](https://nvlpubs.nist.gov/nistpubs/jres/041/jresv41n1p69_A1b.pdf#page=14) | 18/18 | 59/60 | 12/12 |
+| [Wire ropes, p. 23 (holdout)](https://nvlpubs.nist.gov/nistpubs/jres/17/jresv17n3p401_A1b.pdf#page=23) | 21/21 | 42/42 | n/a |
+
+The previous detector recognized 137 points and 66 commas. The new
+one kept each of those and reached 139/139 points and 147/152 commas,
+with zero swaps. Five tails disappeared at dark contrast. They remain
+unknown, never positive decimals. Strict completion still fails.
+
+**Regression checks.** 174 evaluator and 145 desktop tests passed.
+All 814 verified values remain: 487/585 physical, 281/401 faded,
+46/184 pixelated. All nine prior verified pairs remain. The assisted
+synthetic check retained 228/228 with no negative accepts; single-image
+comparators still fail. Both builds retained 173/173 anchors in each of
+three orders despite a CoreGraphics diagnostic. Book scans: 24/1,483
+word edits. Marker checks: 11/11 and 5/5 (base 4/11 and 4/5). LaTeX:
+84/527 and 10/57. Borderless: 107/111 frozen, 111/111 reviewed.
+All four context checks passed. Placement still fails at 48/52
+endpoints, 25/27 pairs and 22/26 unique references. Structure,
+physical punctuation and paired verification remain incomplete.
+No P0 or full 100-paper rerun.
+
+### Reference dispute, low-resolution punctuation and paired drafts
+
+**Hold integration.** No runtime, indexing or package changes.
+[Reproduction](experiments/p1-ocr/README.md#reference-dispute-and-rescan-controls).
+
+**Archive only.** Table 24, row 12, bottle 6 reads **2291.302 mg**.
+The competing 2291.802 OCR result remains recorded. The first fractional
+digit has no enclosed paper region at three contrast cuts. Outside the
+target pair, 12 examples of 3 and eight examples of 8 separated correctly
+in 20/20 leave-pair-out tests with no reversed matches. The adjudicated
+readings match 44/44 withheld labels. The archive is the label source,
+not independent confirmation of the degraded scan. Both unmodified
+whole-reading checks still fail.
+
+**Punctuation.** The single-image geometry trial flagged the three
+original DIN commas but lost 18 correct decimals on the earlier 14
+sheets. Across 24 synthetic sheets (768 decimals, 3,072 negatives),
+ten of the 25 accepted commas were byte-identical to a period sampled
+at the same phase. The other false accept was a dropped minus on -1.28.
+
+| Candidate | Exact decimals retained / 228 | Negative accepts / 3,072 |
+| --- | ---: | ---: |
+| Prior single raster | 228 | 26 |
+| Dark-core geometry | 184 | 15 |
+| Synthetic mark classifier | 224 | 24 |
+| Earlier original-print tail veto | 228 | 1 |
+| Nine grayscale exposures, veto only | 228 | 3 |
+| Nine exposures, positive point required | 224 | 0 |
+| Positive point or original-print recheck | 228 | 0 |
+
+All three original errors showed tails on rescan. Seven of 254 proposed
+readings needed the original print: four points, three tails. The last
+method retained 121, 32, 37 and 38 correct readings on the four groups
+of 14, 4, 3 and 3 sheets. The last group exposed the missing sign before
+the dash check was added. These are development results after review,
+not blind validation of the final detector or real scanner registration.
+All three reduced-control commands still fail on unsafe or lossy methods.
+
+**Primary scan.** Ranking native-grid proposals retained all 28 correct
+figure drafts and improved to 31/44. Complete draft pairs improved
+from 2 to 3 of 11. Split voting alone reached only 26/44 with seven
+abstentions. Thirteen ranked readings are wrong, including the 8 on
+row 12. No draft entered verification. Viscosity remains 2/46 verified
+values, 11/11 pairs located, **0/11 verified**. All 1,406 positions
+matched the source checkpoint, including 487/585 physical, 281/401
+faded and 46/184 pixelated exact values. The nine previously verified
+physical pairs remain intact.
+
+**Retest.** 166 evaluator and 145 desktop tests passed. Both ordinary
+PDFView builds retained 173/173 anchors in each opening order.
+Standalone markers were 11/11 and 5/5 (base 4/11 and 4/5); book scans
+were unchanged at 24/1,483 word edits. LaTeX remained 84/527 and 10/57.
+Borderless cells remained 107/111 frozen and 111/111 reviewed; all four
+context checks passed. Structure, placement (48/52 endpoints, 25/27
+pairs, 22/26 unique references), reduced-only OCR and verified paired
+transcription remain blocked. No P0 or full 100-paper rerun.
+
+### Source reread and punctuation
+
+**Hold integration.** One more real pair is complete with access to
+the original PDF. All 11 missing real pairs are now on the degraded
+viscosity scan. No reference-archive number was used to fill a primary
+cell. The comma fix requires access to the original print. No runtime,
+indexing, model promotion or package changes.
+[Reproduction](experiments/p1-ocr/README.md#source-reread-and-punctuation).
+
+| Block | Prior exact | Source reread | Complete pairs |
+| --- | ---: | ---: | ---: |
+| First seven physical pages | 304/401 | 304/401 | 0/11 |
+| Copper | 22/22 | 22/22 | 3/3 |
+| Bearing bronzes | 160/162 | 161/162 | 6/6 |
+| **Nine physical pages** | **486/585** | **487/585** | **9/20** |
+| Simulated fades | 281/401 | 281/401 | 0/11 |
+| Pixelated copies | 46/184 | 46/184 | 0/9 |
+
+**Primary scans.** A 7,800-pixel render of the same bronze PDF confirmed
+10.5 at block row 7, column 6. Its crop registered at 0.973 correlation.
+Both intact views from both engines read 10.5; the earlier 10,6 and its
+reason remain in the record. The upright 5 matched specimens from three
+other rows. The remaining bronze value is outside the scored pairs.
+On viscosity, 35 of 44 withheld crops registered, 17 had clear points
+and none met the complete verification rule. The original remains
+2/46. Across 1,406 slots all 813 previously verified values retained
+their boxes and literals. The only changed outcome was the correct
+bronze recovery. No wrong or unscored values were accepted inside the
+reviewed blocks.
+
+**Eight reference disputes.** Visual inspection of the enlarged
+archival print on page 25 agrees with the following values. This
+review was not blind or by an independent human. Each had supporting
+split, shape, punctuation, Vision and Tesseract evidence. Seven had
+no contradictory reading in the two additional whole-cell views.
+
+| Row | Bottle | Reading (mg) |
+| ---: | ---: | ---: |
+| 3 | 25 | 2401.135 |
+| 7 | 6 | 2291.289 |
+| 11 | 25 | 2401.151 |
+| 12 | 6 | 2291.302 |
+| 14 | 6 | 2291.302 |
+| 15 | 25 | 2401.153 |
+| 16 | 6 | 2291.301 |
+| 20 | 6 | 2291.299 |
+
+Row 12, bottle 6 has an open 3 rather than an 8. One Tesseract
+view still reads 2291.802. Its strict automatic check remains blocked.
+The reference-only paired sheet explicitly marks this discrepancy.
+It contains all 46 printed values and 20 dash positions, not 11 new
+primary-scan successes.
+
+**Punctuation.** When pre-sampling ink is retained, a measured tail
+rejected all three DIN Alternate Bold comma errors, retaining 94/94
+previous exact readings (94/352 coverage; 0/1,408 negative accepts).
+On three new seeds for DIN, Gill Sans and Times New Roman Italic the
+same check rejected three further errors and retained 27/27 correct
+readings (27/96 coverage; 0/384 negative accepts). These are synthetic
+two-resolution tests. The original low-resolution-only suite still
+fails. A byte-identical period/comma collision cannot be disambiguated
+from the reduced raster alone.
+
+**Retest.** 154 evaluator and 145 desktop tests passed. Both native
+builds retained 173/173 offsets in all three opening orders, despite
+a CoreGraphics diagnostic in debug. Standalone markers were 11/11
+and 5/5; the native base alone returned 4/11 and 4/5. LaTeX remained
+84/527 and 10/57, borderless cells 107/111 frozen and 111/111 reviewed,
+and four context checks passed. Book scans returned 24/1,483 edits,
+two more than last time and within the earlier range. Placement still
+fails at 48/52 endpoints, 25/27 pairs and 22/26 unique references.
+Strict structure, placement, reduced-only controls, reference recheck
+and paired source reread still exit 1. No P0 or full 100-paper rerun.
+
+### Degraded print and reference audit
+
+**Hold integration.** The new verifier completed one of the 13
+remaining real pairs. All 11 viscosity pairs and one bearing-bronze
+pair are still incomplete. The reference audit below is separate from
+source recognition. Nothing from the clearer PDF is used to train,
+decode or index the primary scan. No application or DMG change.
+[Reproduction](experiments/p1-ocr/README.md#degraded-print-and-reference-audit).
+
+| Reviewed block | Previous exact | Now exact | Complete pairs |
+| --- | ---: | ---: | ---: |
+| Original three pages | 205/205 | 205/205 | n/a |
+| Aluminum | 5/16 | 5/16 | n/a |
+| Heat-resisting alloys | 50/58 | 50/58 | n/a |
+| Viscosity | 2/46 | 2/46 | 0/11 |
+| Nickel | 41/76 | 42/76 | n/a |
+| Copper | 22/22 | 22/22 | 3/3 |
+| Bearing bronzes | 156/162 | 160/162 | 5/6 |
+| **Nine real pages** | **481/585** | **486/585** | **8/20** |
+| Seven simulated fades | 281/401 | 281/401 | 0/11 |
+| Two severely pixelated copies | 44/184 | 46/184 | 0/9 |
+
+**Reference-only audit of the 44 withheld masses.** Two OCR engines
+agreed on 36 complete numbers in the clearer archival print. Six had
+competing readings and two lacked a confident whole-line witness.
+Splitting at the measured point gave matching Vision digits and at
+least one matching Tesseract group for each of those eight. An
+additional shape check matched 44/44 frozen labels, using printed
+examples from other weighing pairs only. The first unaligned attempt
+confused the final 6 of 2199.046 with 0. One-pixel registration resolved
+that error. This is a second machine reading of the same print used for
+the labels, not a new independent source or a human review. Whole-line
+disputes remain visible and the strict reference check fails.
+
+**Primary evidence.** The coarse reader alone got only 15/44 exact
+drafts on the original viscosity crops, versus 28/44 for the earlier
+reader. It did not replace the earlier reader. None of the 44 could be
+promoted. On pixelated bronze it proposed 81 exact and 20 wrong strings;
+on pixelated copper, three exact and 17 wrong. Only two new pixelated
+values passed, both on bronze. Four real recoveries involved isolated
+orientation errors and one used an upright glyph witness. On bronze,
+rows 10 and 11 now form a complete pair. Row 7, column 6 still has a
+fused 10,6 versus 10.5 conflict; row 19, column 5 is also withheld.
+Coordinates are one-based within the block. Across 1,406 slots the
+806 previous exact readings and their boxes were unchanged. The only
+outcome changes were seven newly correct values. No wrong or unscored
+value was accepted in those blocks. Physical pages are development data.
+
+**Typography hold.** The two prior suites went from 58 to 59/256
+positives with zero accepts among 1,024 negatives. Three new fonts
+gave 35/96 exact positives but **three false accepts in 384 negatives**,
+all DIN Alternate Bold commas already accepted by the comparator.
+The first retry added a fourth mistake. Requiring split-group agreement
+for the coarse route removed that addition. Two of the initial four
+comma scans were byte-identical to a period rendered at the same phase,
+including one of the remaining three. None were removed from scoring.
+The new seeds are now development controls, not a new blind estimate.
+
+**Retest.** 147 evaluator and 145 desktop tests passed. Ordinary
+PDFView retained 173/173 raw offsets across three orders on both builds
+(a CoreGraphics diagnostic on optimized direct open did not affect
+selections). Standalone markers were 11/11 and 5/5, LaTeX 84/527 and
+10/57, borderless cells 107/111 frozen and 111/111 reviewed. All four
+context checks passed. Ten book scans returned 22/1,483 word edits,
+within the observed 22-24 range. Strict placement remains 48/52
+endpoints, 25/27 pairs and 22/26 unique references. Structure,
+placement, whole-cell, reference-only, coarse and expanded typography
+checks still exit 1. No P0, release or full 100-paper rerun.
+
+### Text figures and whole-cell evidence
+
+**Hold integration.** Copper is complete, but none of the remaining
+44 bottle masses in the viscosity table passed independent verification.
+No change to the app, indexing, P0 models or DMGs. The physical documents
+are development controls. The new holdout consists of synthetic strings,
+not newly annotated scans.
+[Reproduction](experiments/p1-ocr/README.md#text-figures-and-whole-cell-evidence).
+
+| Reviewed block | Previous exact | Now exact | Complete pairs |
+| --- | ---: | ---: | ---: |
+| Original three pages | 205/205 | 205/205 | n/a |
+| Aluminum | 5/16 | 5/16 | n/a |
+| Heat-resisting alloys | 50/58 | 50/58 | n/a |
+| Viscosity | 2/46 | 2/46 | 0/11 |
+| Nickel | 41/76 | 41/76 | n/a |
+| Copper | 20/22 | 22/22 | 3/3 |
+| Bearing bronzes | 150/162 | 156/162 | 4/6 |
+| **Nine real pages** | **473/585** | **481/585** | **7/20** |
+| Seven simulated fades | 271/401 | 281/401 | 0/11 |
+| Two severely pixelated copies | 28/184 | 44/184 | 0/9 |
+
+**Retention.** Across 1,406 slots including blanks and unscored
+positions, all 772 previous exact readings retained their literal and
+box. The only changed outcomes were 34 additional correct readings.
+No wrong or unsupported values were accepted in the reviewed regions.
+This does not cover the rest of each page. All 20 real and nine
+pixelated pairs were located. The pixelated gains were all on bronze;
+pixelated copper remains 0/22. Placement is not transcription.
+
+**Viscosity.** On the 44 withheld positions, the earlier line reader
+was exact on 17, wrong on 24 and silent on three. The new one was
+exact on 28 and wrong on 16. Requiring agreement with both views of
+each digit group gave 17 exact drafts and one error, versus six exact
+and two errors previously. Both models misread 2199.046 as 2199.040.
+None of these drafts count as verified. Across both attempts, 25
+positions lacked confident line/group agreement, 16 had conflicting
+readings, two had an uncertain punctuation baseline and one lacked
+whole-cell confirmation. A separate, reference-free transcription
+sheet contains all 44 original crops in shuffled order. No independent
+human adjudication is claimed. The clearer reference PDF was not an
+input to any reader.
+
+**Typography.** In the two existing seeds Athelas rose from 0 to 7/64
+and Cochin from 10 to 14/64. A low-resolution Athelas comma fooled
+both optical engines. Measuring the mark relative to the digit ink
+withheld that case. On four new seeds (32 positives each), Athelas
+improved 3 to 9, Cochin 5 to 6, Rockwell 6 to 8 and Verdana 11 to 14:
+25 to 37/128 overall. Both suites passed the nonzero-per-seed gate.
+No wrong positives or accepted non-targets across 1,024 negative
+controls, including five erased signs. Synthetic coverage remains low.
+
+**Retest.** 138 evaluator and 145 desktop tests passed. Two PDFView
+builds retained 173/173 raw offsets in each of three orders. Standalone
+markers were 11/11 and 5/5, LaTeX 84/527 and 10/57, and borderless
+cells 107/111 frozen and 111/111 reviewed. All four context checks
+passed. Placement remains 48/52 endpoints, 25/27 pairs and 22/26
+unique references. Two native runs and one optimized run on ten book
+scans each produced 24/1,483 word edits, two above the last checkpoint
+but seen in earlier runs. No native code changed. Strict structure,
+placement, numeric, restoration, paired, digit and whole-cell checks
+still exit 1. No P0 or full 100-paper rerun.
+
+### Digit verification and paired transcription
+
+**Hold integration.** Two of 46 viscosity measurements passed the
+optical checks. All 11 pairs were located but none was transcribed
+completely. The old paired and pixelated pages are now development
+controls. No new blind physical-document score is claimed. The two
+experimental readers and their weights are not in the app or DMGs.
+[Reproduction](experiments/p1-ocr/README.md#digit-verification-and-paired-transcription).
+
+| Reviewed block | Previous exact | Now exact | Fully transcribed pairs |
+| --- | ---: | ---: | ---: |
+| Original three pages | 205/205 | 205/205 | n/a |
+| Aluminum | 5/16 | 5/16 | n/a |
+| Heat-resisting alloys | 50/58 | 50/58 | n/a |
+| Viscosity | 0/46 | 2/46 | 0/11 |
+| Nickel | 40/76 | 41/76 | n/a |
+| Copper | 4/22 | 20/22 | 1/3 |
+| Bearing bronzes | 150/162 | 150/162 | 3/6 |
+| **Nine real pages** | **454/585** | **473/585** | **4/20** |
+| Faded copies of first seven | 267/401 | 271/401 | 0/11 |
+| Pixelated copies of last two | 1/184 | 28/184 | 0/9 |
+
+**Viscosity audit.** The original low-resolution image, not the
+clearer reference edition, supplied all OCR evidence. In Table 24
+the first line reader proposed 43 values (19 exact, 24 wrong).
+The whole-line and split-group checks together left ten proposals,
+including two wrong ones. Model agreement alone is unsafe. The
+independent checks retained 2199.037 at row 1, column 1 and 2401.147
+at row 5, column 3. Of 44 withheld values, 33 had conflicting or
+weak probe readings, three lacked a stable point, four had original
+punctuation or numeric conflicts and four lacked unambiguous optical
+confirmation. The audit file records all 46 decisions. The two
+verified values are bottle masses, not measured viscosity.
+
+**Placement and evidence.** Tracking local rules resolved the missing
+copper position and recovered clipped digits. Actual and pixelated
+copper/bronze blocks each had 184/184 regions and 9/9 placed pairs,
+up from 183 and 18 regions respectively. All 28 verified pixelated
+values were on bronze. Regional counts are not transcriptions.
+No prior exact value was lost and no incorrect, uncertain or dash
+position was accepted within the reviewed blocks. This says nothing
+about unreviewed regions. Both models use synthetic labels only, but
+share rendering assumptions and can make the same mistake.
+
+**Negative controls.** The initial New York fixture was invalid: its
+sign glyphs were empty and 16 nominally signed samples were accepted.
+The replacement checks glyph availability and identifies signs lost in
+resampling. Two Cochin commas were then initially mistaken for periods.
+Rejecting a tail below both digit baselines at two contrast cuts fixed
+both without losing document gains. Final two-seed results: 4/32 then
+6/32 exact Cochin decimals, 0/32 then 0/32 Athelas decimals; zero false
+accepts across 512 non-targets including three erased signs. Athelas
+still fails the nonzero coverage gate. These are not physical scans.
+
+**Regression checks.** 129 evaluator and 145 desktop tests passed.
+Ordinary PDFView retained 173/173 raw offsets in three opening orders
+on both builds. Standalone markers were 11/11 and 5/5, exact LaTeX
+84/527 and 10/57, borderless cells 107/111 frozen and 111/111 reviewed,
+and book scans 22/1,483 word edits. All four contextual checks passed.
+Placement remains 48/52 endpoints, 25/27 pairs and 22/26 unique references.
+Strict structure, placement, numeric, restoration, paired, digit and
+type-control checks still exit 1. No P0 or full 100-paper rerun.
+
 ### Paired rows and pixelated digits
 
 **Hold integration.** The new detector located all 11 viscosity pairs,

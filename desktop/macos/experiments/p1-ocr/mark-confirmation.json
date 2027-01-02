@@ -1,0 +1,24 @@
+[
+  {
+    "source": "https://nvlpubs.nist.gov/nistpubs/jres/5/jresv5n1p19_A2b.pdf",
+    "sha256": "4db95b8e14e6c1c0024721ddd2aea5dbed6d3f6417db0a6b30b5691d5c8c2bc7",
+    "page": 13,
+    "table": "Table 2, yield, tensile and elongation. No yield value for specimen 14.",
+    "clockwise": true,
+    "regions": [
+      {"y":[214,259],"columns":[[927,967],[975,1020],[1034,1077]],"rows":4,"marks":[",",",","."]},
+      {"y":[260,271],"columns":[[975,1020],[1034,1077]],"rows":1,"marks":[",","."]},
+      {"y":[272,500],"columns":[[927,967],[975,1020],[1034,1077]],"rows":15,"marks":[",",",","."]}
+    ]
+  },
+  {
+    "source": "https://nvlpubs.nist.gov/nistpubs/jres/37/jresv37n2p123_A1b.pdf",
+    "sha256": "abfffdbe88fd6c9686b02c644617b6d3945b58480ce19dd19c3dc908dbe2ab8b",
+    "page": 7,
+    "table": "Table 2 cycles; Table 4 endurance and damage. Entire unsigned columns.",
+    "regions": [
+      {"y":[541,601],"columns":[[201,260]],"rows":4,"marks":[","]},
+      {"y":[265,632],"columns":[[601,638],[652,681]],"rows":24,"marks":["-","---.........-...-......-"]}
+    ]
+  }
+]
