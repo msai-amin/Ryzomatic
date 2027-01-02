@@ -3,9 +3,6 @@ name: macOS app
 on:
   pull_request:
     paths: ['desktop/macos/**', '.github/workflows/macos-app.yml']
-  push:
-    branches: ['claude/project-thread-x8nvqr']
-    paths: ['desktop/macos/**', '.github/workflows/macos-app.yml']
   workflow_dispatch:
 
 permissions:
@@ -26,21 +23,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Accent
+      - name: App accent wins over the system accent
         run: |
-          xcodebuild -version
-          bash compile-accent.sh
-          echo "CAR $(base64 -i Assets.car | tr -d '\n')"
-      - name: Accent override experiment
-        continue-on-error: true
-        run: |
-          bash check-theme.sh --accent || true
-          bin=.build/ThemeCheck.app/Contents/MacOS/Ryzomatic
           defaults write -g AppleAccentColor -int 5
-          echo "purple system:"; "$bin" --accent || true
-          for v in -2 -1 3 99; do defaults write net.ryzomatic.themecheck AppleAccentColor -int $v; echo "app domain $v:"; "$bin" --accent || true; done
-          defaults write net.ryzomatic.themecheck AppleAccentColor -string ""; echo "empty:"; "$bin" --accent || true
-          defaults delete net.ryzomatic.themecheck AppleAccentColor; defaults delete -g AppleAccentColor
+          bash check-theme.sh --accent
+          defaults delete -g AppleAccentColor
       - name: Menus
         run: |
           mkdir -p "$RUNNER_TEMP/shots"
@@ -57,17 +44,20 @@ jobs:
           app="$PWD/.build/Ryzomatic.app"
           for theme in Dark Light Sepia; do
             home=$(mktemp -d)
-            CFFIXED_USER_HOME="$home" "$app/Contents/MacOS/Ryzomatic" -appearance $theme -onboard091 1 -dailyCopies 0 &
-            pid=$!
-            sleep 9
-            osascript -e 'tell application "System Events" to keystroke "w" using {command down, option down}' || true
+            open -n --env CFFIXED_USER_HOME="$home" "$app" --args -appearance $theme -onboard091 1 -dailyCopies 0
+            sleep 8
+            osascript -e 'tell application "System Events"' -e 'set frontmost of process "Ryzomatic" to true' \
+              -e 'delay 1' -e 'keystroke "w" using {command down, option down}' -e 'end tell' || true
             sleep 7
             screencapture -x "$shots/writer-$theme.png"
-            osascript -e 'tell application "System Events" to tell (first process whose unix id is '$pid')' \
-              -e 'click (first menu button of sheet 1 of window 1 whose title is "File" or name is "File")' -e 'end tell' & 
-            sleep 3
+            osascript -e 'tell application "System Events" to tell process "Ryzomatic"' \
+              -e 'repeat with e in (entire contents of sheet 1 of window 1)' \
+              -e 'try' -e 'if role of e is "AXMenuButton" and (title of e is "File" or description of e is "File") then' \
+              -e 'click e' -e 'exit repeat' -e 'end if' -e 'end try' -e 'end repeat' -e 'end tell' &
+            sleep 6
             screencapture -x "$shots/filemenu-$theme.png"
-            kill -TERM $pid; sleep 2; kill -9 $pid 2>/dev/null || true
+            pkill -9 -x Ryzomatic || true
+            wait || true
           done
       - name: Print screenshots
         if: always()

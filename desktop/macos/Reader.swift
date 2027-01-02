@@ -8,11 +8,11 @@ final class ReaderDelegate: NSObject, NSApplicationDelegate {
     override init() {
         super.init()
         _ = Self.started
+        MainActor.assumeIsolated { Theme.launch() }
     }
     private var terminationSignal: DispatchSourceSignal?
     enum Phase { case launching, ready, cancelling, persisting, stopping, stopped }
     private(set) var phase = Phase.launching
-    func applicationWillFinishLaunching(_ notification: Notification) { Theme.launch() }
     func persisting() { phase = .persisting }
     private var saveFailed = false
     private var pendingReply = false

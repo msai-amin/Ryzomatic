@@ -15,11 +15,12 @@ import PDFKit
     static func near(_ a:[Int],_ b:[Int]) -> Bool { zip(a,b).allSatisfy { abs($0-$1)<=6 } }
 
     static func main() {
+        // The delegate adaptor in the app also runs this after NSApp exists.
         let app=NSApplication.shared
+        Theme.launch()
         app.setActivationPolicy(.regular)
         let args=CommandLine.arguments
         if args.count>1, args[1]=="--accent" {
-            Theme.launch()
             let light=NSAppearance(named:.aqua)!
             print("accent",rgb(.controlAccentColor,light),"want",rgb(Theme.accent,light))
             exit(near(rgb(.controlAccentColor,light),rgb(Theme.accent,light)) ? 0 : 3)

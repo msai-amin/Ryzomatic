@@ -10,7 +10,8 @@ test ! -e "$image"
 current="$PWD/.build/Ryzomatic.app"
 codesign --verify --strict "$current"
 cmp Info.plist "$current/Contents/Info.plist"
-test "$build" = 30
+test "$build" = 31
+cmp Assets.car "$current/Contents/Resources/Assets.car"
 printf '%s  %s\n' fcd5fe723ee4b500083402f1a7ec1dbb07fe97957aa44ec520541e80a0edaf14 "$baseline" | shasum -a 256 -c -
 work=$(mktemp -d "$PWD/.build/reader$build.XXXXXX")
 mount="$work/image"
